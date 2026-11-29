@@ -338,7 +338,7 @@
       .auth-title { font-size: 22px; }
     }
   </style>
-  <link rel="stylesheet" href="uber-theme.css?v=15">
+  <link rel="stylesheet" href="uber-theme.css?v=16">
 </head>
 <body>
   <div class="auth-bg"></div>
@@ -356,7 +356,7 @@
 
     <!-- Card -->
     <div class="auth-card">
-      <div id="authMessage"></div>
+      <div id="authMessage" role="alert" aria-live="polite"></div>
 
       <!-- Main view: login + register tabs -->
       <div class="auth-view active" id="viewMain">
@@ -371,7 +371,7 @@
           <p class="auth-sub">Inicia sesión para continuar.</p>
 
           <div class="form-group">
-            <label class="form-label">Correo electrónico</label>
+            <label class="form-label" for="loginEmail">Correo electrónico</label>
             <div class="form-input-wrap">
               <span class="form-input-icon">
                 <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/><polyline points="22,6 12,13 2,6"/></svg>
@@ -381,7 +381,7 @@
           </div>
 
           <div class="form-group">
-            <label class="form-label">Contraseña</label>
+            <label class="form-label" for="loginPassword">Contraseña</label>
             <div class="form-input-wrap">
               <span class="form-input-icon">
                 <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
@@ -416,7 +416,7 @@
           <p class="auth-sub">Empieza a ver minis ahora.</p>
 
           <div class="form-group">
-            <label class="form-label">Nombre completo</label>
+            <label class="form-label" for="registerName">Nombre completo</label>
             <div class="form-input-wrap">
               <span class="form-input-icon">
                 <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
@@ -426,7 +426,7 @@
           </div>
 
           <div class="form-group">
-            <label class="form-label">Correo electrónico</label>
+            <label class="form-label" for="registerEmail">Correo electrónico</label>
             <div class="form-input-wrap">
               <span class="form-input-icon">
                 <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/><polyline points="22,6 12,13 2,6"/></svg>
@@ -436,7 +436,7 @@
           </div>
 
           <div class="form-group">
-            <label class="form-label">Contraseña</label>
+            <label class="form-label" for="registerPassword">Contraseña</label>
             <div class="form-input-wrap">
               <span class="form-input-icon">
                 <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
@@ -451,7 +451,7 @@
           </div>
 
           <div class="form-group">
-            <label class="form-label">Confirmar contraseña</label>
+            <label class="form-label" for="confirmPassword">Confirmar contraseña</label>
             <div class="form-input-wrap">
               <span class="form-input-icon">
                 <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
@@ -488,7 +488,7 @@
 
         <form onsubmit="handleForgot(event)">
           <div class="form-group">
-            <label class="form-label">Correo electrónico</label>
+            <label class="form-label" for="forgotEmail">Correo electrónico</label>
             <div class="form-input-wrap">
               <span class="form-input-icon">
                 <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/><polyline points="22,6 12,13 2,6"/></svg>

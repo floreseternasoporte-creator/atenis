@@ -706,7 +706,7 @@
       }
     }
   </style>
-  <link rel="stylesheet" href="uber-theme.css?v=15">
+  <link rel="stylesheet" href="uber-theme.css?v=16">
 </head>
 <body>
 
@@ -752,8 +752,8 @@
           <i class="fas fa-download"></i>
         </div>
         <div class="feature-row-text">
-          <div class="feature-row-name">Ver offline</div>
-          <div class="feature-row-desc">Descarga tu contenido favorito y disfrútalo sin conexión.</div>
+          <div class="feature-row-name">Continúa donde ibas</div>
+          <div class="feature-row-desc">Tu progreso se guarda y sigues en el episodio y el minuto exactos.</div>
         </div>
       </div>
 
@@ -833,9 +833,9 @@
         { badge: 'MINIS', color: '#FF9900', title: 'Minis verticales',
           desc: 'Dramas cortos en formato vertical, perfectos para ver donde quieras, cuando quieras.',
           tag: 'Nuevo' },
-        { badge: '4K', color: '#FF9900', title: 'Calidad cinematográfica',
+        { badge: 'HD', color: '#FF9900', title: 'Calidad cinematográfica',
           desc: 'Imagen nítida y sonido envolvente en todos tus dispositivos. Crea tu cuenta gratis.',
-          tag: 'HD · 4K' },
+          tag: 'HD 1080p' },
       ];
       promos.forEach((p, i) => {
         const slide = document.createElement('div');
@@ -996,6 +996,7 @@
     }
 
     function startAutoPlay() {
+      if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
       clearAutoPlay();
       progressWidth = 0;
       progressTimer = setInterval(() => {

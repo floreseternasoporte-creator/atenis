@@ -3237,3 +3237,44 @@ body { font-family: var(--am-font) !important; }
   background: #F0F2F2 !important;
   border: 2px solid #FF9900 !important;
 }
+
+
+/* Ronda 16 — Netflix: continuar, buscar, reproductor y toques */
+.continue-remove-btn {
+  position: absolute !important; top: 6px !important; right: 6px !important; z-index: 4 !important;
+  width: 30px !important; height: 30px !important; border-radius: 50% !important;
+  background: rgba(0,0,0,0.55) !important; color: #fff !important; border: none !important;
+  display: flex !important; align-items: center !important; justify-content: center !important; cursor: pointer !important;
+}
+.continue-ep-label { font-size: 11px !important; font-weight: 700 !important; color: #fff !important; opacity: 0.9 !important; }
+.search-chips { display: flex !important; gap: 8px !important; padding: 10px 16px 4px !important; overflow-x: auto !important; align-items: center !important; }
+.search-chip {
+  flex-shrink: 0 !important; padding: 8px 14px !important; border-radius: 999px !important;
+  border: 1px solid #D5D9D9 !important; background: #fff !important; color: #0F1111 !important;
+  font-size: 13px !important; font-weight: 600 !important; cursor: pointer !important;
+}
+.search-chip.active { background: #131921 !important; color: #fff !important; border-color: #131921 !important; }
+.search-sort-select { flex-shrink: 0 !important; padding: 8px !important; border-radius: 999px !important; border: 1px solid #D5D9D9 !important; background: #fff !important; font-size: 13px !important; }
+.search-count { padding: 8px 16px 0 !important; font-size: 13px !important; color: #565959 !important; font-weight: 600 !important; }
+.search-results-cards { display: grid !important; grid-template-columns: repeat(3, 1fr) !important; gap: 14px 10px !important; padding: 10px 16px 28px !important; }
+.search-result-card { cursor: pointer !important; min-width: 0 !important; }
+.search-result-card img { width: 100% !important; aspect-ratio: 2 / 3 !important; object-fit: cover !important; border-radius: 8px !important; display: block !important; background: #EAEDED !important; }
+.search-result-title { font-size: 13px !important; font-weight: 700 !important; color: #0F1111 !important; margin-top: 6px !important; white-space: nowrap !important; overflow: hidden !important; text-overflow: ellipsis !important; }
+.search-result-meta { font-size: 11px !important; color: #565959 !important; white-space: nowrap !important; overflow: hidden !important; text-overflow: ellipsis !important; }
+.mini-player .mini-player-top, .mini-player .mini-player-side, .mini-player .mini-player-bottom { transition: opacity 0.25s ease !important; }
+.mini-player.controls-hidden .mini-player-top, .mini-player.controls-hidden .mini-player-side, .mini-player.controls-hidden .mini-player-bottom { opacity: 0 !important; pointer-events: none !important; }
+.mini-skip-intro-btn {
+  position: absolute !important; right: 16px !important; bottom: 150px !important; z-index: 30 !important;
+  background: rgba(0,0,0,0.72) !important; color: #fff !important; border: 1px solid rgba(255,255,255,0.5) !important;
+  padding: 10px 16px !important; border-radius: 8px !important; font-size: 14px !important; font-weight: 700 !important; cursor: pointer !important;
+}
+.mini-player-progress-bar { height: 20px !important; background: transparent !important; }
+.mini-player-progress-bar::before { content: '' !important; position: absolute !important; left: 0 !important; right: 0 !important; top: 50% !important; height: 3px !important; transform: translateY(-50%) !important; background: rgba(255,255,255,0.18) !important; border-radius: 3px !important; }
+.mini-player-progress-fill { height: 3px !important; top: 50% !important; transform: translateY(-50%) !important; }
+.featured-hero-dot { width: 24px !important; height: 24px !important; background: transparent !important; position: relative !important; }
+.featured-hero-dot::after { content: '' !important; position: absolute !important; left: 50% !important; top: 50% !important; width: 6px !important; height: 6px !important; border-radius: 50% !important; background: rgba(255,255,255,0.35) !important; transform: translate(-50%,-50%) !important; }
+.featured-hero-dot.active { background: transparent !important; transform: none !important; }
+.featured-hero-dot.active::after { background: #FF9900 !important; transform: translate(-50%,-50%) scale(1.4) !important; }
+.detail-play-locked { opacity: 0.8 !important; }
+.history-btn.primary { background: #FFD814 !important; color: #0F1111 !important; border: 1px solid #FCD200 !important; margin-top: 14px !important; }
+.catalog-empty-state .history-btn { margin-top: 12px !important; }
