@@ -5649,7 +5649,7 @@
     }
 
   </style>
-  <link rel="stylesheet" href="uber-theme.css?v=25">
+  <link rel="stylesheet" href="uber-theme.css?v=26">
 </head>
 <body>
   <div id="google_translate_element" style="display: none;"></div>
@@ -10827,16 +10827,16 @@
       }
 
       card.innerHTML = `
-        <img src="${escapeAttr(safePosterUrl(opts.newRelease ? (series.backdrop || series.poster) : series.poster) || ATENIS_POSTER_PLACEHOLDER)}" alt="${escapeAttr(displayTitle)}" loading="lazy" onerror="handlePosterError(this)">
-        ${badgeHtml}
-        ${isLocked ? `
-          <div class="locked-overlay">
-            <div class="locked-icon"><i class="fas fa-lock"></i></div>
-          </div>
-        ` : ''}
-        <div class="card-title-overlay">
-          <div class="card-title-text">${escapeHtml(displayTitle)}</div>
+        <div class="card-poster-wrap">
+          <img src="${escapeAttr(safePosterUrl(opts.newRelease ? (series.backdrop || series.poster) : series.poster) || ATENIS_POSTER_PLACEHOLDER)}" alt="${escapeAttr(displayTitle)}" loading="lazy" onerror="handlePosterError(this)">
+          ${badgeHtml}
+          ${isLocked ? `
+            <div class="locked-overlay">
+              <div class="locked-icon"><i class="fas fa-lock"></i></div>
+            </div>
+          ` : ''}
         </div>
+        <div class="card-title-below">${escapeHtml(displayTitle)}</div>
       `;
       return card;
     }

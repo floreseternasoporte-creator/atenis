@@ -3541,3 +3541,23 @@ body.settings-open .bottom-nav { display: flex !important; }
 @media (orientation: landscape) { .mini-rotate-hint { display: none !important; } }
 .mini-player-top { padding-top: calc(10px + env(safe-area-inset-top)) !important; }
 .mini-player-bottom { padding-bottom: calc(12px + env(safe-area-inset-bottom)) !important; }
+
+
+/* Ronda 36 — tarjetas sin barras: póster limpio y título debajo */
+.carousel-item, .flavor-card, .nr-card {
+  background: transparent !important; border: 0 !important; box-shadow: none !important;
+  aspect-ratio: auto !important; overflow: visible !important;
+}
+.card-poster-wrap {
+  position: relative !important; aspect-ratio: 2 / 3 !important; border-radius: 10px !important;
+  overflow: hidden !important; background: #EAEDED !important;
+}
+.nr-card--landscape .card-poster-wrap { aspect-ratio: 16 / 9 !important; }
+.card-poster-wrap img {
+  width: 100% !important; height: 100% !important; object-fit: cover !important; display: block !important;
+}
+.card-title-below {
+  margin-top: 6px !important; font-size: 12px !important; font-weight: 600 !important; color: var(--am-ink) !important;
+  white-space: nowrap !important; overflow: hidden !important; text-overflow: ellipsis !important;
+}
+.card-title-overlay { display: none !important; }
