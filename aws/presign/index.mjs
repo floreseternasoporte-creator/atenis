@@ -10,6 +10,9 @@ const ALLOWED_ORIGINS = (process.env.ALLOWED_ORIGINS || 'https://floreseternasop
   .split(',').map((s) => s.trim()).filter(Boolean);
 const MAX_SINGLE_PUT_BYTES = 5 * 1024 * 1024 * 1024;
 const JWKS_URL = 'https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com';
+const COGNITO_POOL_ID = process.env.COGNITO_POOL_ID || 'us-east-1_NbV5HFTli';
+const COGNITO_CLIENT_ID = process.env.COGNITO_CLIENT_ID || '1qk1hulnrtc85ugiu0c6k3cvj4';
+const COGNITO_ISS = `https://cognito-idp.us-east-1.amazonaws.com/${COGNITO_POOL_ID}`;
 
 const s3 = new S3Client({});
 let jwksCache = { keys: null, expiresAt: 0 };
@@ -40,13 +43,15 @@ function parseJwtPart(part) {
   return JSON.parse(b64urlToBuffer(part).toString('utf8'));
 }
 
-async function getJwks() {
-  if (jwksCache.keys && Date.now() < jwksCache.expiresAt) return jwksCache.keys;
-  const resp = await fetch(JWKS_URL);
-  if (!resp.ok) throw new Error('No se pudieron cargar las claves de Firebase');
+const jwksByUrl = {};
+async function getJwks(url) {
+  const c = jwksByUrl[url];
+  if (c && c.keys && Date.now() < c.expiresAt) return c.keys;
+  const resp = await fetch(url);
+  if (!resp.ok) throw new Error('No se pudieron cargar las claves de sesión');
   const data = await resp.json();
-  jwksCache = { keys: data.keys || [], expiresAt: Date.now() + 60 * 60 * 1000 };
-  return jwksCache.keys;
+  jwksByUrl[url] = { keys: data.keys || [], expiresAt: Date.now() + 60 * 60 * 1000 };
+  return jwksByUrl[url].keys;
 }
 
 async function verifyFirebaseAdminToken(token) {
@@ -56,7 +61,8 @@ async function verifyFirebaseAdminToken(token) {
   const payload = parseJwtPart(parts[1]);
   if (header.alg !== 'RS256' || !header.kid) throw new Error('Token inválido');
 
-  const keys = await getJwks();
+  const isCognito = payload.iss === COGNITO_ISS;
+  const keys = await getJwks(isCognito ? `${COGNITO_ISS}/.well-known/jwks.json` : JWKS_URL);
   const jwk = keys.find((k) => k.kid === header.kid);
   if (!jwk) throw new Error('Token inválido');
   const publicKey = crypto.createPublicKey({ key: jwk, format: 'jwk' });
@@ -65,8 +71,12 @@ async function verifyFirebaseAdminToken(token) {
   if (!crypto.verify('RSA-SHA256', signed, publicKey, signature)) throw new Error('Token inválido');
 
   const now = Math.floor(Date.now() / 1000);
-  if (payload.iss !== `https://securetoken.google.com/${FIREBASE_PROJECT_ID}`) throw new Error('Token inválido');
-  if (payload.aud !== FIREBASE_PROJECT_ID) throw new Error('Token inválido');
+  if (isCognito) {
+    if (payload.aud !== COGNITO_CLIENT_ID || payload.token_use !== 'id') throw new Error('Token inválido');
+  } else {
+    if (payload.iss !== `https://securetoken.google.com/${FIREBASE_PROJECT_ID}`) throw new Error('Token inválido');
+    if (payload.aud !== FIREBASE_PROJECT_ID) throw new Error('Token inválido');
+  }
   if (!payload.sub || payload.exp <= now || payload.iat > now + 300) throw new Error('Sesión expirada');
   if (!payload.email || !ADMIN_EMAILS.includes(payload.email.toLowerCase())) throw new Error('Solo el administrador puede subir medios');
   // Ronda 43: la puerta es token firmado + correo admin; no se exige email_verified.

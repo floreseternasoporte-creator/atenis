@@ -10,9 +10,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 
-  <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
-  <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-auth-compat.js"></script>
-  <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-database-compat.js"></script>
+  <script src="aws-adapter.js?v=1"></script>
 
   <style>
     :root {
@@ -464,6 +462,18 @@
             </div>
           </div>
 
+          <div id="confirmStep" style="display:none;margin-top:16px;">
+            <div class="form-group">
+              <label class="form-label" for="confirmCode">Código de confirmación</label>
+              <div class="form-input-wrap">
+                <input type="text" class="form-input" id="confirmCode" placeholder="123456" autocomplete="one-time-code" inputmode="numeric">
+              </div>
+            </div>
+            <button type="button" class="auth-btn" id="confirmBtn" onclick="handleConfirmRegister()">
+              <span class="btn-spinner"></span>
+              <span class="btn-text">Confirmar cuenta</span>
+            </button>
+          </div>
           <button type="submit" class="auth-btn" id="registerBtn">
             <span class="btn-spinner"></span>
             <span class="btn-text">Crear cuenta</span>
@@ -484,7 +494,7 @@
           Volver
         </button>
         <h2 class="auth-title">Recuperar acceso</h2>
-        <p class="auth-sub">Te enviaremos un enlace de recuperación.</p>
+        <p class="auth-sub">Te enviaremos un código de recuperación.</p>
 
         <form onsubmit="handleForgot(event)">
           <div class="form-group">
@@ -498,7 +508,7 @@
           </div>
           <button type="submit" class="auth-btn" id="forgotBtn">
             <span class="btn-spinner"></span>
-            <span class="btn-text">Enviar enlace</span>
+            <span class="btn-text">Enviar código</span>
           </button>
         </form>
 
@@ -507,6 +517,22 @@
             <svg viewBox="0 0 24 24" fill="none" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="width:22px;height:22px;stroke:var(--good);"><polyline points="20 6 9 17 4 12"/></svg>
           </div>
           <p style="font-size:15px;color:var(--muted);line-height:1.5;">Revisa tu correo electrónico.</p>
+          <div class="form-group" style="text-align:left;margin-top:20px;">
+            <label class="form-label" for="resetCode">Código</label>
+            <div class="form-input-wrap">
+              <input type="text" class="form-input" id="resetCode" placeholder="123456" autocomplete="one-time-code" inputmode="numeric">
+            </div>
+          </div>
+          <div class="form-group" style="text-align:left;">
+            <label class="form-label" for="resetPassword">Nueva contraseña</label>
+            <div class="form-input-wrap">
+              <input type="password" class="form-input" id="resetPassword" placeholder="••••••••" autocomplete="new-password">
+            </div>
+          </div>
+          <button type="button" class="auth-btn" id="resetBtn" onclick="handleConfirmForgot()">
+            <span class="btn-spinner"></span>
+            <span class="btn-text">Cambiar contraseña</span>
+          </button>
           <button type="button" class="auth-btn" style="margin-top:24px;" onclick="showView('viewMain')">
             <span class="btn-text">Volver al inicio</span>
           </button>
@@ -609,34 +635,41 @@
       hideMessage();
       try {
         _registering = true;
-        const cred = await auth.createUserWithEmailAndPassword(email, password);
-        await cred.user.updateProfile({ displayName: name });
-
-        let selectedPlan = null;
-        try { selectedPlan = JSON.parse(localStorage.getItem('atenis_selected_plan') || 'null'); }
-        catch (e) { selectedPlan = null; }
-        const userData = {
-          name, email,
-          createdAt: firebase.database.ServerValue.TIMESTAMP,
-          subscription: null, profile: null
-        };
-        if (selectedPlan) {
-          userData.selectedPlan = selectedPlan;
-          localStorage.removeItem('atenis_selected_plan');
-        }
-        await database.ref('users/' + cred.user.uid).set(userData);
-        _registering = false;
-        try { await cred.user.sendEmailVerification(); } catch (e) { /* no bloquea el registro */ }
-        sendWelcomeEmail(name, email);
-
-        showMessage('¡Cuenta creada! Te enviamos un correo de verificación. Redirigiendo...', 'success');
-        setTimeout(() => window.location.href = 'subscription.html', 1200);
+        await auth.createUserWithEmailAndPassword(email, password);
+        _pendingRegister = { name, email, password };
+        const cs = document.getElementById('confirmStep');
+        if (cs) cs.style.display = 'block';
+        showMessage('Te enviamos un código a tu correo. Escríbelo para confirmar tu cuenta.', 'success');
       } catch(err) {
         // Ronda 15 (B1): mensaje genérico, igual para cualquier error de
         // registro: no revela si la cuenta ya existe.
         showMessage('No se pudo crear la cuenta. Inténtalo de nuevo.');
       } finally {
         _registering = false;
+        setBtnLoading(btn, false);
+      }
+    }
+
+    let _pendingRegister = null;
+    async function handleConfirmRegister() {
+      const code = (document.getElementById('confirmCode').value || '').trim();
+      if (!_pendingRegister || !code) { showMessage('Escribe el código que te enviamos'); return; }
+      const btn = document.getElementById('confirmBtn');
+      setBtnLoading(btn, true);
+      hideMessage();
+      try {
+        await auth.confirmSignUp(_pendingRegister.email, code);
+        const cred = await auth.signInWithEmailAndPassword(_pendingRegister.email, _pendingRegister.password);
+        let selectedPlan = null;
+        try { selectedPlan = JSON.parse(localStorage.getItem('atenis_selected_plan') || 'null'); } catch (e) { selectedPlan = null; }
+        const userData = { name: _pendingRegister.name, email: _pendingRegister.email, createdAt: Date.now(), subscription: null, profile: null };
+        if (selectedPlan) { userData.selectedPlan = selectedPlan; localStorage.removeItem('atenis_selected_plan'); }
+        await database.ref('users/' + cred.user.uid).set(userData);
+        showMessage('¡Cuenta creada! Redirigiendo...', 'success');
+        setTimeout(() => window.location.href = 'subscription.html', 1200);
+      } catch (err) {
+        showMessage(getErrMsg(err.code));
+      } finally {
         setBtnLoading(btn, false);
       }
     }
@@ -670,9 +703,28 @@
       if (_forgotOk) {
         _forgotOk.style.display = 'block';
         const _forgotMsg = _forgotOk.querySelector('p');
-        if (_forgotMsg) _forgotMsg.textContent = 'Si existe una cuenta con ese correo, te enviamos el enlace.';
+        if (_forgotMsg) _forgotMsg.textContent = 'Si existe una cuenta con ese correo, te enviamos un código. Escríbelo con tu nueva contraseña.';
       }
       setBtnLoading(btn, false);
+    }
+
+    async function handleConfirmForgot() {
+      const email = document.getElementById('forgotEmail').value.trim();
+      const code = (document.getElementById('resetCode').value || '').trim();
+      const password = document.getElementById('resetPassword').value;
+      if (!code || password.length < 8) { showMessage('Escribe el código y una contraseña de al menos 8 caracteres'); return; }
+      const btn = document.getElementById('resetBtn');
+      setBtnLoading(btn, true);
+      hideMessage();
+      try {
+        await auth.confirmPasswordReset(email, code, password);
+        showMessage('Contraseña cambiada. Inicia sesión.', 'success');
+        showView('viewMain');
+      } catch (err) {
+        showMessage(getErrMsg(err.code));
+      } finally {
+        setBtnLoading(btn, false);
+      }
     }
 
     // Ronda 11: reenviar el correo de verificación (antes no había forma).
@@ -812,6 +864,14 @@
         'auth/user-disabled':             'Esta cuenta ha sido deshabilitada',
         'auth/too-many-requests':         'Demasiados intentos. Intenta más tarde',
         'auth/network-request-failed':    'Error de conexión. Verifica tu internet',
+        'NotAuthorizedException':         'Correo o contraseña incorrectos',
+        'UserNotFoundException':          'Correo o contraseña incorrectos',
+        'UserNotConfirmedException':      'Confirma tu cuenta con el código que te enviamos',
+        'UsernameExistsException':        'No se pudo crear la cuenta. Inténtalo de nuevo.',
+        'InvalidPasswordException':       'La contraseña debe tener al menos 8 caracteres con números',
+        'CodeMismatchException':          'El código no es correcto',
+        'ExpiredCodeException':           'El código venció. Pide uno nuevo',
+        'LimitExceededException':         'Demasiados intentos. Intenta más tarde',
       };
       return msgs[code] || 'Ha ocurrido un error. Intenta nuevamente';
     }
