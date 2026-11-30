@@ -5649,7 +5649,7 @@
     }
 
   </style>
-  <link rel="stylesheet" href="uber-theme.css?v=23">
+  <link rel="stylesheet" href="uber-theme.css?v=24">
 </head>
 <body>
   <div id="google_translate_element" style="display: none;"></div>
@@ -5961,6 +5961,14 @@
   <div id="profileSelector" class="profile-selector" aria-hidden="true">
     <h2 class="profile-selector-title">¿Quién está viendo?</h2>
     <div class="profile-selector-grid" id="profileSelectorGrid"></div>
+    <div id="profileAddForm" class="profile-add-form" style="display:none;">
+      <input id="profileAddName" type="text" maxlength="40" placeholder="Nombre del perfil" autocomplete="off">
+      <div class="profile-add-colors" id="profileAddColors"></div>
+      <div class="profile-add-actions">
+        <button type="button" onclick="cancelAddProfile()">Cancelar</button>
+        <button type="button" class="primary" onclick="confirmAddProfile()">Crear perfil</button>
+      </div>
+    </div>
   </div>
 
   <!-- Sección de Ajustes -->
@@ -8714,7 +8722,8 @@
         const b = document.createElement('button');
         b.type = 'button';
         b.className = 'profile-choice' + (p.id === _activeProfileId ? ' active' : '');
-        b.innerHTML = `<span class="profile-choice-avatar">${escapeHtml(String(p.name || '?').trim().charAt(0).toUpperCase() || '?')}</span><span class="profile-choice-name">${escapeHtml(p.name)}</span>`;
+        const _avatarColor = /^#[0-9a-fA-F]{6}$/.test(p.color || '') ? p.color : '#232f3e';
+        b.innerHTML = `<span class="profile-choice-avatar" style="background:${_avatarColor}">${escapeHtml(String(p.name || '?').trim().charAt(0).toUpperCase() || '?')}</span><span class="profile-choice-name">${escapeHtml(p.name)}</span>`;
         b.onclick = () => chooseProfile(p.id);
         grid.appendChild(b);
       });
@@ -8744,19 +8753,54 @@
       try { sessionStorage.setItem('atenis_profile_chosen', '1'); } catch (e) {}
       _applyActiveProfileName();
       hideProfileSelector();
-      try { buildContinueWatchingSection(); } catch (e) {}
-      try { renderFlavorsGrid(); } catch (e) {}
+      _myListRestoreAt = 0;
+      try { renderCatalogSections(); } catch (e) {}
+      try { refreshMyListViews(); } catch (e) {}
     }
 
-    async function addExtraProfile() {
-      const name = (window.prompt('Nombre del nuevo perfil') || '').trim().slice(0, 40);
-      if (!name) return;
+    const PROFILE_AVATAR_COLORS = ['#232f3e', '#0f7a6d', '#7a2d8f', '#b35309', '#1450a0', '#a4133c'];
+    let _selectedProfileColor = PROFILE_AVATAR_COLORS[0];
+
+    function addExtraProfile() {
+      if (_allProfiles().length >= 7) { showSettingsMessage('Ya tienes 7 perfiles, el máximo.'); return; }
+      const form = document.getElementById('profileAddForm');
+      const colors = document.getElementById('profileAddColors');
+      const input = document.getElementById('profileAddName');
+      if (!form || !colors || !input) return;
+      colors.innerHTML = '';
+      PROFILE_AVATAR_COLORS.forEach(c => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'profile-color-choice' + (c === _selectedProfileColor ? ' active' : '');
+        b.style.background = c;
+        b.setAttribute('aria-label', 'Color de avatar');
+        b.onclick = () => {
+          _selectedProfileColor = c;
+          colors.querySelectorAll('.profile-color-choice').forEach(x => x.classList.toggle('active', x === b));
+        };
+        colors.appendChild(b);
+      });
+      form.style.display = '';
+      input.value = '';
+      input.focus();
+    }
+
+    function cancelAddProfile() {
+      const form = document.getElementById('profileAddForm');
+      if (form) form.style.display = 'none';
+    }
+
+    async function confirmAddProfile() {
+      const input = document.getElementById('profileAddName');
+      const name = ((input && input.value) || '').trim().slice(0, 40);
+      if (!name) { if (input) input.focus(); return; }
       const user = currentFirebaseUser;
       if (!user || !user.uid) { showSettingsMessage('Inicia sesión para añadir perfiles.'); return; }
       try {
         const ref = database.ref('users/' + user.uid + '/profiles').push();
-        await ref.set({ name, createdAt: firebase.database.ServerValue.TIMESTAMP });
-        _extraProfiles.push({ id: ref.key, name });
+        await ref.set({ name, color: _selectedProfileColor, createdAt: firebase.database.ServerValue.TIMESTAMP });
+        _extraProfiles.push({ id: ref.key, name, color: _selectedProfileColor });
+        cancelAddProfile();
         renderProfileSelector();
         showSettingsMessage('Perfil creado: ' + name);
       } catch (e) {
@@ -8768,7 +8812,7 @@
       try {
         const snap = await database.ref('users/' + uid + '/profiles').once('value');
         const val = snap.val() || {};
-        _extraProfiles = Object.keys(val).map(id => ({ id, name: (val[id] && val[id].name) || 'Perfil' }));
+        _extraProfiles = Object.keys(val).map(id => ({ id, name: (val[id] && val[id].name) || 'Perfil', color: (val[id] && val[id].color) || '' }));
       } catch (e) { _extraProfiles = []; }
       if (!_allProfiles().some(p => p.id === _activeProfileId)) _activeProfileId = 'main';
       _applyActiveProfileName();
@@ -9183,9 +9227,18 @@
       }
     }
 
+    function _myListKey() {
+      return _atenisMigrateKey('atenis_my_list' + (_activeProfileId && _activeProfileId !== 'main' ? '_' + _activeProfileId : ''));
+    }
+    function _myListFirebasePath(uid) {
+      return (_activeProfileId && _activeProfileId !== 'main')
+        ? 'users/' + uid + '/profiles/' + _activeProfileId + '/myList'
+        : 'users/' + uid + '/myList';
+    }
+
     function readMyListStorage() {
       try {
-        const value = JSON.parse(localStorage.getItem(_atenisMigrateKey('atenis_my_list')) || '[]');
+        const value = JSON.parse(localStorage.getItem(_myListKey()) || '[]');
         return Array.isArray(value) ? value : [];
       } catch (error) {
         console.warn('Mi lista tenía datos inválidos; se restauró una lista vacía.', error);
@@ -9194,7 +9247,7 @@
     }
 
     function writeMyListStorage(items) {
-      try { localStorage.setItem(_atenisMigrateKey('atenis_my_list'), JSON.stringify(items)); } catch (e) {}
+      try { localStorage.setItem(_myListKey(), JSON.stringify(items)); } catch (e) {}
       window.dispatchEvent(new CustomEvent('atenis:my-list-changed', { detail: items }));
       _syncMyListToFirebase(items);
     }
@@ -9209,7 +9262,7 @@
         clearTimeout(_myListSyncTimer);
         const payload = (items || []).map(it => ({ id: String(it.id), addedAt: it.addedAt || new Date().toISOString() }));
         _myListSyncTimer = setTimeout(() => {
-          database.ref('users/' + uid + '/myList').set(payload).catch(() => {});
+          database.ref(_myListFirebasePath(uid)).set(payload).catch(() => {});
         }, 800);
       } catch (e) {}
     }
@@ -9219,7 +9272,7 @@
         if (!uid || !firebaseReady || !database) return false;
         if (Date.now() - _myListRestoreAt < 300000) return false;
         _myListRestoreAt = Date.now();
-        const snap = await database.ref('users/' + uid + '/myList').once('value');
+        const snap = await database.ref(_myListFirebasePath(uid)).once('value');
         const remote = snap && snap.val();
         if (!Array.isArray(remote) || !remote.length) return false;
         const local = readMyListStorage();
@@ -9232,7 +9285,7 @@
         });
         if (changed) {
           const merged = Array.from(byId.values());
-          try { localStorage.setItem(_atenisMigrateKey('atenis_my_list'), JSON.stringify(merged)); } catch (e) {}
+          try { localStorage.setItem(_myListKey(), JSON.stringify(merged)); } catch (e) {}
           refreshMyListViews();
           return true;
         }
@@ -11324,8 +11377,8 @@
       } catch (e) {}
 
       const hero = document.getElementById('detailHero');
-      const poster = String(series.poster || '').replace(/"/g, '');
-      if (hero) hero.style.backgroundImage = poster ? `url("${poster}")` : 'linear-gradient(135deg, #232F3E 0%, #131921 100%)';
+      const _detailBg = safePosterUrl(series.backdrop || series.poster);
+      if (hero) hero.style.backgroundImage = _detailBg ? `url("${encodeURI(_detailBg)}")` : 'linear-gradient(135deg, #232F3E 0%, #131921 100%)';
       if (hero) hero.style.backgroundColor = '#131921'; // Ronda 15 C4: fondo marino si el póster está roto
       // Ronda 21: avance silencioso en el detalle si el título trae tráiler.
       _setupDetailTrailer(series);
@@ -11379,9 +11432,14 @@
       const _trBtn = document.getElementById('detailTrailerBtn');
       if (_trBtn) _trBtn.style.display = series.trailer ? '' : 'none';
       const _hasEps = (series.episodes || []).length && series.type !== 'movie' && series.type !== 'shortfilm';
-      const _epTab = document.querySelector('#detailTabs [data-tab="episodes"]');
-      if (_epTab) _epTab.style.display = _hasEps ? '' : 'none';
-      setDetailTab(_hasEps ? 'episodes' : 'suggested');
+      const _suggOk = (document.getElementById('detailSimilarGrid') || {}).children?.length > 0;
+      const _extrasOk = !!series.trailer;
+      const _tabVis = { episodes: _hasEps, suggested: _suggOk, extras: _extrasOk, details: true };
+      Object.entries(_tabVis).forEach(([key, ok]) => {
+        const b = document.querySelector('#detailTabs [data-tab="' + key + '"]');
+        if (b) b.style.display = ok ? '' : 'none';
+      });
+      setDetailTab(_hasEps ? 'episodes' : (_suggOk ? 'suggested' : 'details'));
       loadDetailRating(seriesId);
 
       const view = document.getElementById('detailView');
@@ -11587,7 +11645,7 @@
         rows.push([label, v]);
       };
       add('Año', series.year);
-      if (series.type === 'movie') add('Duración', series.duration);
+      if (series.type === 'movie' || series.type === 'shortfilm') add('Duración', series.duration);
       if (series.type === 'tv') {
         const seasons = getDetailSeasons(series);
         const totalEps = seasons.reduce((a, s) => a + s.episodes.length, 0);
@@ -11618,7 +11676,7 @@
       if (!wrap || !grid) return;
       grid.innerHTML = '';
       const genre = String(series.genre || '').split(',')[0].trim().toLowerCase();
-      const all = Object.values(seriesDatabase).filter(s => s && s.id && s.id !== series.id && !isDemoItem(s));
+      const all = Object.values(seriesDatabase).filter(s => s && s.id && s.id !== series.id && !isDemoItem(s) && isPublishedTitle(s));
       const sameGenre = all.filter(s => genre && String(s.genre || '').toLowerCase().includes(genre));
       const sameType = all.filter(s => s.type === series.type && !sameGenre.includes(s));
       const picks = sameGenre.concat(sameType).slice(0, 6);
@@ -11648,6 +11706,7 @@
     function _stopDetailTrailer() {
       const v = document.getElementById('detailHeroVideo');
       if (!v) return;
+      v.muted = true; v.loop = true; v.controls = false;
       try { v.pause(); } catch (e) {}
       v.removeAttribute('src');
       try { v.load(); } catch (e) {}
