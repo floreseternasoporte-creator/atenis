@@ -332,16 +332,16 @@
       background-color: #050505;
     }
     .slide:nth-child(1) .slide-bg {
-      background: linear-gradient(135deg, #0a0518 0%, #150830 60%, #0a0a20 100%);
+      background: #131921;
     }
     .slide:nth-child(2) .slide-bg {
-      background: linear-gradient(135deg, #0a1a0a 0%, #051a10 40%, #0a3020 70%, #050f0a 100%);
+      background: #131921;
     }
     .slide:nth-child(3) .slide-bg {
-      background: linear-gradient(135deg, #1a0a00 0%, #2d1200 40%, #3d1800 70%, #150800 100%);
+      background: #131921;
     }
     .slide:nth-child(4) .slide-bg {
-      background: linear-gradient(135deg, #000a1a 0%, #001530 40%, #002050 70%, #000d20 100%);
+      background: #131921;
     }
     /* Cuando el slide-bg tiene una imagen de póster */
     .slide-bg.has-poster {
@@ -352,6 +352,7 @@
 
     /* Decorative cinematic shapes per slide */
     .slide-deco {
+      display: none;
       position: absolute;
       inset: 0;
       overflow: hidden;
@@ -763,7 +764,7 @@
         </div>
         <div class="feature-row-text">
           <div class="feature-row-name">Perfiles múltiples</div>
-          <div class="feature-row-desc">Personaliza la experiencia para cada miembro de tu familia.</div>
+          <div class="feature-row-desc">Cada perfil guarda su progreso y su lista.</div>
         </div>
       </div>
 
@@ -795,12 +796,12 @@
     // ═══════════════════════════════════════════════════════════
 
     const SLIDE_GRADIENTS = [
-      'linear-gradient(135deg,#0a0518 0%,#150830 60%,#0a0a20 100%)',
-      'linear-gradient(135deg,#051a10 0%,#0a3020 60%,#050f0a 100%)',
-      'linear-gradient(135deg,#1a0a00 0%,#3d1800 60%,#150800 100%)',
-      'linear-gradient(135deg,#000a1a 0%,#002050 60%,#000d20 100%)',
-      'linear-gradient(135deg,#1a001a 0%,#3d0050 60%,#150015 100%)',
-      'linear-gradient(135deg,#001a1a 0%,#003030 60%,#000f0f 100%)',
+      '#131921',
+      '#131921',
+      '#131921',
+      '#131921',
+      '#131921',
+      '#131921',
     ];
 
     function _isAvailable(item) {

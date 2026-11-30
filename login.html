@@ -47,22 +47,10 @@
     .auth-bg {
       position: fixed;
       inset: 0;
-      background:
-        radial-gradient(ellipse 80% 60% at 50% -10%, rgba(255,153,0,0.06) 0%, transparent 60%),
-        radial-gradient(ellipse 50% 40% at 90% 90%, rgba(255,153,0,0.03) 0%, transparent 50%),
-        var(--bg);
+      background: var(--bg);
       z-index: 0;
     }
-    .auth-bg-grid {
-      position: fixed;
-      inset: 0;
-      background-image:
-        linear-gradient(rgba(255,153,0,0.03) 1px, transparent 1px),
-        linear-gradient(90deg, rgba(255,153,0,0.03) 1px, transparent 1px);
-      background-size: 48px 48px;
-      z-index: 0;
-      mask-image: radial-gradient(ellipse 80% 80% at 50% 50%, black 0%, transparent 100%);
-    }
+    .auth-bg-grid { display: none; }
 
     /* Full-screen centered layout */
     .auth-root {
@@ -93,8 +81,7 @@
       width: 44px;
       height: 44px;
       border-radius: 8px;
-      background: linear-gradient(135deg, #131921 0%, #FF9900 100%);
-      box-shadow: 0 0 32px rgba(6,193,103,0.4);
+      background: #131921;
       display: flex;
       align-items: center;
       justify-content: center;
