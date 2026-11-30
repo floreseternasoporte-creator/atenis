@@ -5632,7 +5632,7 @@
     }
 
   </style>
-  <link rel="stylesheet" href="uber-theme.css?v=17">
+  <link rel="stylesheet" href="uber-theme.css?v=18">
 </head>
 <body>
   <div id="google_translate_element" style="display: none;"></div>
@@ -7897,7 +7897,7 @@
 
     function topBarSettings() {
       hideAllSections();
-      hideBottomNav();  // R13P2: Ajustes a pantalla completa, sin píldora
+      showBottomNav();  // Ronda 18: Configuración es la página Perfil, no un modal
       document.getElementById('settingsSection').classList.add('active');
       document.body.classList.add('settings-open');
       document.getElementById('topBar').classList.add('top-bar--solid');
@@ -7996,10 +7996,12 @@
     // Mostrar sección de ajustes
     function showSettingsSection() {
       hideAllSections();
-      hideBottomNav();  // R13P2: Ajustes a pantalla completa, sin píldora
+      showBottomNav();  // Ronda 18: Configuración es la página Perfil, no un modal
       setTopBarMode(true);
       document.getElementById('settingsSection').classList.add('active');
       document.body.classList.add('settings-open');
+      document.querySelectorAll('.bottom-nav button').forEach(b => b.classList.remove('active'));
+      document.getElementById('navProfile') && document.getElementById('navProfile').classList.add('active');
       loadCurrentSettings();
       if (currentFirebaseUser && currentFirebaseUser.uid) {
         void initializeCoinWallet(currentFirebaseUser.uid);
@@ -12787,16 +12789,16 @@
 
     // Admin check helper
     function isSeriesAdmin() {
-      return currentFirebaseUser &&
+      return !!(currentFirebaseUser &&
         currentFirebaseUser.email &&
-        currentFirebaseUser.email.toLowerCase() === SERIES_ADMIN_EMAIL.toLowerCase();
+        SERIES_ADMIN_EMAILS.includes(currentFirebaseUser.email.toLowerCase()));
     }
 
     // ════════════════════════════════════════════════════════════════════════
     //  SERIES — Administración y publicación
     // ════════════════════════════════════════════════════════════════════════
 
-    const SERIES_ADMIN_EMAIL = 'zam.contact@yahoo.com';
+    const SERIES_ADMIN_EMAILS = ['zam.contact@yahoo.com', 'darelvega20@gmail.com'];
     let miniCurrentFilter = '';
     let miniCurrentStep = 1;
     let miniUploadData = {

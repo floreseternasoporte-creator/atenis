@@ -3,10 +3,10 @@ Transform: AWS::Serverless-2016-10-31
 Description: 'Atenis media storage on AWS: private S3 bucket, CloudFront delivery, and a Firebase-admin-only presigned upload endpoint.'
 
 Parameters:
-  AdminEmail:
+  AdminEmails:
     Type: String
-    Default: zam.contact@yahoo.com
-    Description: Firebase email allowed to request upload URLs.
+    Default: zam.contact@yahoo.com,darelvega20@gmail.com
+    Description: Comma-separated Firebase emails allowed to request upload URLs.
   FirebaseProjectId:
     Type: String
     Default: clack-koder
@@ -119,7 +119,7 @@ Resources:
           BUCKET_NAME: !Ref MediaBucket
           PUBLIC_BASE_URL: !Sub https://${MediaDistribution.DomainName}
           FIREBASE_PROJECT_ID: !Ref FirebaseProjectId
-          ADMIN_EMAIL: !Ref AdminEmail
+          ADMIN_EMAILS: !Ref AdminEmails
           ALLOWED_ORIGINS: https://floreseternasoporte-creator.github.io,http://localhost:5000
       Policies:
         - Statement:

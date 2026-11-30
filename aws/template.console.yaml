@@ -9,10 +9,10 @@ Parameters:
     Type: String
     Default: atenis-presign.zip
     Description: S3 key of the Lambda deployment zip.
-  AdminEmail:
+  AdminEmails:
     Type: String
-    Default: zam.contact@yahoo.com
-    Description: Firebase email allowed to request upload URLs.
+    Default: zam.contact@yahoo.com,darelvega20@gmail.com
+    Description: Comma-separated Firebase emails allowed to request upload URLs.
   FirebaseProjectId:
     Type: String
     Default: clack-koder
@@ -152,7 +152,7 @@ Resources:
           BUCKET_NAME: !Ref MediaBucket
           PUBLIC_BASE_URL: !Sub https://${MediaDistribution.DomainName}
           FIREBASE_PROJECT_ID: !Ref FirebaseProjectId
-          ADMIN_EMAIL: !Ref AdminEmail
+          ADMIN_EMAILS: !Ref AdminEmails
           ALLOWED_ORIGINS: https://floreseternasoporte-creator.github.io,http://localhost:5000
 
   PresignUrl:

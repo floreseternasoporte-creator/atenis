@@ -5,7 +5,7 @@ import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 const BUCKET = process.env.BUCKET_NAME || '';
 const PUBLIC_BASE_URL = (process.env.PUBLIC_BASE_URL || '').replace(/\/$/, '');
 const FIREBASE_PROJECT_ID = process.env.FIREBASE_PROJECT_ID || 'clack-koder';
-const ADMIN_EMAIL = (process.env.ADMIN_EMAIL || '').toLowerCase();
+const ADMIN_EMAILS = (process.env.ADMIN_EMAILS || process.env.ADMIN_EMAIL || '').split(',').map((s) => s.trim().toLowerCase()).filter(Boolean);
 const ALLOWED_ORIGINS = (process.env.ALLOWED_ORIGINS || 'https://floreseternasoporte-creator.github.io')
   .split(',').map((s) => s.trim()).filter(Boolean);
 const MAX_SINGLE_PUT_BYTES = 5 * 1024 * 1024 * 1024;
@@ -68,7 +68,7 @@ async function verifyFirebaseAdminToken(token) {
   if (payload.iss !== `https://securetoken.google.com/${FIREBASE_PROJECT_ID}`) throw new Error('Token inválido');
   if (payload.aud !== FIREBASE_PROJECT_ID) throw new Error('Token inválido');
   if (!payload.sub || payload.exp <= now || payload.iat > now + 300) throw new Error('Sesión expirada');
-  if (!payload.email || payload.email.toLowerCase() !== ADMIN_EMAIL) throw new Error('Solo el administrador puede subir medios');
+  if (!payload.email || !ADMIN_EMAILS.includes(payload.email.toLowerCase())) throw new Error('Solo el administrador puede subir medios');
   if (payload.email_verified === false) throw new Error('Correo no verificado');
   return payload;
 }
@@ -84,7 +84,7 @@ export async function handler(event) {
     return reply(event, 204, {});
   }
   try {
-    if (!BUCKET || !PUBLIC_BASE_URL || !ADMIN_EMAIL) {
+    if (!BUCKET || !PUBLIC_BASE_URL || !ADMIN_EMAILS.length) {
       return reply(event, 500, { error: 'AWS no está configurado todavía' });
     }
     const authHeader = event.headers?.authorization || event.headers?.Authorization || '';

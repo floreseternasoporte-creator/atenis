@@ -3317,3 +3317,12 @@ body.detail-open { overflow: hidden !important; }
   max-width: 100% !important; overflow-x: hidden !important; overflow-x: clip !important;
 }
 .search-section img, .settings-section img, .history-section img { max-width: 100% !important; }
+
+
+/* Ronda 18 — Configuración como página Perfil (sin formato modal) */
+body.settings-open .bottom-nav { display: flex !important; }
+.settings-close-btn { display: none !important; }
+.settings-section > .settings-header { padding-top: calc(18px + env(safe-area-inset-top, 0px)) !important; }
+.settings-section > .settings-content { padding-bottom: calc(118px + env(safe-area-inset-bottom, 0px)) !important; }
+.settings-sub { box-shadow: none !important; border-radius: 0 !important; }
+.settings-sub-body { padding-bottom: calc(118px + env(safe-area-inset-bottom, 0px)) !important; }
