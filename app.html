@@ -5630,7 +5630,7 @@
     }
 
   </style>
-  <link rel="stylesheet" href="uber-theme.css?v=44">
+  <link rel="stylesheet" href="uber-theme.css?v=45">
 </head>
 <body>
   <div id="google_translate_element" style="display: none;"></div>
@@ -14810,7 +14810,12 @@
       const vid = document.getElementById('miniPlayerVideo');
       if (vid) vid.classList.remove('pinching');
       const fill = _miniFillScale();
-      const filled = fill > 1.01 && _miniZoomScale >= Math.sqrt(fill);
+      let filled = false;
+      if (fill > 1.01) {
+        if (_miniPinchStartScale <= 1.01) filled = _miniZoomScale > 1.08;
+        else if (_miniPinchStartScale >= fill * 0.99) filled = _miniZoomScale >= fill * 0.92;
+        else filled = _miniZoomScale >= Math.sqrt(fill);
+      }
       _setMiniZoom(filled ? fill : 1, true);
       _miniPinchSuppressUntil = Date.now() + 450;
       _miniSwipeJustFired = true;
@@ -14828,36 +14833,47 @@
         const interactive = event.target.closest('button, input, select, textarea, .mini-info-sheet, .mini-eps-sheet, .mini-tracks-modal, .mini-next-overlay');
         _miniSwipeIgnore = Boolean(interactive);
         if (_miniSwipeIgnore) return;
-        if (event.pointerType !== 'mouse') {
-          _miniPinchPointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
-          if (_miniPinchPointers.size === 2) {
-            _miniPinchActive = true;
-            _miniPinchMoved = false;
-            _miniPinchStartDistance = _miniPinchDistance();
-            _miniPinchStartScale = _miniZoomScale;
-            _miniSwipeIgnore = true;
-            if (_miniTapTimer) { clearTimeout(_miniTapTimer); _miniTapTimer = null; }
-            const vid = document.getElementById('miniPlayerVideo');
-            if (vid) vid.classList.add('pinching');
-            return;
-          }
-        }
         if (_miniPinchActive) { _miniSwipeIgnore = true; return; }
         _miniSwipeStartX = event.clientX;
         _miniSwipeStartY = event.clientY;
       }, { passive: true });
-      player.addEventListener('pointermove', event => {
-        if (!_miniPinchPointers.has(event.pointerId)) return;
-        _miniPinchPointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
-        if (!_miniPinchActive || _miniPinchPointers.size < 2) return;
+      // Ronda 63: pellizco con eventos táctiles (los pointer fallaban en iPhone).
+      const _touchPinchDist = touches => Math.hypot(
+        touches[0].clientX - touches[1].clientX,
+        touches[0].clientY - touches[1].clientY
+      );
+      player.addEventListener('touchstart', event => {
+        if (event.target.closest('.mini-info-sheet, .mini-eps-sheet, .mini-tracks-modal, .mini-next-overlay, .player-eps-overlay, .mini-sub-menu, #miniProgressBar')) return;
+        if (event.touches.length !== 2) return;
+        _miniPinchActive = true;
+        _miniPinchMoved = false;
+        _miniPinchStartDistance = _touchPinchDist(event.touches);
+        _miniPinchStartScale = _miniZoomScale;
+        _miniSwipeIgnore = true;
+        if (_miniTapTimer) { clearTimeout(_miniTapTimer); _miniTapTimer = null; }
+        const vid = document.getElementById('miniPlayerVideo');
+        if (vid) vid.classList.add('pinching');
         event.preventDefault();
-        const dist = _miniPinchDistance();
+      }, { passive: false });
+      player.addEventListener('touchmove', event => {
+        if (!_miniPinchActive || event.touches.length < 2) return;
+        event.preventDefault();
+        const dist = _touchPinchDist(event.touches);
         if (!dist || !_miniPinchStartDistance) return;
         const fill = _miniFillScale();
         const next = Math.min(fill, Math.max(1, _miniPinchStartScale * (dist / _miniPinchStartDistance)));
         if (Math.abs(next - _miniPinchStartScale) > 0.015) _miniPinchMoved = true;
         _setMiniZoom(next, false);
       }, { passive: false });
+      const _endTouchPinch = event => {
+        if (!_miniPinchActive || event.touches.length >= 2) return;
+        _finishMiniPinch(null);
+      };
+      player.addEventListener('touchend', _endTouchPinch, { passive: true });
+      player.addEventListener('touchcancel', _endTouchPinch, { passive: true });
+      player.addEventListener('click', event => {
+        if (Date.now() < _miniPinchSuppressUntil) { event.stopPropagation(); event.preventDefault(); }
+      }, true);
       player.addEventListener('gesturestart', event => event.preventDefault(), { passive: false });
       player.addEventListener('pointerup', event => {
         if (_miniPinchActive || Date.now() < _miniPinchSuppressUntil || _miniSwipeIgnore || !_miniPlayerMini) {
@@ -14873,8 +14889,6 @@
         else prevMiniEpisode();
       }, { passive: true });
       player.addEventListener('pointercancel', () => { _miniSwipeIgnore = false; }, { passive: true });
-      player.addEventListener('pointerup', _finishMiniPinch, { passive: true });
-      player.addEventListener('pointercancel', _finishMiniPinch, { passive: true });
       // Ronda 11: tocar el vídeo pausa/reanuda (gesto estándar).
       // Ronda 12: doble toque ±10 s — el 1.er toque espera 300 ms por si
       // llega un 2.º toque; si llega, el salto sustituye a la pausa.
