@@ -3930,3 +3930,7 @@ body.settings-open .bottom-nav { display: flex !important; }
   transition: transform .25s ease, opacity .25s ease !important;
 }
 .bottom-nav.bottom-nav--hidden { transform: translateY(110%) !important; opacity: 0 !important; pointer-events: none !important; }
+
+
+/* Ronda 61: barra pegada al borde visual real */
+.bottom-nav { bottom: calc(-1 * var(--nav-lift, 0px)) !important; }
