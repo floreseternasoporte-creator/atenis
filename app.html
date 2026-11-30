@@ -6703,7 +6703,7 @@
         <!-- Titles section: one source of truth for every language -->
         <div class="mini-edit-section-label" data-i18n="titles_section">Títulos</div>
         <div class="mini-form-group">
-          <label>Título de la Serie *</label>
+          <label id="miniTitleLabel">Título *</label>
           <input type="text" id="miniTitleInput" data-i18n-ph="ph_title_new" placeholder="Escribe el título una sola vez" oninput="updateMiniTitlePreview('new')">
           <div class="mini-field-hint">Se usará automáticamente en español, inglés y portada si no agregas una traducción aparte.</div>
         </div>
@@ -6786,6 +6786,13 @@
             <input type="text" id="miniDurationInput" data-i18n-ph="duration_ph" placeholder="Ej. 1h 45min" maxlength="12">
           </div>
         </div>
+        <div class="mini-form-group">
+          <label>Tráiler (opcional)</label>
+          <input type="url" id="miniTrailerInput" placeholder="URL del tráiler o sube el archivo">
+          <button type="button" class="mini-add-episode-btn" style="margin-top:8px;" onclick="document.getElementById('miniTrailerFile').click()"><i class="fas fa-upload"></i> Subir tráiler</button>
+          <input type="file" id="miniTrailerFile" accept="video/*" style="display:none;" onchange="handleTrailerUpload(this,'new')">
+          <div class="mini-field-hint" id="miniTrailerHint">Se reproduce solo, sin sonido, en la parte de arriba del detalle.</div>
+        </div>
 
         <!-- Descriptions section -->
         <div class="mini-edit-section-label" data-i18n="descriptions_section">Descripción</div>
@@ -6839,9 +6846,9 @@
 
       <!-- Paso 3: Episodios -->
       <div class="mini-upload-step hidden" id="miniStep3">
-        <p style="font-size:13px;color:#565959;margin-bottom:14px;">Agrega los episodios de la serie. Cada episodio se sube a Cloudinary automáticamente.</p>
+        <p id="miniStep3Text" style="font-size:13px;color:#565959;margin-bottom:14px;">Agrega los episodios. Cada video se sube automáticamente.</p>
         <div id="miniEpisodesList"></div>
-        <button class="mini-add-episode-btn" onclick="addMiniEpisodeRow()">
+        <button class="mini-add-episode-btn" id="miniAddEpisodeBtn" onclick="addMiniEpisodeRow()">
           <i class="fas fa-plus"></i> Agregar episodio
         </button>
         <div class="mini-step-btns" style="margin-top:16px;">
@@ -7283,6 +7290,13 @@
           <label data-i18n="duration_label">Duración</label>
           <input type="text" id="meditDuration" data-i18n-ph="duration_ph" placeholder="Ej. 1h 45min" maxlength="12">
         </div>
+      </div>
+      <div class="mini-form-group">
+        <label>Tráiler (opcional)</label>
+        <input type="url" id="meditTrailer" placeholder="URL del tráiler o sube el archivo">
+        <button type="button" class="mini-add-episode-btn" style="margin-top:8px;" onclick="document.getElementById('meditTrailerFile').click()"><i class="fas fa-upload"></i> Subir tráiler</button>
+        <input type="file" id="meditTrailerFile" accept="video/*" style="display:none;" onchange="handleTrailerUpload(this,'edit')">
+        <div class="mini-field-hint" id="meditTrailerHint">Se reproduce solo, sin sonido, en la parte de arriba del detalle.</div>
       </div>
 
       <div class="mini-form-row">
@@ -13199,7 +13213,7 @@
       const typeEl = document.getElementById('meditType');
       const type = typeEl ? typeEl.value : 'series';
       const durGroup = document.getElementById('meditDurationGroup');
-      if (durGroup) durGroup.style.display = type === 'movie' ? '' : 'none';
+      if (durGroup) durGroup.style.display = (type === 'movie' || type === 'shortfilm') ? '' : 'none';
       // El campo de temporada por episodio solo aplica a series de TV.
       const isTv = type === 'tv';
       document.querySelectorAll('#meditEpisodesList [data-medit-season]').forEach(el => {
@@ -13234,6 +13248,8 @@
       if (meditType) meditType.value = m.type || 'series';
       const meditDur = document.getElementById('meditDuration');
       if (meditDur) meditDur.value = m.duration || '';
+      const meditTrailer = document.getElementById('meditTrailer');
+      if (meditTrailer) meditTrailer.value = m.trailer || '';
       onMeditTypeChange();
       document.getElementById('meditDescEs').value   = m.descriptionEs || m.description || '';
       document.getElementById('meditDescEn').value   = m.descriptionEn || '';
@@ -13449,6 +13465,7 @@
           title:          unifiedTitle || old.title,
           type:           editTypeEl ? editTypeEl.value : (old.type || 'series'),
           duration:       editDurEl ? editDurEl.value.trim() : (old.duration || ''),
+          trailer:        ((document.getElementById('meditTrailer') || {}).value || '').trim(),
           titleEs:        titleEs || old.titleEs || old.spanishTitle || '',
           titleEn:        titleEn || old.titleEn || '',
           spanishTitle:   titleEs || old.spanishTitle || '',
@@ -13665,11 +13682,45 @@
     function onMiniTypeChange() {
       const typeEl = document.getElementById('miniTypeInput');
       const type = typeEl ? typeEl.value : 'mini';
+      const isMovie = type === 'movie' || type === 'shortfilm';
       const durGroup = document.getElementById('miniDurationGroup');
-      if (durGroup) durGroup.style.display = type === 'movie' ? '' : 'none';
+      if (durGroup) durGroup.style.display = isMovie ? '' : 'none';
       document.querySelectorAll('.mini-ep-season-label').forEach(el => {
         el.style.display = type === 'tv' ? '' : 'none';
       });
+      // Ronda 24: cada tipo se edita como lo que es, no todo como miniserie.
+      const names = { mini: 'Miniserie vertical', tv: 'Serie', movie: 'Película', shortfilm: 'Cortometraje' };
+      const titleLabel = document.getElementById('miniTitleLabel');
+      if (titleLabel) titleLabel.textContent = 'Título de la ' + (names[type] || 'Serie') + ' *';
+      const pubBtn = document.getElementById('miniPublishFinalBtn');
+      if (pubBtn) pubBtn.innerHTML = '<i class="fas fa-upload"></i> Publicar ' + (names[type] || 'Serie');
+      const step3 = document.getElementById('miniStep3Text');
+      if (step3) step3.textContent = isMovie
+        ? 'Sube el video completo de la ' + names[type].toLowerCase() + '.'
+        : (type === 'tv' ? 'Agrega los episodios por temporada. Cada video se sube automáticamente.' : 'Agrega los episodios verticales. Cada video se sube automáticamente.');
+      const addBtn = document.getElementById('miniAddEpisodeBtn');
+      if (addBtn) addBtn.style.display = isMovie ? 'none' : '';
+      if (isMovie) {
+        const list = document.getElementById('miniEpisodesList');
+        if (list && !list.children.length && typeof addMiniEpisodeRow === 'function') addMiniEpisodeRow();
+      }
+    }
+
+    async function handleTrailerUpload(input, which) {
+      const file = input && input.files && input.files[0];
+      if (!file) return;
+      const target = document.getElementById(which === 'edit' ? 'meditTrailer' : 'miniTrailerInput');
+      const hint = document.getElementById(which === 'edit' ? 'meditTrailerHint' : 'miniTrailerHint');
+      if (hint) hint.textContent = 'Subiendo tráiler… 0%';
+      try {
+        const url = await uploadMediaFile(file, (pct) => { if (hint) hint.textContent = 'Subiendo tráiler… ' + Math.round(pct) + '%'; }, true);
+        if (target) target.value = url;
+        if (hint) hint.textContent = 'Tráiler subido. Se reproduce solo, sin sonido, en el detalle.';
+      } catch (err) {
+        if (hint) hint.textContent = 'No se pudo subir el tráiler: ' + err.message;
+      } finally {
+        input.value = '';
+      }
     }
 
     function openSeriesUpload() {
@@ -13714,6 +13765,8 @@
       if (typeEl) typeEl.value = 'mini';
       const durEl = document.getElementById('miniDurationInput');
       if (durEl) durEl.value = '';
+      const trEl = document.getElementById('miniTrailerInput');
+      if (trEl) trEl.value = '';
       onMiniTypeChange();
       goToMiniStep(1);
       applyMiniTranslations();
@@ -14262,7 +14315,7 @@
           posterEn,
           backdrop,
           seasons:        seasons,
-          trailer:        '',
+          trailer:        ((document.getElementById('miniTrailerInput') || {}).value || '').trim(),
           description:    descEs,
           descriptionEs:  descEs,
           descriptionEn:  descEn || descEs,
