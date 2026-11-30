@@ -11237,7 +11237,7 @@
       const added = addSeriesToMyList(seriesId, seriesDatabase[seriesId] || null);
       refreshMyListViews();
       button.classList.add('notified');
-      button.innerHTML = '<i class="fas fa-check"></i><span>En mi lista</span>';
+      button.innerHTML = '<i class="fas fa-check"></i><span>Aviso puesto</span>';
 
       if ('Notification' in window && Notification.permission === 'default') {
         const permissionRequest = Notification.requestPermission();
@@ -11647,19 +11647,34 @@
     }
 
     function playDetailTrailer() {
-      const v = document.getElementById('detailHeroVideo');
       const series = _detailSeriesId && seriesDatabase[_detailSeriesId];
-      if (!v || !series || !series.trailer) return;
-      v.muted = false;
-      v.loop = false;
-      v.controls = true;
-      if (!v.src) v.src = normalizeMediaUrl(series.trailer);
-      v.currentTime = 0;
-      v.classList.add('loaded');
-      const p = v.play(); if (p) p.catch(() => {});
-      try {
-        if (!/iPhone|iPad/.test(navigator.userAgent) && v.requestFullscreen) v.requestFullscreen().catch(() => {});
-      } catch (e) {}
+      if (!series || !series.trailer) return;
+      _stopDetailTrailer();
+      const player = document.getElementById('miniPlayer');
+      const vid = document.getElementById('miniPlayerVideo');
+      if (!player || !vid) return;
+      _miniPlayerMini = series;
+      _miniPlayerEpIdx = -1;
+      _miniTrailerMode = true;
+      player.classList.add('active');
+      player.classList.add('cinema-mode');
+      player.classList.remove('series-mode');
+      player.dataset.playerMode = 'trailer';
+      hideBottomNav();
+      document.getElementById('miniPlayerTitle').textContent = 'Tráiler · ' + (series.spanishTitle || series.title || '');
+      document.getElementById('miniPlayerGenreTag').textContent = series.genre || '';
+      updateMiniSaveButton();
+      const dub = document.getElementById('miniDubbedAudio');
+      if (dub) { try { dub.pause(); } catch (e) {} }
+      vid.controls = false;
+      vid.muted = false;
+      vid.loop = false;
+      vid.onended = function() { closeMiniPlayer(); };
+      vid.src = normalizeMediaUrl(series.trailer);
+      try { vid.load(); } catch (e) {}
+      const p = vid.play(); if (p) p.catch(() => {});
+      _enterLandscapePlayback();
+      _showMiniControls();
     }
 
     function renderDetailInfo(series) {
@@ -11789,7 +11804,7 @@
         if (notifyBtn) {
           notifyBtn.style.display = '';
           const inList = isInMyList(_detailSeriesId);
-          notifyBtn.innerHTML = inList ? '<i class="fas fa-check"></i><span>En mi lista</span>' : '<i class="fas fa-bell"></i><span>Avísame</span>';
+          notifyBtn.innerHTML = inList ? '<i class="fas fa-check"></i><span>Aviso puesto</span>' : '<i class="fas fa-bell"></i><span>Avísame</span>';
         }
         return;
       }
@@ -11800,7 +11815,7 @@
         if (notifyBtn) {
           notifyBtn.style.display = '';
           const inList2 = isInMyList(_detailSeriesId);
-          notifyBtn.innerHTML = inList2 ? '<i class="fas fa-check"></i><span>En mi lista</span>' : '<i class="fas fa-bell"></i><span>Avísame</span>';
+          notifyBtn.innerHTML = inList2 ? '<i class="fas fa-check"></i><span>Aviso puesto</span>' : '<i class="fas fa-bell"></i><span>Avísame</span>';
         }
         return;
       }
@@ -14586,6 +14601,7 @@
     // ════════════════════════════════════════════════════════════════════════
 
     let _miniPlayerMini = null;
+    let _miniTrailerMode = false;
     let _miniFallbackUrls = [];
     let _miniFallbackIdx = 0;
     let _miniPlayerResumeTime = 0;
@@ -14714,6 +14730,7 @@
       if (document.getElementById('detailView')?.classList.contains('active')) closeDetailView();
 
       _miniPlayerMini = mini;
+      _miniTrailerMode = false;
       _miniPlayerEpIdx = epIdx || 0;
       _miniPlayerResumeTime = Number(startTime) > 5 ? Number(startTime) : 0;
       getCoins();
@@ -14831,6 +14848,7 @@
       // Refrescar "Continuar Viendo" con el progreso actualizado
       setTimeout(buildContinueWatchingSection, 300);
       _miniPlayerMini = null;
+      _miniTrailerMode = false;
     }
 
     function _playMiniEp(idx, startTime) {
@@ -15352,6 +15370,7 @@
       }
     }
     function _saveMiniProgressNow() {
+      if (_miniTrailerMode) return;
       try {
         const vid = document.getElementById('miniPlayerVideo');
         if (vid && _miniPlayerMini && vid.duration) {
