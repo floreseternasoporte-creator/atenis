@@ -5649,7 +5649,7 @@
     }
 
   </style>
-  <link rel="stylesheet" href="uber-theme.css?v=19">
+  <link rel="stylesheet" href="uber-theme.css?v=20">
 </head>
 <body>
   <div id="google_translate_element" style="display: none;"></div>
@@ -9820,7 +9820,7 @@
         const _epsCount = (series.episodes || []).length;
         const _target = _resumeTargetFor(series, item);
         const _epLabel = _epsCount > 1 ? ('EP ' + (_target.epIdx + 1)) : '';
-        const _poster = safePosterUrl(series.poster) || ATENIS_POSTER_PLACEHOLDER;
+        const _poster = safePosterUrl(series.backdrop || series.poster) || ATENIS_POSTER_PLACEHOLDER;
         card.innerHTML = `
           <img src="${escapeAttr(_poster)}" alt="${escapeAttr(contTitle)}" loading="lazy" onerror="handlePosterError(this)">
           <div class="continue-play-btn"><i class="fas fa-play" style="margin-left:2px;"></i></div>
@@ -10782,7 +10782,7 @@
       }
 
       card.innerHTML = `
-        <img src="${escapeAttr(safePosterUrl(series.poster) || ATENIS_POSTER_PLACEHOLDER)}" alt="${escapeAttr(displayTitle)}" loading="lazy" onerror="handlePosterError(this)">
+        <img src="${escapeAttr(safePosterUrl(opts.newRelease ? (series.backdrop || series.poster) : series.poster) || ATENIS_POSTER_PLACEHOLDER)}" alt="${escapeAttr(displayTitle)}" loading="lazy" onerror="handlePosterError(this)">
         ${badgeHtml}
         ${isLocked ? `
           <div class="locked-overlay">
@@ -10881,7 +10881,7 @@
         const poster = safePosterUrl(c.best && c.best.poster);
         tile.style.backgroundImage = poster ? `url("${poster.replace(/"/g, '')}")` : 'linear-gradient(135deg,#232F3E,#131921)';
         tile.setAttribute('aria-label', 'Colección ' + c.name);
-        tile.innerHTML = `<span class="collection-tile-count">${c.count} títulos</span><span class="collection-tile-name">${escapeHtml(c.name)}</span>`;
+        tile.innerHTML = `<span class="collection-tile-count">${c.count === 1 ? '1 título' : c.count + ' títulos'}</span><span class="collection-tile-name">${escapeHtml(c.name)}</span>`;
         tile.onclick = () => openCollection(c.name);
         wrap.appendChild(tile);
       });

@@ -3385,3 +3385,22 @@ body.settings-open .bottom-nav { display: flex !important; }
   border-radius: 0 !important;
   box-shadow: none !important;
 }
+
+
+/* Ronda 25 — tarjetas uniformes, sin barras negras ni textos fuera del marco */
+.continue-item { min-width: 240px !important; max-width: 240px !important; }
+.continue-item img { object-fit: cover !important; background: #131921 !important; }
+.continue-overlay { padding: 10px 12px !important; }
+.continue-title { max-width: 100% !important; }
+.new-release-scroll .nr-card {
+  width: min(210px, 72vw) !important;
+  aspect-ratio: 16 / 9 !important;
+  align-self: flex-start !important;
+}
+.new-release-scroll .nr-card img { object-fit: cover !important; }
+.movie-badge, .premiere-badge {
+  font-size: 9px !important;
+  padding: 2px 6px !important;
+  letter-spacing: .04em !important;
+}
+.card-title-text { max-width: 100% !important; overflow: hidden !important; text-overflow: ellipsis !important; white-space: nowrap !important; }
