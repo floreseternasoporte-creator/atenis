@@ -5649,7 +5649,7 @@
     }
 
   </style>
-  <link rel="stylesheet" href="uber-theme.css?v=22">
+  <link rel="stylesheet" href="uber-theme.css?v=23">
 </head>
 <body>
   <div id="google_translate_element" style="display: none;"></div>
@@ -5693,6 +5693,16 @@
         </div>
         <div class="carousel-container">
           <div class="carousel" id="continueCarousel"></div>
+        </div>
+      </div>
+
+      <!-- Ver otra vez — títulos terminados estilo Disney+ -->
+      <div id="watchAgainSection" class="section" style="display:none;">
+        <div class="section-header">
+          <h2 class="section-title">Ver otra vez</h2>
+        </div>
+        <div class="carousel-container">
+          <div class="carousel" id="watchAgainCarousel"></div>
         </div>
       </div>
 
@@ -7096,15 +7106,28 @@
         <button class="detail-share-btn" id="detailShareBtn" onclick="shareCurrentSeries()" aria-label="Compartir">
           <i class="fas fa-share-alt"></i><span>Compartir</span>
         </button>
+        <button class="detail-share-btn" id="detailTrailerBtn" onclick="playDetailTrailer()" aria-label="Tráiler" style="display:none;">
+          <i class="fas fa-film"></i><span>Tráiler</span>
+        </button>
         <button class="detail-share-btn" id="detailNotifyBtn" onclick="notifyDetailRelease()" aria-label="Avísame" style="display:none;">
           <i class="fas fa-bell"></i><span>Avísame</span>
         </button>
       </div>
       <p class="detail-synopsis" id="detailSynopsis"></p>
+      <div class="detail-tabs" id="detailTabs">
+        <button type="button" data-tab="episodes" onclick="setDetailTab('episodes')">Episodios</button>
+        <button type="button" data-tab="suggested" onclick="setDetailTab('suggested')">Sugeridos</button>
+        <button type="button" data-tab="extras" onclick="setDetailTab('extras')">Extras</button>
+        <button type="button" data-tab="details" onclick="setDetailTab('details')">Detalles</button>
+      </div>
       <div class="detail-seasons" id="detailSeasons" style="display:none;">
         <div class="detail-seasons-label" data-i18n="detail_episodes">Episodios</div>
         <div class="detail-season-tabs" id="detailSeasonTabs"></div>
         <div class="detail-episode-list" id="detailEpisodeList"></div>
+      </div>
+      <div class="detail-extras" id="detailExtras" style="display:none;">
+        <div class="detail-seasons-label">Extras</div>
+        <div id="detailExtrasBody"></div>
       </div>
       <div class="detail-info" id="detailInfo" style="display:none;">
         <div class="detail-seasons-label">Detalles</div>
@@ -11013,6 +11036,7 @@
         if (_savedScroll[sectionConfig.carouselId] != null) carousel.scrollLeft = _savedScroll[sectionConfig.carouselId];
       });
       renderNewReleaseSection();
+      renderWatchAgain();
       renderCollections();
       renderTrendingNumbered();
       renderFlavorsGrid();
@@ -11025,6 +11049,21 @@
         month: 'long',
         year: 'numeric'
       });
+    }
+
+    function renderWatchAgain() {
+      const section = document.getElementById('watchAgainSection');
+      const carousel = document.getElementById('watchAgainCarousel');
+      if (!section || !carousel) return;
+      const done = readAtenisHistory()
+        .filter(h => h && seriesDatabase[h.seriesId] && isPublishedTitle(seriesDatabase[h.seriesId]))
+        .filter(h => (Number(h.progress) || 0) >= 95)
+        .sort((a, b) => (Date.parse(b.watchedAt || '') || 0) - (Date.parse(a.watchedAt || '') || 0))
+        .slice(0, 10);
+      carousel.innerHTML = '';
+      if (!done.length) { section.style.display = 'none'; return; }
+      done.forEach(h => carousel.appendChild(createContentCard(seriesDatabase[h.seriesId])));
+      section.style.display = '';
     }
 
     function renderUpcomingReleases() {
@@ -11336,6 +11375,13 @@
 
       renderDetailInfo(series);
       renderDetailSimilar(series);
+      renderDetailExtras(series);
+      const _trBtn = document.getElementById('detailTrailerBtn');
+      if (_trBtn) _trBtn.style.display = series.trailer ? '' : 'none';
+      const _hasEps = (series.episodes || []).length && series.type !== 'movie' && series.type !== 'shortfilm';
+      const _epTab = document.querySelector('#detailTabs [data-tab="episodes"]');
+      if (_epTab) _epTab.style.display = _hasEps ? '' : 'none';
+      setDetailTab(_hasEps ? 'episodes' : 'suggested');
       loadDetailRating(seriesId);
 
       const view = document.getElementById('detailView');
@@ -11482,6 +11528,51 @@
         try { await database.ref('users/' + uid + '/ratings/' + seriesId).remove(); } catch (e2) {}
         _revertRating();
       }
+    }
+
+    function setDetailTab(name) {
+      const panels = { episodes: 'detailSeasons', suggested: 'detailSimilar', extras: 'detailExtras', details: 'detailInfo' };
+      Object.entries(panels).forEach(([key, id]) => {
+        const el = document.getElementById(id);
+        if (el) el.style.display = key === name ? '' : 'none';
+      });
+      document.querySelectorAll('#detailTabs button').forEach(b => b.classList.toggle('active', b.dataset.tab === name));
+    }
+
+    function renderDetailExtras(series) {
+      const body = document.getElementById('detailExtrasBody');
+      if (!body) return;
+      body.innerHTML = '';
+      if (series.trailer) {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'detail-extra-card';
+        btn.innerHTML = '<i class="fas fa-play"></i><span>Tráiler oficial</span>';
+        btn.onclick = () => playDetailTrailer();
+        body.appendChild(btn);
+      } else {
+        const p = document.createElement('p');
+        p.className = 'detail-extra-empty';
+        p.textContent = 'Todavía no hay extras para este título.';
+        body.appendChild(p);
+      }
+    }
+
+    function playDetailTrailer() {
+      const v = document.getElementById('detailHeroVideo');
+      const series = _detailSeriesId && seriesDatabase[_detailSeriesId];
+      if (!v || !series || !series.trailer) return;
+      v.muted = false;
+      v.loop = false;
+      v.controls = true;
+      if (!v.src) v.src = normalizeMediaUrl(series.trailer);
+      v.currentTime = 0;
+      v.classList.add('loaded');
+      const p = v.play(); if (p) p.catch(() => {});
+      try {
+        if (typeof v.webkitEnterFullscreen === 'function' && /iPhone|iPad/.test(navigator.userAgent)) v.webkitEnterFullscreen();
+        else if (v.requestFullscreen) v.requestFullscreen().catch(() => {});
+      } catch (e) {}
     }
 
     function renderDetailInfo(series) {
