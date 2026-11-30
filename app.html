@@ -9252,6 +9252,19 @@
         ? 'users/' + uid + '/profiles/' + _activeProfileId + '/myList'
         : 'users/' + uid + '/myList';
     }
+    function _notifyKey() {
+      return 'atenis_notify' + (_activeProfileId && _activeProfileId !== 'main' ? '_' + _activeProfileId : '');
+    }
+    function isReleaseNotified(seriesId) {
+      try { return JSON.parse(localStorage.getItem(_notifyKey()) || '[]').includes(seriesId); } catch (e) { return false; }
+    }
+    function setReleaseNotified(seriesId, on) {
+      try {
+        let arr = JSON.parse(localStorage.getItem(_notifyKey()) || '[]');
+        arr = on ? Array.from(new Set(arr.concat(seriesId))) : arr.filter(x => x !== seriesId);
+        localStorage.setItem(_notifyKey(), JSON.stringify(arr));
+      } catch (e) {}
+    }
 
     function readMyListStorage() {
       try {
@@ -11118,12 +11131,17 @@
       renderMyListCarousel();
     }
 
+    function _parseReleaseDate(releaseDateValue) {
+      const m = String(releaseDateValue || '').match(/^(\d{4})-(\d{2})-(\d{2})/);
+      if (m) return new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+      const d = new Date(releaseDateValue);
+      return isNaN(d) ? null : d;
+    }
     function formatReleaseDate(releaseDateValue) {
-      return new Date(releaseDateValue).toLocaleDateString('es-ES', {
-        day: 'numeric',
-        month: 'long',
-        year: 'numeric'
-      });
+      const d = _parseReleaseDate(releaseDateValue);
+      if (!d) return '';
+      const base = d.toLocaleDateString('es-ES', { day: 'numeric', month: 'short' }).replace('.', '');
+      return d.getFullYear() !== new Date().getFullYear() ? base + ' ' + d.getFullYear() : base;
     }
 
     function renderWatchAgain() {
@@ -11234,10 +11252,10 @@
     }
 
     function notifyUpcomingRelease(seriesId, button) {
-      const added = addSeriesToMyList(seriesId, seriesDatabase[seriesId] || null);
-      refreshMyListViews();
-      button.classList.add('notified');
-      button.innerHTML = '<i class="fas fa-check"></i><span>Aviso puesto</span>';
+      const on = !isReleaseNotified(seriesId);
+      setReleaseNotified(seriesId, on);
+      button.classList.toggle('notified', on);
+      button.innerHTML = on ? '<i class="fas fa-check"></i><span>Aviso puesto</span>' : '<i class="fas fa-bell"></i><span>Avísame</span>';
 
       if ('Notification' in window && Notification.permission === 'default') {
         const permissionRequest = Notification.requestPermission();
@@ -11247,7 +11265,7 @@
       }
 
       const title = seriesDatabase[seriesId]?.title || 'este estreno';
-      showLiveNotification(added ? `${title} se agregó a Mi Lista y te notificaremos del estreno.` : `${title} ya está en Mi Lista.`);
+      showLiveNotification(on ? `Te avisaremos cuando ${title} esté disponible.` : `Ya no te avisaremos de ${title}.`);
     }
 
     // Variables globales
@@ -11292,6 +11310,8 @@
 
     function isMovieAvailable(series) {
       if (!series.releaseDate) return true;
+      const m = String(series.releaseDate).match(/^(\d{4})-(\d{2})-(\d{2})/);
+      if (m) return new Date() >= new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
       return new Date() >= new Date(series.releaseDate);
     }
     function isMovieLive() { return false; }
@@ -11803,7 +11823,7 @@
         if (playBtn) playBtn.classList.add('detail-play-locked');
         if (notifyBtn) {
           notifyBtn.style.display = '';
-          const inList = isInMyList(_detailSeriesId);
+          const inList = isReleaseNotified(_detailSeriesId);
           notifyBtn.innerHTML = inList ? '<i class="fas fa-check"></i><span>Aviso puesto</span>' : '<i class="fas fa-bell"></i><span>Avísame</span>';
         }
         return;
@@ -11811,10 +11831,10 @@
       if (playBtn) playBtn.classList.remove('detail-play-locked');
       if (notifyBtn) notifyBtn.style.display = 'none';
       if (!series || !(series.episodes || []).length) {
-        label.textContent = series && series.releaseDate ? ('Disponible el ' + formatReleaseDate(series.releaseDate)) : 'Próximamente';
+        label.textContent = (series && series.releaseDate && !isMovieAvailable(series)) ? ('Disponible el ' + formatReleaseDate(series.releaseDate)) : 'Próximamente';
         if (notifyBtn) {
           notifyBtn.style.display = '';
-          const inList2 = isInMyList(_detailSeriesId);
+          const inList2 = isReleaseNotified(_detailSeriesId);
           notifyBtn.innerHTML = inList2 ? '<i class="fas fa-check"></i><span>Aviso puesto</span>' : '<i class="fas fa-bell"></i><span>Avísame</span>';
         }
         return;
@@ -11830,7 +11850,6 @@
       if (!_detailSeriesId) return;
       const btn = document.getElementById('detailNotifyBtn');
       if (btn) notifyUpcomingRelease(_detailSeriesId, btn);
-      updateDetailListButton();
     }
 
     function playDetailTitle() {
