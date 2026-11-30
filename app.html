@@ -5918,7 +5918,6 @@
         <button type="button" class="search-chip active" data-search-type="all" onclick="setSearchTypeFilter(this,'all')">Todo</button>
         <button type="button" class="search-chip" data-search-type="movie" onclick="setSearchTypeFilter(this,'movie')">Películas</button>
         <button type="button" class="search-chip" data-search-type="tv" onclick="setSearchTypeFilter(this,'tv')">Series</button>
-        <button type="button" class="search-chip" data-search-type="mini" onclick="setSearchTypeFilter(this,'mini')">Miniseries</button>
         <select class="search-sort-select" id="searchSortFilter" aria-label="Ordenar resultados" onchange="setSearchSortFilter(this.value)">
           <option value="relevance">Relevancia</option>
           <option value="recent">Recientes</option>
@@ -6775,7 +6774,6 @@
           <div class="mini-form-group">
             <label data-i18n="type_label">Tipo de contenido</label>
             <select id="miniTypeInput" onchange="onMiniTypeChange()">
-              <option value="mini" data-i18n="type_mini">Miniserie</option>
               <option value="tv" data-i18n="type_tv">Serie</option>
               <option value="movie" data-i18n="type_movie">Película</option>
               <option value="shortfilm" data-i18n="type_shortfilm">Cortometraje</option>
@@ -7289,7 +7287,6 @@
         <div class="mini-form-group">
           <label data-i18n="type_label">Tipo de contenido</label>
           <select id="meditType" onchange="onMeditTypeChange()">
-            <option value="series" data-i18n="type_mini">Miniserie</option>
             <option value="tv" data-i18n="type_tv">Serie</option>
             <option value="movie" data-i18n="type_movie">Película</option>
             <option value="shortfilm" data-i18n="type_shortfilm">Cortometraje</option>
@@ -8503,8 +8500,8 @@
       Object.keys(byGenre).sort((a, b) => a.localeCompare(b, 'es')).forEach(genre => {
         if (byGenre[genre].length >= 2) resultsGrid.appendChild(browseRow(genre, byGenre[genre]));
       });
-      const minis = list.filter(item => !['movie', 'tv', 'shortfilm'].includes(item.type));
-      if (minis.length >= 2) resultsGrid.appendChild(browseRow('Miniseries', minis));
+      const seriesItems = list.filter(item => item.type === 'tv');
+      if (seriesItems.length >= 2) resultsGrid.appendChild(browseRow('Series', seriesItems));
       const movies = list.filter(item => item.type === 'movie');
       if (movies.length >= 2) resultsGrid.appendChild(browseRow('Películas', movies));
     }
@@ -9834,7 +9831,6 @@
         card.setAttribute('aria-label', 'Continuar viendo ' + contTitle);
         card.onclick = () => resumeSeriesFromHistory(series.id);
         card.onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); resumeSeriesFromHistory(series.id); } };
-        const isMiniItem = (series.type || 'series') === 'series';
         const _epsCount = (series.episodes || []).length;
         const _target = _resumeTargetFor(series, item);
         const _epLabel = _epsCount > 1 ? ('EP ' + (_target.epIdx + 1)) : '';
@@ -9844,7 +9840,6 @@
           <div class="continue-play-btn"><i class="fas fa-play" style="margin-left:2px;"></i></div>
           <button type="button" class="continue-remove-btn" aria-label="Quitar de Continuar Viendo"><i class="fas fa-times"></i></button>
           <div class="continue-overlay">
-            ${isMiniItem ? '<div style="position:absolute;top:6px;left:6px;background:linear-gradient(135deg,#E91E8C,#FF6B35);color:#fff;font-size:9px;font-weight:800;padding:2px 6px;border-radius:3px;letter-spacing:0.05em;">MINI</div>' : ''}
             <div class="continue-title">${escapeHtml(contTitle)}</div>
             ${_epLabel ? `<div class="continue-ep-label">${escapeHtml(_epLabel)}</div>` : ''}
             <div class="continue-progress-bar">
@@ -10375,7 +10370,7 @@
     // ── Hero slider automático ─────────────────────────────────────────
     (function() {
       const SLIDE_DURATION = 7000; // ms por slide
-      const TYPE_LABELS = { movie:'Película', series:'Miniserie', shortfilm:'Cortometraje', mini:'Miniserie', tv:'Serie' };
+      const TYPE_LABELS = { movie:'Película', series:'Serie', shortfilm:'Cortometraje', mini:'Serie', tv:'Serie' };
 
       let heroItems   = [];
       let heroIndex   = 0;
@@ -10739,21 +10734,19 @@
       { carouselId: 'animeCarousel', genre: 'Anime' },
       { carouselId: 'terrorCarousel', genre: 'Terror' },
       { carouselId: 'moviesCarousel', types: ['movie', 'shortfilm'], titleKey: 'movies_section' },
-      { carouselId: 'tvCarousel', types: ['tv', 'series'], titleKey: 'tv_section' }
+      { carouselId: 'tvCarousel', types: ['tv'], titleKey: 'tv_section' }
     ];
 
     function getContentTypeLabel(series) {
       if (series.type === 'shortfilm') return t('content_shortfilm');
       if (series.type === 'movie') return t('content_movie');
-      if (series.type === 'tv') return t('content_tv');
-      return t('content_mini');
+      return t('content_tv');
     }
 
     function getDetailTypeLabel(series) {
       if (series.type === 'movie') return t('content_movie');
-      if (series.type === 'tv') return t('content_tv');
       if (series.type === 'shortfilm') return t('content_shortfilm');
-      return t('content_mini');
+      return t('content_tv');
     }
 
     function createCatalogEmptyState(message = 'No hay películas disponibles. Pronto agregaremos nuevo contenido.') {
@@ -12906,14 +12899,14 @@
         edit_title:'Editar', posters_section:'Portadas', change_poster:'Cambiar portada',
         new_mini:'Nueva Serie', publish:'Publicar',
         sub_title:'Subtítulos', sub_off:'Desactivado',
-        content_movie:'Película', content_tv:'Serie', content_mini:'MINI',
+        content_movie:'Película', content_tv:'Serie', content_mini:'Serie',
         content_shortfilm:'Cortometraje',
         detail_play:'Reproducir', detail_continue:'Continuar',
         detail_mylist:'Mi Lista', detail_inlist:'En mi lista',
         detail_rate_prompt:'Toca una estrella para calificar', detail_your_rating:'Tu calificación',
         detail_vote_one:'voto', detail_votes:'votos',
         detail_season:'Temporada', detail_episodes:'Episodios',
-        type_label:'Tipo de contenido', type_mini:'Miniserie',
+        type_label:'Tipo de contenido', type_mini:'Serie',
         type_tv:'Serie', type_movie:'Película', type_shortfilm:'Cortometraje',
         duration_label:'Duración', duration_ph:'Ej. 1h 45min',
         season_label:'Temp.', movies_section:'Películas', tv_section:'Series',
@@ -12953,14 +12946,14 @@
         edit_title:'Edit', posters_section:'Posters', change_poster:'Change poster',
         new_mini:'New Series', publish:'Publish',
         sub_title:'Subtitles', sub_off:'Off',
-        content_movie:'Movie', content_tv:'TV Series', content_mini:'MINI',
+        content_movie:'Movie', content_tv:'TV Series', content_mini:'TV Series',
         content_shortfilm:'Short Film',
         detail_play:'Play', detail_continue:'Continue',
         detail_mylist:'My List', detail_inlist:'In my list',
         detail_rate_prompt:'Tap a star to rate', detail_your_rating:'Your rating',
         detail_vote_one:'vote', detail_votes:'votes',
         detail_season:'Season', detail_episodes:'Episodes',
-        type_label:'Content type', type_mini:'Miniseries',
+        type_label:'Content type', type_mini:'TV Series',
         type_tv:'TV Series', type_movie:'Movie', type_shortfilm:'Short Film',
         duration_label:'Duration', duration_ph:'E.g. 1h 45min',
         season_label:'S.', movies_section:'Movies', tv_section:'TV Series',
@@ -13272,7 +13265,7 @@
       document.getElementById('meditGenre').value    = m.genre || 'Drama';
       document.getElementById('meditYear').value     = m.year || '2026';
       const meditType = document.getElementById('meditType');
-      if (meditType) meditType.value = m.type || 'series';
+      if (meditType) meditType.value = ['movie', 'shortfilm', 'tv'].includes(m.type) ? m.type : 'tv';
       const meditDur = document.getElementById('meditDuration');
       if (meditDur) meditDur.value = m.duration || '';
       const meditTrailer = document.getElementById('meditTrailer');
@@ -13488,7 +13481,7 @@
         const editDurEl = document.getElementById('meditDuration');
         const updates = {
           title:          unifiedTitle || old.title,
-          type:           editTypeEl ? editTypeEl.value : (old.type || 'series'),
+          type:           editTypeEl ? editTypeEl.value : (['movie', 'shortfilm', 'tv'].includes(old.type) ? old.type : 'tv'),
           duration:       editDurEl ? editDurEl.value.trim() : (old.duration || ''),
           trailer:        ((document.getElementById('meditTrailer') || {}).value || '').trim(),
           publishStatus:  (!hasVideoEp || ((document.getElementById('meditPublishStatus') || {}).value === 'draft')) ? 'draft' : 'published',
@@ -13618,7 +13611,7 @@
     function normalizeFirebaseCollection(val, includeDemos) {
       if (!val) return [];
       return Object.entries(val)
-        .map(([key, item]) => (item && typeof item === 'object') ? { ...item, id: item.id || key } : item)
+        .map(([key, item]) => (item && typeof item === 'object') ? { ...item, id: item.id || key, type: ['movie', 'shortfilm'].includes(item.type) ? item.type : 'tv' } : item)
         .filter(item => item && item.id && (includeDemos || !isDemoItem(item)));
     }
 
@@ -13647,7 +13640,7 @@
         });
         _legacySeriesIds = incomingIds;
         incoming.forEach(item => {
-          seriesDatabase[item.id] = { ...item, type: item.type || 'series' };
+          seriesDatabase[item.id] = { ...item, type: ['movie', 'shortfilm'].includes(item.type) ? item.type : 'tv' };
           changed = true;
         });
         if (changed) {
@@ -13715,7 +13708,7 @@
         el.style.display = type === 'tv' ? '' : 'none';
       });
       // Ronda 24: cada tipo se edita como lo que es, no todo como miniserie.
-      const names = { mini: 'Miniserie vertical', tv: 'Serie', movie: 'Película', shortfilm: 'Cortometraje' };
+      const names = { tv: 'Serie', movie: 'Película', shortfilm: 'Cortometraje' };
       const titleLabel = document.getElementById('miniTitleLabel');
       if (titleLabel) titleLabel.textContent = 'Título de la ' + (names[type] || 'Serie') + ' *';
       const pubBtn = document.getElementById('miniPublishFinalBtn');
@@ -13723,7 +13716,7 @@
       const step3 = document.getElementById('miniStep3Text');
       if (step3) step3.textContent = isMovie
         ? 'Sube el video completo de la ' + names[type].toLowerCase() + '.'
-        : (type === 'tv' ? 'Agrega los episodios por temporada. Cada video se sube automáticamente.' : 'Agrega los episodios verticales. Cada video se sube automáticamente.');
+        : 'Agrega los episodios por temporada. Cada video se sube automáticamente.';
       const addBtn = document.getElementById('miniAddEpisodeBtn');
       if (addBtn) addBtn.style.display = isMovie ? 'none' : '';
       if (isMovie) {
@@ -13788,7 +13781,7 @@
       const pubBtn = document.getElementById('miniPublishHeaderBtn');
       if (pubBtn) pubBtn.textContent = t('publish');
       const typeEl = document.getElementById('miniTypeInput');
-      if (typeEl) typeEl.value = 'mini';
+      if (typeEl) typeEl.value = 'tv';
       const durEl = document.getElementById('miniDurationInput');
       if (durEl) durEl.value = '';
       const trEl = document.getElementById('miniTrailerInput');
@@ -14285,7 +14278,7 @@
         const backdrop   = miniUploadData.backdropUrl || '';
 
         // Build episodes array from DOM + upload data
-        const contentType = (document.getElementById('miniTypeInput') || {}).value || 'mini';
+        const contentType = (document.getElementById('miniTypeInput') || {}).value || 'tv';
         const durationEl = document.getElementById('miniDurationInput');
         const contentDuration = durationEl ? durationEl.value.trim() : '';
         const episodes = miniUploadData.episodes
@@ -14326,7 +14319,7 @@
           titleEn,
           spanishTitle:   titleEs,
           searchAliases:  [title, titleEs, titleEn].filter(Boolean),
-          type:           contentType === 'mini' ? 'series' : contentType,
+          type:           contentType,
           duration:       contentDuration,
           year,
           genre,
@@ -14481,10 +14474,13 @@
 
       const player = document.getElementById('miniPlayer');
       if (!player) return;
-      setupMiniSwipeGestures();
       player.classList.add('active');
-      // Modo cine para películas: oculta la UI de episodios propia de miniseries
-      player.classList.toggle('cinema-mode', mini.type === 'movie');
+      // Ronda 27: reproductor por tipo. Película/corto = cine sin UI de
+      // episodios; serie = reproductor con episodios y temporadas.
+      const _isMovieMode = mini.type === 'movie' || mini.type === 'shortfilm';
+      player.classList.toggle('cinema-mode', _isMovieMode);
+      player.classList.toggle('series-mode', !_isMovieMode);
+      player.dataset.playerMode = _isMovieMode ? 'movie' : 'series';
       hideBottomNav();
 
       // Reset all sheets
