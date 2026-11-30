@@ -3278,3 +3278,42 @@ body { font-family: var(--am-font) !important; }
 .detail-play-locked { opacity: 0.8 !important; }
 .history-btn.primary { background: #FFD814 !important; color: #0F1111 !important; border: 1px solid #FCD200 !important; margin-top: 14px !important; }
 .catalog-empty-state .history-btn { margin-top: 12px !important; }
+
+
+/* Ronda 17 — Detalle contenido en pantalla: sin desborde lateral ni fondo que se mueve */
+body.detail-open { overflow: hidden !important; }
+.detail-view {
+  width: 100% !important; max-width: 100% !important;
+  overflow-x: hidden !important; overflow-x: clip !important;
+  touch-action: pan-y !important; overscroll-behavior-x: none !important;
+}
+.detail-view *, .detail-view *::before, .detail-view *::after { min-width: 0 !important; }
+.detail-hero, .detail-hero-content, .detail-body { width: 100% !important; max-width: 100% !important; }
+.detail-hero { overflow: hidden !important; }
+.detail-title, .detail-meta, .detail-synopsis, .detail-rating-label { overflow-wrap: anywhere !important; }
+.detail-actions { flex-wrap: wrap !important; max-width: 100% !important; }
+.detail-play-btn { flex: 1 1 150px !important; min-width: 0 !important; }
+.detail-play-btn span { white-space: nowrap !important; overflow: hidden !important; text-overflow: ellipsis !important; }
+.detail-list-btn, .detail-share-btn { flex: 0 1 auto !important; min-width: 0 !important; }
+.detail-season-tabs { max-width: 100% !important; overflow-x: auto !important; scrollbar-width: none !important; }
+.detail-season-tabs::-webkit-scrollbar { display: none !important; }
+.detail-episode { max-width: 100% !important; }
+.detail-ep-thumb { width: min(112px, 32vw) !important; }
+.detail-info-row span:last-child { min-width: 0 !important; overflow-wrap: anywhere !important; }
+.detail-similar-grid { grid-template-columns: repeat(3, minmax(0, 1fr)) !important; }
+.detail-similar-card { min-width: 0 !important; }
+.detail-view img { max-width: 100% !important; }
+@media (max-width: 380px) {
+  .detail-body { padding-left: 16px !important; padding-right: 16px !important; }
+  .detail-hero-content { padding-left: 16px !important; padding-right: 16px !important; }
+  .detail-actions { gap: 8px !important; }
+  .detail-list-btn, .detail-share-btn { padding: 12px 10px !important; }
+  .detail-share-btn span { display: none !important; }
+  .detail-title { font-size: 26px !important; }
+}
+
+/* Ronda 17 (paralelo): secciones a pantalla completa sin desborde lateral */
+.search-section, .settings-section, .history-section, .calendar-section, .news-section {
+  max-width: 100% !important; overflow-x: hidden !important; overflow-x: clip !important;
+}
+.search-section img, .settings-section img, .history-section img { max-width: 100% !important; }

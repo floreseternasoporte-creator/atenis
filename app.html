@@ -5632,7 +5632,7 @@
     }
 
   </style>
-  <link rel="stylesheet" href="uber-theme.css?v=16">
+  <link rel="stylesheet" href="uber-theme.css?v=17">
 </head>
 <body>
   <div id="google_translate_element" style="display: none;"></div>
@@ -11187,6 +11187,8 @@
         view.classList.add('active');
         view.setAttribute('aria-hidden', 'false');
         view.scrollTop = 0;
+        view.scrollLeft = 0;
+        document.body.classList.add('detail-open');
       }
     }
 
@@ -11408,6 +11410,7 @@
         view.classList.remove('active');
         view.setAttribute('aria-hidden', 'true');
       }
+      document.body.classList.remove('detail-open');
       _detailSeriesId = null;
       showBottomNav();
     }
