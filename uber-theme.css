@@ -3922,3 +3922,11 @@ body.settings-open .bottom-nav { display: flex !important; }
   color: #101828 !important; font-size: 13.5px !important; font-weight: 600 !important; cursor: pointer !important;
 }
 .home-access-chip.active { background: #101828 !important; border-color: #101828 !important; color: #fff !important; }
+
+
+/* Ronda 60: barra pegada abajo con deslizamiento suave */
+.bottom-nav {
+  bottom: 0 !important;
+  transition: transform .25s ease, opacity .25s ease !important;
+}
+.bottom-nav.bottom-nav--hidden { transform: translateY(110%) !important; opacity: 0 !important; pointer-events: none !important; }

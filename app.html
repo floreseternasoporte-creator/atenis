@@ -5652,7 +5652,7 @@
     }
 
   </style>
-  <link rel="stylesheet" href="uber-theme.css?v=41">
+  <link rel="stylesheet" href="uber-theme.css?v=42">
 </head>
 <body>
   <div id="google_translate_element" style="display: none;"></div>
@@ -7889,6 +7889,22 @@
       setupBottomNavAutoHide();
     }
 
+    // Ronda 60: al bajar se oculta la barra; al subir (o llegar arriba) aparece.
+    (function initBottomNavScroll() {
+      const lastTop = new WeakMap();
+      document.addEventListener('scroll', (e) => {
+        const nav = document.querySelector('.bottom-nav');
+        if (!nav) return;
+        const t = e.target === document ? document.scrollingElement : e.target;
+        if (!t || typeof t.scrollTop !== 'number') return;
+        const top = t.scrollTop;
+        const prev = lastTop.get(t) || 0;
+        lastTop.set(t, top);
+        if (top < 60) { nav.classList.remove('bottom-nav--hidden'); return; }
+        if (top - prev > 6) nav.classList.add('bottom-nav--hidden');
+        else if (prev - top > 6) nav.classList.remove('bottom-nav--hidden');
+      }, { capture: true, passive: true });
+    })();
     function showBottomNav() {
       const bottomNav = document.querySelector('.bottom-nav');
       if (bottomNav) bottomNav.classList.remove('bottom-nav--hidden');
