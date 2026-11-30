@@ -7339,6 +7339,7 @@
   <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-database-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-storage-compat.js"></script>
   <script src="catalog.js"></script>
+  <script src="storage-config.js?v=1"></script>
 
   <script>
     // Ronda 16: helpers de escape y normalización (catálogo Firebase = datos no confiables)
@@ -13819,16 +13820,26 @@
       }
     }
 
-    // ── Cloudinary upload ─────────────────────────────────────────────────────
+    // ── Subida de medios: Cloudinary hoy, AWS S3 listo para activar ───────────
+    // La configuración vive en storage-config.js. Con provider 'aws' y los
+    // datos de la plantilla aws/template.yaml, las subidas van a S3 mediante
+    // una URL prefirmada y la URL pública guardada es la de CloudFront.
 
-    const CLOUDINARY_CLOUD_NAME    = 'dubsgko2k';
-    const CLOUDINARY_UPLOAD_PRESET = 'atenis_mini';
+    const _storageConfig = (window.ATENIS_STORAGE_CONFIG || {});
+    const CLOUDINARY_CLOUD_NAME    = (_storageConfig.cloudinary && _storageConfig.cloudinary.cloudName) || 'dubsgko2k';
+    const CLOUDINARY_UPLOAD_PRESET = (_storageConfig.cloudinary && _storageConfig.cloudinary.uploadPreset) || 'atenis_mini';
+    const CLOUDINARY_FOLDER        = (_storageConfig.cloudinary && _storageConfig.cloudinary.folder) || 'atenis-series';
 
-    async function uploadToCloudinary(file, onProgress, isVideo) {
+    function _awsStorageReady() {
+      const aws = _storageConfig.aws || {};
+      return _storageConfig.provider === 'aws' && !!aws.presignEndpoint && !!aws.publicBaseUrl;
+    }
+
+    async function _uploadToCloudinary(file, onProgress, isVideo) {
       const formData = new FormData();
       formData.append('file', file);
       formData.append('upload_preset', CLOUDINARY_UPLOAD_PRESET);
-      formData.append('folder', 'atenis-series');
+      formData.append('folder', CLOUDINARY_FOLDER);
 
       return new Promise((resolve, reject) => {
         const xhr = new XMLHttpRequest();
@@ -13855,6 +13866,77 @@
         xhr.open('POST', `https://api.cloudinary.com/v1_1/${CLOUDINARY_CLOUD_NAME}/auto/upload`);
         xhr.send(formData);
       });
+    }
+
+    async function _uploadToAwsS3(file, onProgress, isVideo) {
+      const aws = _storageConfig.aws || {};
+      const user = (typeof auth !== 'undefined' && auth && auth.currentUser) || currentFirebaseUser;
+      if (!user || typeof user.getIdToken !== 'function') {
+        throw new Error('Inicia sesión como administrador para subir a AWS.');
+      }
+      const idToken = await user.getIdToken();
+      const presignResp = await fetch(aws.presignEndpoint, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + idToken },
+        body: JSON.stringify({
+          fileName: file.name || 'media',
+          contentType: file.type || 'application/octet-stream',
+          size: file.size || 0,
+          kind: isVideo ? 'video' : 'image'
+        })
+      });
+      const presign = await presignResp.json().catch(() => ({}));
+      if (!presignResp.ok || !presign.publicUrl || (!presign.uploadUrl && !presign.upload)) {
+        throw new Error(presign.error || `No se pudo preparar la subida a AWS (${presignResp.status})`);
+      }
+      const publicBase = String(aws.publicBaseUrl || '').replace(/\/$/, '');
+      if (publicBase && !String(presign.publicUrl).startsWith(publicBase + '/')) {
+        throw new Error('La URL pública de AWS no coincide con el dominio configurado.');
+      }
+
+      return new Promise((resolve, reject) => {
+        const xhr = new XMLHttpRequest();
+        xhr.upload.onprogress = e => {
+          if (e.lengthComputable && onProgress) onProgress(Math.round(e.loaded / e.total * 100));
+        };
+        xhr.onload = () => {
+          if (xhr.status >= 200 && xhr.status < 300) resolve(presign.publicUrl);
+          else reject(new Error(`Error al subir a S3 (${xhr.status})`));
+        };
+        xhr.onerror = () => reject(new Error('Error de red al conectar con S3'));
+        xhr.ontimeout = () => reject(new Error('La subida a S3 tardó demasiado. Inténtalo de nuevo.'));
+        xhr.timeout = 30 * 60 * 1000;
+        if (presign.upload && presign.upload.url) {
+          const formData = new FormData();
+          Object.entries(presign.upload.fields || {}).forEach(([k, v]) => formData.append(k, v));
+          formData.append('file', file);
+          xhr.open('POST', presign.upload.url);
+          xhr.send(formData);
+        } else {
+          xhr.open(presign.method || 'PUT', presign.uploadUrl);
+          Object.entries(presign.headers || {}).forEach(([k, v]) => xhr.setRequestHeader(k, v));
+          if (!presign.headers || !presign.headers['Content-Type']) xhr.setRequestHeader('Content-Type', file.type || 'application/octet-stream');
+          xhr.send(file);
+        }
+      });
+    }
+
+    async function uploadMediaFile(file, onProgress, isVideo) {
+      if (_awsStorageReady()) {
+        try {
+          return await _uploadToAwsS3(file, onProgress, isVideo);
+        } catch (err) {
+          const aws = _storageConfig.aws || {};
+          if (!aws.fallbackToCloudinary) throw err;
+          console.warn('Subida a AWS falló; reintentando con Cloudinary:', err);
+        }
+      }
+      return _uploadToCloudinary(file, onProgress, isVideo);
+    }
+
+    // Nombre histórico usado por las pantallas de Admin.
+    async function uploadToCloudinary(file, onProgress, isVideo) {
+      return uploadMediaFile(file, onProgress, isVideo);
     }
 
     // ── Publicar una serie en Firebase ────────────────────────────────────────

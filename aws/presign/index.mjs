@@ -1,0 +1,118 @@
+import crypto from 'node:crypto';
+import { S3Client, PutObjectCommand } from '@aws-sdk/client-s3';
+import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
+
+const BUCKET = process.env.BUCKET_NAME || '';
+const PUBLIC_BASE_URL = (process.env.PUBLIC_BASE_URL || '').replace(/\/$/, '');
+const FIREBASE_PROJECT_ID = process.env.FIREBASE_PROJECT_ID || 'clack-koder';
+const ADMIN_EMAIL = (process.env.ADMIN_EMAIL || '').toLowerCase();
+const ALLOWED_ORIGINS = (process.env.ALLOWED_ORIGINS || 'https://floreseternasoporte-creator.github.io')
+  .split(',').map((s) => s.trim()).filter(Boolean);
+const MAX_SINGLE_PUT_BYTES = 5 * 1024 * 1024 * 1024;
+const JWKS_URL = 'https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com';
+
+const s3 = new S3Client({});
+let jwksCache = { keys: null, expiresAt: 0 };
+
+const VIDEO_TYPES = new Set(['video/mp4', 'video/webm', 'video/quicktime', 'video/x-m4v']);
+const IMAGE_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp', 'image/gif']);
+
+function corsHeaders(event) {
+  const origin = event.headers?.origin || event.headers?.Origin || '';
+  const allowed = ALLOWED_ORIGINS.includes(origin) ? origin : ALLOWED_ORIGINS[0];
+  return {
+    'Access-Control-Allow-Origin': allowed,
+    'Access-Control-Allow-Headers': 'authorization,content-type',
+    'Access-Control-Allow-Methods': 'POST,OPTIONS',
+    'Content-Type': 'application/json'
+  };
+}
+
+function reply(event, statusCode, body) {
+  return { statusCode, headers: corsHeaders(event), body: JSON.stringify(body) };
+}
+
+function b64urlToBuffer(value) {
+  return Buffer.from(String(value).replace(/-/g, '+').replace(/_/g, '/'), 'base64');
+}
+
+function parseJwtPart(part) {
+  return JSON.parse(b64urlToBuffer(part).toString('utf8'));
+}
+
+async function getJwks() {
+  if (jwksCache.keys && Date.now() < jwksCache.expiresAt) return jwksCache.keys;
+  const resp = await fetch(JWKS_URL);
+  if (!resp.ok) throw new Error('No se pudieron cargar las claves de Firebase');
+  const data = await resp.json();
+  jwksCache = { keys: data.keys || [], expiresAt: Date.now() + 60 * 60 * 1000 };
+  return jwksCache.keys;
+}
+
+async function verifyFirebaseAdminToken(token) {
+  const parts = String(token || '').split('.');
+  if (parts.length !== 3) throw new Error('Token inválido');
+  const header = parseJwtPart(parts[0]);
+  const payload = parseJwtPart(parts[1]);
+  if (header.alg !== 'RS256' || !header.kid) throw new Error('Token inválido');
+
+  const keys = await getJwks();
+  const jwk = keys.find((k) => k.kid === header.kid);
+  if (!jwk) throw new Error('Token inválido');
+  const publicKey = crypto.createPublicKey({ key: jwk, format: 'jwk' });
+  const signed = Buffer.from(`${parts[0]}.${parts[1]}`);
+  const signature = b64urlToBuffer(parts[2]);
+  if (!crypto.verify('RSA-SHA256', signed, publicKey, signature)) throw new Error('Token inválido');
+
+  const now = Math.floor(Date.now() / 1000);
+  if (payload.iss !== `https://securetoken.google.com/${FIREBASE_PROJECT_ID}`) throw new Error('Token inválido');
+  if (payload.aud !== FIREBASE_PROJECT_ID) throw new Error('Token inválido');
+  if (!payload.sub || payload.exp <= now || payload.iat > now + 300) throw new Error('Sesión expirada');
+  if (!payload.email || payload.email.toLowerCase() !== ADMIN_EMAIL) throw new Error('Solo el administrador puede subir medios');
+  if (payload.email_verified === false) throw new Error('Correo no verificado');
+  return payload;
+}
+
+function safeFileName(name) {
+  const clean = String(name || 'media').normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^a-zA-Z0-9._-]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 90);
+  return clean || 'media';
+}
+
+export async function handler(event) {
+  if (event.requestContext?.http?.method === 'OPTIONS' || event.httpMethod === 'OPTIONS') {
+    return reply(event, 204, {});
+  }
+  try {
+    if (!BUCKET || !PUBLIC_BASE_URL || !ADMIN_EMAIL) {
+      return reply(event, 500, { error: 'AWS no está configurado todavía' });
+    }
+    const authHeader = event.headers?.authorization || event.headers?.Authorization || '';
+    const token = authHeader.replace(/^Bearer\s+/i, '');
+    await verifyFirebaseAdminToken(token);
+
+    const body = JSON.parse(event.body || '{}');
+    const kind = body.kind === 'image' ? 'image' : 'video';
+    const contentType = String(body.contentType || '').toLowerCase();
+    const size = Number(body.size || 0);
+    const allowed = kind === 'video' ? VIDEO_TYPES : IMAGE_TYPES;
+    if (!allowed.has(contentType)) return reply(event, 400, { error: 'Tipo de archivo no permitido' });
+    if (size > MAX_SINGLE_PUT_BYTES) return reply(event, 413, { error: 'El archivo supera 5 GB; necesita subida multiparte' });
+
+    const now = new Date();
+    const prefix = kind === 'video' ? 'videos' : 'images';
+    const key = `${prefix}/${now.getUTCFullYear()}/${String(now.getUTCMonth() + 1).padStart(2, '0')}/${crypto.randomUUID()}-${safeFileName(body.fileName)}`;
+    const command = new PutObjectCommand({ Bucket: BUCKET, Key: key, ContentType: contentType });
+    const uploadUrl = await getSignedUrl(s3, command, { expiresIn: 900 });
+
+    return reply(event, 200, {
+      uploadUrl,
+      method: 'PUT',
+      headers: { 'Content-Type': contentType },
+      publicUrl: `${PUBLIC_BASE_URL}/${key}`,
+      key
+    });
+  } catch (err) {
+    return reply(event, 401, { error: err.message || 'No autorizado' });
+  }
+}
