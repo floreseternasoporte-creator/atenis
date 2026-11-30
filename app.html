@@ -6721,6 +6721,7 @@
           <img id="editorPreviewImg" alt="">
           <div class="editor-preview-info">
             <div class="editor-preview-kicker">Vista previa</div>
+            <img id="editorPreviewLogo" alt="" style="display:none;max-width:220px;max-height:64px;object-fit:contain;">
             <div class="editor-preview-title" id="editorPreviewTitle">Sin título</div>
             <div class="editor-preview-meta" id="editorPreviewMeta">Serie</div>
           </div>
@@ -6825,7 +6826,7 @@
         </div>
         <div class="mini-form-group">
           <label>Logo del título (opcional)</label>
-          <input type="url" id="miniLogoInput" placeholder="URL del logo o sube el archivo">
+          <input type="url" id="miniLogoInput" placeholder="URL del logo o sube el archivo" oninput="updateEditorPreview()">
           <button type="button" class="mini-add-episode-btn" style="margin-top:8px;" onclick="document.getElementById('miniLogoFile').click()"><i class="fas fa-upload"></i> Subir logo</button>
           <input type="file" id="miniLogoFile" accept="image/png,image/webp" style="display:none;" onchange="handleLogoUpload(this,'new')">
           <img id="miniLogoPreview" alt="" style="display:none;max-width:180px;max-height:70px;object-fit:contain;margin-top:8px;">
@@ -10460,7 +10461,7 @@
           const _heroLogoEl = document.getElementById('featuredHeroLogo');
           const _heroTitleEl = document.getElementById('featuredHeroTitle');
           _heroTitleEl.textContent = getLocalizedMiniTitle(item);
-          if (_heroLogoEl) { _heroLogoEl.src = _heroLogo; _heroLogoEl.alt = getLocalizedMiniTitle(item); _heroLogoEl.style.display = _heroLogo ? '' : 'none'; }
+          if (_heroLogoEl) { _heroLogoEl.onerror = () => { _heroLogoEl.style.display = 'none'; _heroTitleEl.style.display = ''; }; _heroLogoEl.src = _heroLogo; _heroLogoEl.alt = getLocalizedMiniTitle(item); _heroLogoEl.style.display = _heroLogo ? '' : 'none'; }
           _heroTitleEl.style.display = _heroLogo ? 'none' : '';
           document.getElementById('featuredHeroDesc').textContent  = getLocalizedMiniDesc(item);
           document.getElementById('featuredHeroBadges').innerHTML  = `
@@ -11432,6 +11433,7 @@
       const logoEl = document.getElementById('detailLogo');
       const _logoUrl = normalizeMediaUrl(series.logo || '');
       if (logoEl) {
+        logoEl.onerror = () => { logoEl.style.display = 'none'; if (titleEl) titleEl.style.display = ''; };
         logoEl.src = _logoUrl;
         logoEl.alt = series.spanishTitle || series.title || '';
         logoEl.style.display = _logoUrl ? '' : 'none';
@@ -13901,6 +13903,10 @@
       const mEl = document.getElementById('editorPreviewMeta');
       const img = document.getElementById('editorPreviewImg');
       if (tEl) tEl.textContent = title.trim() || 'Sin título';
+      const _logoVal = ((document.getElementById('miniLogoInput') || {}).value || '').trim();
+      const _logoImg = document.getElementById('editorPreviewLogo');
+      if (_logoImg) { _logoImg.src = _logoVal; _logoImg.style.display = _logoVal ? '' : 'none'; }
+      if (tEl) tEl.style.display = _logoVal ? 'none' : '';
       const _hasTr = !!((document.getElementById('miniTrailerInput') || {}).value || '').trim();
       if (mEl) mEl.textContent = [names[type] || 'Serie', year, genre, _hasTr ? 'Con tráiler' : ''].filter(Boolean).join(' · ');
       const prev = document.getElementById('miniCoverPreview_orig');
@@ -13948,6 +13954,7 @@
         if (target) target.value = url;
         if (prev) { prev.src = url; prev.style.display = ''; }
         if (hint) hint.textContent = 'Logo subido. Aparece en el detalle en vez del título.';
+        if (which === 'new' && typeof updateEditorPreview === 'function') updateEditorPreview();
       } catch (err) {
         if (hint) hint.textContent = 'No se pudo subir el logo: ' + err.message;
       } finally {
