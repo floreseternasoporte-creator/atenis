@@ -5649,7 +5649,7 @@
     }
 
   </style>
-  <link rel="stylesheet" href="uber-theme.css?v=21">
+  <link rel="stylesheet" href="uber-theme.css?v=22">
 </head>
 <body>
   <div id="google_translate_element" style="display: none;"></div>
@@ -6698,6 +6698,14 @@
 
       <!-- Paso 2: Detalles -->
       <div class="mini-upload-step hidden" id="miniStep2">
+        <div class="editor-preview" id="editorPreview">
+          <img id="editorPreviewImg" alt="">
+          <div class="editor-preview-info">
+            <div class="editor-preview-kicker">Vista previa</div>
+            <div class="editor-preview-title" id="editorPreviewTitle">Sin título</div>
+            <div class="editor-preview-meta" id="editorPreviewMeta">Serie</div>
+          </div>
+        </div>
 
         <!-- Titles section: one source of truth for every language -->
         <div class="mini-edit-section-label" data-i18n="titles_section">Títulos</div>
@@ -6773,7 +6781,12 @@
         <div class="mini-form-row">
           <div class="mini-form-group">
             <label data-i18n="type_label">Tipo de contenido</label>
-            <select id="miniTypeInput" onchange="onMiniTypeChange()">
+            <div class="editor-segmented" id="miniTypeSegmented">
+              <button type="button" data-type="tv" onclick="setEditorType('tv')">Serie</button>
+              <button type="button" data-type="movie" onclick="setEditorType('movie')">Película</button>
+              <button type="button" data-type="shortfilm" onclick="setEditorType('shortfilm')">Corto</button>
+            </div>
+            <select id="miniTypeInput" onchange="onMiniTypeChange()" style="display:none;">
               <option value="tv" data-i18n="type_tv">Serie</option>
               <option value="movie" data-i18n="type_movie">Película</option>
               <option value="shortfilm" data-i18n="type_shortfilm">Cortometraje</option>
@@ -6831,7 +6844,11 @@
         </div>
         <div class="mini-form-group">
           <label>Estado</label>
-          <select id="miniPublishStatus">
+          <div class="editor-segmented" id="miniStatusSegmented">
+            <button type="button" data-status="published" onclick="setEditorStatus('published')">Publicado</button>
+            <button type="button" data-status="draft" onclick="setEditorStatus('draft')">Borrador</button>
+          </div>
+          <select id="miniPublishStatus" style="display:none;">
             <option value="published">Publicado</option>
             <option value="draft">Borrador (solo tú lo ves)</option>
           </select>
@@ -13637,6 +13654,32 @@
 
     // ── Upload modal ─────────────────────────────────────────────────────────
 
+    function setEditorType(type) {
+      const el = document.getElementById('miniTypeInput');
+      if (el) el.value = type;
+      onMiniTypeChange();
+    }
+    function setEditorStatus(status) {
+      const el = document.getElementById('miniPublishStatus');
+      if (el) el.value = status;
+      document.querySelectorAll('#miniStatusSegmented button').forEach(b => b.classList.toggle('active', b.dataset.status === status));
+    }
+    function updateEditorPreview() {
+      const title = (document.getElementById('miniTitleInput') || {}).value || '';
+      const type = (document.getElementById('miniTypeInput') || {}).value || 'tv';
+      const genre = (document.getElementById('miniGenreInput') || {}).value || '';
+      const year = (document.getElementById('miniYearInput') || {}).value || '';
+      const names = { tv: 'Serie', movie: 'Película', shortfilm: 'Cortometraje' };
+      const tEl = document.getElementById('editorPreviewTitle');
+      const mEl = document.getElementById('editorPreviewMeta');
+      const img = document.getElementById('editorPreviewImg');
+      if (tEl) tEl.textContent = title.trim() || 'Sin título';
+      if (mEl) mEl.textContent = [names[type] || 'Serie', year, genre].filter(Boolean).join(' · ');
+      const prev = document.getElementById('miniCoverPreview_orig');
+      if (img && prev && prev.style.display !== 'none' && prev.src) img.src = prev.src;
+      document.querySelectorAll('#miniTypeSegmented button').forEach(b => b.classList.toggle('active', b.dataset.type === type));
+    }
+
     function onMiniTypeChange() {
       const typeEl = document.getElementById('miniTypeInput');
       const type = typeEl ? typeEl.value : 'mini';
@@ -13662,6 +13705,7 @@
         const list = document.getElementById('miniEpisodesList');
         if (list && !list.children.length && typeof addMiniEpisodeRow === 'function') addMiniEpisodeRow();
       }
+      updateEditorPreview();
     }
 
     async function handleTrailerUpload(input, which) {
@@ -16513,6 +16557,7 @@
 
       const title = titleInput ? titleInput.value.trim() : '';
       txtEl.textContent = title;
+      if (formKey === 'new' && typeof updateEditorPreview === 'function') updateEditorPreview();
 
       // Try to find poster image
       let posterSrc = '';

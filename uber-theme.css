@@ -3421,3 +3421,67 @@ body.settings-open .bottom-nav { display: flex !important; }
 @media (orientation: portrait) {
   .mini-player.active .mini-player-bottom { max-width: 560px !important; margin: 0 auto !important; width: 100% !important; }
 }
+
+
+/* Ronda 30 — editor digital estilo Netflix (oscuro, limpio, profesional) */
+.mini-upload-modal, .mini-edit-modal { background: #0b0b0f !important; }
+.mini-upload-container, .mini-edit-container {
+  background: #141419 !important;
+  color: #f5f5f7 !important;
+  border-radius: 0 !important;
+}
+.mini-upload-header, .mini-edit-header {
+  background: rgba(20,20,25,.92) !important;
+  backdrop-filter: blur(14px) !important;
+  border-bottom: 1px solid rgba(255,255,255,.08) !important;
+  color: #fff !important;
+}
+.mini-upload-header h2, .mini-edit-header h2 { color: #fff !important; font-size: 17px !important; letter-spacing: .01em !important; }
+.mini-step-dot { background: #2a2a33 !important; color: #9a9aa5 !important; border: 0 !important; }
+.mini-step-dot.active { background: #FFD814 !important; color: #111 !important; }
+.mini-step-line { background: #2a2a33 !important; }
+.mini-form-group label { color: #c9c9d1 !important; font-size: 12px !important; font-weight: 700 !important; letter-spacing: .06em !important; text-transform: uppercase !important; }
+.mini-form-group input, .mini-form-group select, .mini-form-group textarea {
+  background: #1e1e26 !important;
+  border: 1px solid rgba(255,255,255,.12) !important;
+  color: #fff !important;
+  border-radius: 10px !important;
+  padding: 12px !important;
+  font-size: 15px !important;
+}
+.mini-form-group input:focus, .mini-form-group select:focus, .mini-form-group textarea:focus {
+  border-color: #FFD814 !important;
+  outline: none !important;
+  box-shadow: 0 0 0 3px rgba(255,216,20,.18) !important;
+}
+.mini-edit-section-label { color: #8e8e99 !important; letter-spacing: .12em !important; text-transform: uppercase !important; font-size: 11px !important; }
+.mini-field-hint { color: #8e8e99 !important; }
+.mini-cover-picker { background: #1e1e26 !important; border: 1px dashed rgba(255,255,255,.25) !important; border-radius: 12px !important; }
+.mini-cover-lang-label { color: #f5f5f7 !important; }
+.mini-upload-next-btn, .mini-publish-btn, .mini-publish-header-btn, .mini-edit-save-btn {
+  background: #FFD814 !important; color: #111 !important; border-radius: 10px !important; font-weight: 800 !important;
+}
+.mini-back-step-btn, .mini-add-episode-btn {
+  background: #23232d !important; color: #fff !important; border: 1px solid rgba(255,255,255,.14) !important; border-radius: 10px !important;
+}
+.mini-lang-check { color: #e8e8ee !important; }
+.editor-segmented {
+  display: flex !important; gap: 4px !important; background: #1e1e26 !important;
+  border: 1px solid rgba(255,255,255,.12) !important; border-radius: 12px !important; padding: 4px !important;
+}
+.editor-segmented button {
+  flex: 1 !important; background: transparent !important; color: #c9c9d1 !important;
+  border: 0 !important; border-radius: 9px !important; padding: 10px 4px !important;
+  font-size: 13px !important; font-weight: 700 !important; cursor: pointer !important;
+}
+.editor-segmented button.active { background: #FFD814 !important; color: #111 !important; }
+.editor-preview {
+  display: flex !important; gap: 14px !important; align-items: center !important;
+  background: linear-gradient(135deg, #1d1d27, #121218) !important;
+  border: 1px solid rgba(255,255,255,.10) !important; border-radius: 16px !important;
+  padding: 14px !important; margin-bottom: 18px !important;
+}
+.editor-preview img { width: 54px !important; height: 76px !important; object-fit: cover !important; border-radius: 8px !important; background: #000 !important; }
+.editor-preview-kicker { color: #FFD814 !important; font-size: 10px !important; font-weight: 800 !important; letter-spacing: .14em !important; text-transform: uppercase !important; }
+.editor-preview-title { color: #fff !important; font-size: 18px !important; font-weight: 800 !important; margin: 2px 0 !important; }
+.editor-preview-meta { color: #a7a7b3 !important; font-size: 12px !important; }
