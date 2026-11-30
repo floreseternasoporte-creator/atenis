@@ -5702,7 +5702,7 @@
       <!-- Tendencias — lista numerada -->
       <div class="section" id="trendingNumberedSection">
         <div class="section-header">
-          <h2 class="section-title">Tendencias</h2>
+          <h2 class="section-title">Top 10 de hoy</h2>
         </div>
         <div class="trending-numbered" id="trendingNumbered"></div>
       </div>
@@ -10485,7 +10485,7 @@
 
       // Contenido
       'Películas': 'Movies',
-      'Tendencias': 'Trending',
+      'Top 10 de hoy': 'Top 10 today',
       'Terror': 'Horror',
       'Anime': 'Anime',
       'Película': 'Movie',
@@ -10716,9 +10716,11 @@
       const container = document.getElementById('trendingNumbered');
       const section = document.getElementById('trendingNumberedSection');
       if (!container) return;
+      // Ronda 20: Top 10 real por popularidad (vistas + tendencia/destacado).
       const items = Object.values(seriesDatabase)
-        .filter(s => s.isFeatured || s.isTrending)
-        .slice(0, 6);
+        .filter(s => s && s.id && _isAllowedByParental(s) && (s.isFeatured || s.isTrending || Number(s.views) > 0))
+        .sort((a, b) => getBrowsePopularity(b) - getBrowsePopularity(a) || (b.isTrending ? 1 : 0) - (a.isTrending ? 1 : 0) || (b.isFeatured ? 1 : 0) - (a.isFeatured ? 1 : 0))
+        .slice(0, 10);
       container.innerHTML = '';
       if (section) section.style.display = '';
       if (items.length === 0) {
@@ -10726,7 +10728,7 @@
           if (section) section.style.display = 'none';
           return;
         }
-        for (let i = 0; i < 6; i++) {
+        for (let i = 0; i < 10; i++) {
           const skRow = document.createElement('div');
           skRow.className = 'tn-item';
           skRow.style.cssText = 'pointer-events:none;';
@@ -14491,7 +14493,10 @@
         const _skipBtn = document.getElementById('miniSkipIntroBtn');
         if (_skipBtn) {
           const _inIntro = Number.isFinite(Number(_epNow.introEnd)) && Number(_epNow.introEnd) > 0 && vid.currentTime >= (Number(_epNow.introStart) || 0) && vid.currentTime < Number(_epNow.introEnd);
-          _skipBtn.style.display = _inIntro ? '' : 'none';
+          const _inRecap = Number.isFinite(Number(_epNow.recapEnd)) && Number(_epNow.recapEnd) > 0 && vid.currentTime >= (Number(_epNow.recapStart) || 0) && vid.currentTime < Number(_epNow.recapEnd);
+          const _inCredits = Number.isFinite(Number(_epNow.creditsStart)) && Number(_epNow.creditsStart) > 0 && vid.currentTime >= Number(_epNow.creditsStart);
+          _skipBtn.textContent = _inCredits ? 'Saltar créditos' : (_inRecap ? 'Omitir resumen' : 'Omitir intro');
+          _skipBtn.style.display = (_inIntro || _inRecap || _inCredits) ? '' : 'none';
         }
       } catch (e) {}
       _updateMiniSubtitleOverlay();
@@ -14847,7 +14852,13 @@
     function skipMiniIntro() {
       const vid = document.getElementById('miniPlayerVideo');
       const ep = ((_miniPlayerMini && _miniPlayerMini.episodes) || [])[_miniPlayerEpIdx] || {};
-      if (vid && Number(ep.introEnd) > 0) { try { vid.currentTime = Number(ep.introEnd); } catch (e) {} _updateMiniProgress(); }
+      if (!vid) return;
+      try {
+        if (Number(ep.creditsStart) > 0 && vid.currentTime >= Number(ep.creditsStart) && vid.duration) vid.currentTime = Math.max(0, vid.duration - 0.5);
+        else if (Number(ep.recapEnd) > 0 && vid.currentTime >= (Number(ep.recapStart) || 0) && vid.currentTime < Number(ep.recapEnd)) vid.currentTime = Number(ep.recapEnd);
+        else if (Number(ep.introEnd) > 0) vid.currentTime = Number(ep.introEnd);
+      } catch (e) {}
+      _updateMiniProgress();
     }
     function _refreshMiniEndListBtn() {
       const btn = document.getElementById('miniEndListBtn');
