@@ -1935,13 +1935,7 @@ button:focus-visible,
   background: #060811 !important;
 }
 
-.mini-player::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  background: linear-gradient(180deg, rgba(255,255,255,.42), transparent 32%, transparent 63%, rgba(255,255,255,.86));
-}.mini-player-top, .mini-player-side, .mini-player-bottom, .mini-next-overlay, .mini-info-sheet, .mini-eps-sheet{
+.mini-player::after { content: none !important; } /* Ronda 49: fuera el degradado blanco (la «barra blanca») */.mini-player-top, .mini-player-side, .mini-player-bottom, .mini-next-overlay, .mini-info-sheet, .mini-eps-sheet{
   z-index: 30 !important;
 }
 
@@ -3627,3 +3621,148 @@ body.settings-open .bottom-nav { display: flex !important; }
 
 /* Ronda 44 — tarjetas solo portada como Disney+ */
 .card-title-below, .continue-title, .detail-similar-card-title { display: none !important; }
+
+
+/* ═══════════ Ronda 49 — Reproductor Netflix + tema oscuro moderno ═══════════ */
+/* Reproductor: pantalla completa negra, sin rastro del mini */
+.mini-player {
+  position: fixed !important; inset: 0 !important;
+  width: 100% !important; height: 100dvh !important;
+  background: #000 !important; z-index: 4000 !important;
+}
+.mini-player-video {
+  position: absolute !important; inset: 0 !important;
+  width: 100% !important; height: 100% !important;
+  object-fit: contain !important; background: #000 !important;
+}
+.player-top {
+  position: absolute !important; top: 0; left: 0; right: 0;
+  display: flex !important; align-items: flex-start !important; gap: 12px;
+  padding: calc(10px + env(safe-area-inset-top, 0px)) 14px 34px !important;
+  background: linear-gradient(to bottom, rgba(0,0,0,.82), rgba(0,0,0,0)) !important;
+  z-index: 30 !important;
+}
+.player-icon-btn {
+  background: none !important; border: 0 !important; color: #fff !important;
+  width: 40px; height: 40px; font-size: 19px; cursor: pointer;
+  display: flex; align-items: center; justify-content: center; flex-shrink: 0;
+  text-shadow: 0 1px 6px rgba(0,0,0,.7);
+}
+.player-title-wrap { flex: 1; min-width: 0; padding-top: 6px; }
+.player-title {
+  color: #fff !important; font-size: 17px !important; font-weight: 700 !important;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  text-shadow: 0 1px 6px rgba(0,0,0,.7);
+}
+.player-ep-label { color: rgba(255,255,255,.72) !important; font-size: 12.5px !important; margin-top: 2px; }
+.player-top-actions { display: flex; gap: 2px; flex-shrink: 0; }
+.player-center-controls {
+  position: absolute !important; top: 50%; left: 0; right: 0;
+  transform: translateY(-50%);
+  display: flex !important; align-items: center; justify-content: center; gap: 56px;
+  z-index: 28 !important; transition: opacity .25s ease;
+}
+.player-center-btn {
+  position: relative; background: none !important; border: 0 !important; color: #fff !important;
+  font-size: 34px; cursor: pointer; width: 56px; height: 56px;
+  display: flex; align-items: center; justify-content: center;
+  text-shadow: 0 1px 8px rgba(0,0,0,.75);
+}
+.player-center-btn span {
+  position: absolute; top: 50%; left: 50%; transform: translate(-50%,-46%);
+  font-size: 10px; font-weight: 800; pointer-events: none;
+}
+.player-center-play {
+  background: none !important; border: 0 !important; color: #fff !important;
+  font-size: 58px; cursor: pointer; width: 76px; height: 76px;
+  display: flex; align-items: center; justify-content: center;
+  text-shadow: 0 2px 12px rgba(0,0,0,.8);
+}
+.player-bottom {
+  position: absolute !important; bottom: 0; left: 0; right: 0;
+  padding: 46px 18px calc(12px + env(safe-area-inset-bottom, 0px)) !important;
+  background: linear-gradient(to top, rgba(0,0,0,.88), rgba(0,0,0,0)) !important;
+  z-index: 30 !important;
+}
+.player-progress { height: 22px !important; position: relative; cursor: pointer; }
+.player-progress::before {
+  content: ''; position: absolute; left: 0; right: 0; top: 50%; height: 3px;
+  transform: translateY(-50%); background: rgba(255,255,255,.28); border-radius: 3px;
+}
+.player-progress-fill {
+  position: absolute; left: 0; top: 50%; height: 3px; transform: translateY(-50%);
+  background: #E50914 !important; border-radius: 3px;
+}
+.player-progress-fill::after {
+  content: ''; position: absolute; right: -6px; top: 50%; transform: translateY(-50%);
+  width: 12px; height: 12px; border-radius: 50%; background: #E50914;
+}
+.player-time-row {
+  display: flex; justify-content: space-between;
+  color: rgba(255,255,255,.85) !important; font-size: 12px; font-variant-numeric: tabular-nums;
+}
+.player-options {
+  display: flex; align-items: center; gap: 20px; margin-top: 10px; flex-wrap: wrap;
+}
+.player-option {
+  background: none !important; border: 0 !important; color: #fff !important;
+  font-size: 13.5px; font-weight: 600; cursor: pointer; padding: 4px 0; position: relative;
+  text-shadow: 0 1px 6px rgba(0,0,0,.7);
+}
+#miniPlayer.cinema-mode .player-opt-eps,
+#miniPlayer.cinema-mode .player-opt-next { display: none !important; }
+.mini-player.controls-hidden .player-top,
+.mini-player.controls-hidden .player-bottom,
+.mini-player.controls-hidden .player-center-controls { opacity: 0 !important; pointer-events: none !important; }
+.player-eps-overlay {
+  position: absolute !important; inset: 0; z-index: 40 !important;
+  background: rgba(0,0,0,.94) !important; flex-direction: column;
+  padding: calc(12px + env(safe-area-inset-top, 0px)) 18px calc(16px + env(safe-area-inset-bottom, 0px));
+}
+.player-eps-head {
+  display: flex; align-items: center; justify-content: space-between;
+  color: #fff; font-size: 18px; font-weight: 700; margin-bottom: 10px;
+}
+.player-eps-list { overflow-y: auto; display: flex; flex-direction: column; }
+.player-ep-row {
+  display: flex; align-items: center; gap: 14px; width: 100%;
+  background: none !important; border: 0 !important; border-bottom: 1px solid rgba(255,255,255,.12) !important;
+  color: #fff !important; padding: 15px 2px; cursor: pointer; text-align: left;
+}
+.player-ep-num { font-size: 16px; font-weight: 700; color: rgba(255,255,255,.65); min-width: 22px; }
+.player-ep-title { flex: 1; font-size: 15px; font-weight: 600; }
+.player-ep-dur { font-size: 12.5px; color: rgba(255,255,255,.55); }
+.player-ep-row.active .player-ep-title { color: #E50914 !important; }
+.player-ep-empty { color: rgba(255,255,255,.6); padding: 20px 2px; font-size: 14px; }
+.mini-player-title, .mini-player-genre-tag, .mini-player-controls-row,
+.mini-player-side, .mini-player-eps-btn { display: none !important; }
+
+/* Tema oscuro moderno (estilo Disney+): fondo negro azulado, texto blanco */
+body { background: #040714 !important; color: #fff !important; }
+.app-container { background: #040714 !important; }
+.section-title, .section-title a, .row-title { color: #fff !important; }
+.bottom-nav {
+  background: rgba(4,7,20,.92) !important;
+  border-top: 1px solid rgba(255,255,255,.10) !important;
+  backdrop-filter: blur(14px) !important; -webkit-backdrop-filter: blur(14px) !important;
+}
+.bottom-nav button, .bottom-nav button span, .bottom-nav button i,
+.bottom-nav button .nav-ic { color: rgba(255,255,255,.62) !important; }
+.bottom-nav button.active, .bottom-nav button.active span,
+.bottom-nav button.active i, .bottom-nav button.active .nav-ic { color: #fff !important; }
+.detail-view { background: #040714 !important; color: #fff !important; }
+.detail-title { color: #fff !important; }
+.detail-meta, .detail-synopsis, .detail-description, .detail-info-row,
+.detail-episode-title, .detail-episode-meta { color: rgba(255,255,255,.78) !important; }
+.detail-body { background: #040714 !important; }
+.detail-tab, .detail-tabs button { color: rgba(255,255,255,.62) !important; }
+.detail-tab.active, .detail-tabs button.active { color: #fff !important; }
+.detail-play-btn { background: #fff !important; color: #000 !important; }
+.search-section, .settings-section, .history-section, .calendar-section, .news-section {
+  background: #040714 !important; color: #fff !important;
+}
+.search-section input, .search-input {
+  background: rgba(255,255,255,.10) !important; color: #fff !important; border-color: rgba(255,255,255,.14) !important;
+}
+.settings-section { background: #040714 !important; }
+.settings-section .settings-row, .settings-section .settings-item { color: #fff !important; }

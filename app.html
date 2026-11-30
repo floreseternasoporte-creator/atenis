@@ -5649,7 +5649,7 @@
     }
 
   </style>
-  <link rel="stylesheet" href="uber-theme.css?v=30">
+  <link rel="stylesheet" href="uber-theme.css?v=31">
 </head>
 <body>
   <div id="google_translate_element" style="display: none;"></div>
@@ -6937,24 +6937,44 @@
     <div class="mini-rotate-hint" id="miniRotateHint" style="display:none;">Gira tu teléfono para verlo en horizontal</div>
     <div class="mini-subtitle-overlay" id="miniSubtitleOverlay" aria-live="polite"></div>
 
-    <!-- Top bar -->
-    <div class="mini-player-top">
-      <button class="mini-player-back-btn" onclick="closeMiniPlayer()" aria-label="Volver">
+    <!-- Ronda 49: barra superior del reproductor (estilo Netflix) -->
+    <div class="mini-player-top player-top">
+      <button class="player-icon-btn" onclick="closeMiniPlayer()" aria-label="Volver">
         <i class="fas fa-chevron-left"></i>
       </button>
-      <div class="mini-player-ep-label" id="miniPlayerEpLabel">EP 1</div>
-      <div style="display:flex;gap:8px;">
-        <button class="mini-player-back-btn" id="miniMuteBtn" onclick="toggleMiniMute()" aria-label="Silenciar">
+      <div class="player-title-wrap">
+        <div class="player-title" id="miniPlayerTitle">Título</div>
+        <div class="player-ep-label" id="miniPlayerEpLabel"></div>
+        <span id="miniPlayerGenreTag" style="display:none;"></span>
+        <span id="miniPlayerEpsBtnLabel" style="display:none;"></span>
+      </div>
+      <div class="player-top-actions">
+        <button class="player-icon-btn" onclick="openMiniTracksModal()" aria-label="Audio y subtítulos">
+          <i class="fas fa-closed-captioning"></i>
+        </button>
+        <button class="player-icon-btn" id="miniMuteBtn" onclick="toggleMiniMute()" aria-label="Silenciar">
           <i class="fas fa-volume-up"></i>
         </button>
-        <button class="mini-player-back-btn" id="miniFsBtn" onclick="toggleMiniFullscreen()" aria-label="Pantalla completa">
+        <button class="player-icon-btn" id="miniFsBtn" onclick="toggleMiniFullscreen()" aria-label="Pantalla completa">
           <i class="fas fa-expand"></i>
         </button>
-        <!-- Ronda 12: PiP; oculto hasta que updateMiniPipBtn confirme soporte -->
-        <button class="mini-player-back-btn" id="miniPipBtn" onclick="toggleMiniPip()" aria-label="Picture in Picture" style="display:none;">
+        <button class="player-icon-btn" id="miniPipBtn" onclick="toggleMiniPip()" aria-label="Picture in Picture" style="display:none;">
           <i class="fas fa-window-restore"></i>
         </button>
       </div>
+    </div>
+
+    <!-- Ronda 49: controles centrales (retroceder / reproducir / avanzar) -->
+    <div class="player-center-controls">
+      <button class="player-center-btn" onclick="seekMiniRelative(-10)" aria-label="Retroceder 10 segundos">
+        <i class="fas fa-rotate-left"></i><span>10</span>
+      </button>
+      <button class="player-center-play" id="miniPlayerPlayBtn" onclick="toggleMiniPlay()" aria-label="Reproducir/Pausar">
+        <i class="fas fa-pause"></i>
+      </button>
+      <button class="player-center-btn" onclick="seekMiniRelative(10)" aria-label="Avanzar 10 segundos">
+        <i class="fas fa-rotate-right"></i><span>10</span>
+      </button>
     </div>
 
     <!-- Next episode overlay (blur+zoom freeze frame) -->
@@ -7012,37 +7032,33 @@
     <!-- Hidden dubbed audio element (synchronized with video) -->
     <audio id="miniDubbedAudio" style="display:none;" preload="none"></audio>
 
-    <!-- Bottom info -->
-    <div class="mini-player-bottom">
-      <div class="mini-player-title" id="miniPlayerTitle">Título</div>
-      <div class="mini-player-genre-tag" id="miniPlayerGenreTag">Género</div>
-      <div class="mini-player-controls-row">
-        <button class="mini-seek-btn" onclick="seekMiniRelative(-10)" aria-label="Retroceder 10 segundos">
-          <i class="fas fa-rotate-left"></i><span class="seek-label">10</span>
-        </button>
-        <button class="mini-player-play-btn" id="miniPlayerPlayBtn" onclick="toggleMiniPlay()" aria-label="Reproducir/Pausar">
-          <i class="fas fa-pause"></i>
-        </button>
-        <button class="mini-seek-btn" onclick="seekMiniRelative(10)" aria-label="Avanzar 10 segundos">
-          <i class="fas fa-rotate-right"></i><span class="seek-label">10</span>
-        </button>
-        <button class="mini-seek-btn" id="miniSpeedBtn" onclick="cycleMiniSpeed()" aria-label="Velocidad de reproducción">1x</button>
-        <!-- Ronda 12: temporizador de apagado (la insignia muestra lo que falta) -->
-        <button class="mini-seek-btn" id="miniSleepBtn" onclick="toggleMiniSleepMenu()" aria-label="Temporizador de apagado">
-          <i class="fas fa-moon"></i><span class="mini-sleep-badge" id="miniSleepBadge" style="display:none;"></span>
-        </button>
-        <button class="mini-player-eps-btn" style="display:none;" onclick="toggleMiniEpsSheet()">
-          <i class="fas fa-th-list"></i>
-          <span id="miniPlayerEpsBtnLabel">Ver episodios</span>
-        </button>
+    <!-- Ronda 49: barra inferior del reproductor (progreso + opciones) -->
+    <div class="mini-player-bottom player-bottom">
+      <div class="mini-player-progress-bar player-progress" id="miniProgressBar" onclick="seekMiniProgress(event)">
+        <div class="mini-player-progress-fill player-progress-fill" id="miniPlayerProgressFill"></div>
       </div>
-      <div class="mini-player-progress-bar" id="miniProgressBar" onclick="seekMiniProgress(event)">
-        <div class="mini-player-progress-fill" id="miniPlayerProgressFill"></div>
-      </div>
-      <div class="mini-player-time-row">
+      <div class="player-time-row">
         <span id="miniPlayerCurrentTime">0:00</span>
         <span id="miniPlayerDuration">0:00</span>
       </div>
+      <div class="player-options">
+        <button class="player-option" id="miniSpeedBtn" onclick="cycleMiniSpeed()" aria-label="Velocidad de reproducción">1x</button>
+        <button class="player-option player-opt-eps" onclick="openPlayerEpisodes()">Episodios</button>
+        <button class="player-option" onclick="openMiniTracksModal()">Audio y subtítulos</button>
+        <button class="player-option player-opt-next" id="playerNextBtn" onclick="nextMiniEpisode()">Siguiente ep.</button>
+        <button class="player-option player-option-icon" id="miniSleepBtn" onclick="toggleMiniSleepMenu()" aria-label="Temporizador de apagado">
+          <i class="fas fa-moon"></i><span class="mini-sleep-badge" id="miniSleepBadge" style="display:none;"></span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Ronda 49: lista de episodios del reproductor -->
+    <div class="player-eps-overlay" id="playerEpsOverlay" style="display:none;">
+      <div class="player-eps-head">
+        <span>Episodios</span>
+        <button class="player-icon-btn" onclick="closePlayerEpisodes()" aria-label="Cerrar"><i class="fas fa-times"></i></button>
+      </div>
+      <div class="player-eps-list" id="playerEpsList"></div>
     </div>
 
     <!-- Ronda 12: menú del temporizador de apagado (patrón .mini-sub-menu) -->
@@ -14939,7 +14955,9 @@
 
       const total = eps.length;
       document.getElementById('miniPlayerEpLabel').textContent =
-        total > 1 ? ('EP ' + (idx + 1) + ' / ' + total) : getLocalizedMiniTitle(_miniPlayerMini);
+        total > 1 ? ('Episodio ' + (idx + 1) + ' de ' + total) : '';
+      const _playerNextBtnEl = document.getElementById('playerNextBtn');
+      if (_playerNextBtnEl) _playerNextBtnEl.style.display = (idx < total - 1) ? '' : 'none';
 
       const vid = document.getElementById('miniPlayerVideo');
       let rawUrl = ep.videoUrl || '';
@@ -15892,8 +15910,30 @@
       `;
     }
 
+    // Ronda 49: lista de episodios del reproductor nuevo.
+    function openPlayerEpisodes() {
+      const ov = document.getElementById('playerEpsOverlay');
+      const list = document.getElementById('playerEpsList');
+      if (!ov || !list || !_miniPlayerMini) return;
+      const eps = _miniPlayerMini.episodes || [];
+      list.innerHTML = eps.map((ep, i) => {
+        const title = (ep && ep.title) ? ep.title : ('Episodio ' + (i + 1));
+        const dur = (ep && ep.duration) ? String(ep.duration) : '';
+        const active = i === _miniPlayerEpIdx ? ' active' : '';
+        return '<button class="player-ep-row' + active + '" onclick="_playMiniEp(' + i + '); closePlayerEpisodes();">' +
+          '<span class="player-ep-num">' + (i + 1) + '</span>' +
+          '<span class="player-ep-title">' + title + '</span>' +
+          (dur ? '<span class="player-ep-dur">' + dur + '</span>' : '') + '</button>';
+      }).join('') || '<div class="player-ep-empty">Sin episodios</div>';
+      ov.style.display = 'flex';
+    }
+    function closePlayerEpisodes() {
+      const ov = document.getElementById('playerEpsOverlay');
+      if (ov) ov.style.display = 'none';
+    }
+
     function toggleMiniEpsSheet() {
-      return; // Ronda 31: hoja eliminada con el sistema mini.
+      openPlayerEpisodes(); return; // Ronda 49: la lista vive en el reproductor nuevo.
       _miniEpsSheetOpen = !_miniEpsSheetOpen;
       const sheet = document.getElementById('miniEpsSheet');
       if (sheet) sheet.classList.toggle('open', _miniEpsSheetOpen);
