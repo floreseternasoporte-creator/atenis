@@ -6832,6 +6832,14 @@
           <input type="date" id="miniReleaseInput">
         </div>
         <div class="mini-form-group">
+          <label>Estado</label>
+          <select id="miniPublishStatus">
+            <option value="published">Publicado</option>
+            <option value="draft">Borrador (solo tú lo ves)</option>
+          </select>
+          <div class="mini-field-hint">Sin video todavía se guarda como borrador automáticamente.</div>
+        </div>
+        <div class="mini-form-group">
           <label>Destacado</label>
           <div class="mini-lang-checkboxes">
             <label class="mini-lang-check"><input type="checkbox" id="miniFeatured"> Featured</label>
@@ -6853,6 +6861,7 @@
         </button>
         <div class="mini-step-btns" style="margin-top:16px;">
           <button class="mini-back-step-btn" onclick="goToMiniStep(2)">← Atrás</button>
+          <button class="mini-back-step-btn" onclick="saveSeries(true)">Guardar borrador</button>
           <button class="mini-publish-btn" onclick="saveSeries()" id="miniPublishFinalBtn">
             <i class="fas fa-upload"></i> Publicar Serie
           </button>
@@ -7338,6 +7347,15 @@
           <label class="mini-lang-check"><input type="checkbox" id="meditSubEn" value="en" onchange="renderMiniEditEpisodes()"> English</label>
           <label class="mini-lang-check"><input type="checkbox" id="meditSubOrig" value="original" onchange="renderMiniEditEpisodes()"> Original</label>
         </div>
+      </div>
+
+      <div class="mini-form-group">
+        <label>Estado</label>
+        <select id="meditPublishStatus">
+          <option value="published">Publicado</option>
+          <option value="draft">Borrador (solo tú lo ves)</option>
+        </select>
+        <div class="mini-field-hint">Sin video se guarda como borrador automáticamente.</div>
       </div>
 
       <!-- Featured / Trending toggles -->
@@ -10455,7 +10473,7 @@
 
       function buildFeaturedHero() {
         heroItems = Object.values(seriesDatabase)
-          .filter(s => s.isFeatured || s.isTrending);
+          .filter(s => isPublishedTitle(s) && (s.isFeatured || s.isTrending));
         if (!heroItems.length) {
           document.getElementById('featuredHero').style.display = 'none';
           return;
@@ -10826,7 +10844,7 @@
     function renderNewReleaseSection(options = {}) {
       const container = document.getElementById('newReleaseCarousel');
       if (!container) return;
-      const items = Object.values(seriesDatabase)
+      const items = Object.values(seriesDatabase).filter(isPublishedTitle)
         .sort((a, b) => (Number(new Date(b.createdAt || 0)) || 0) - (Number(new Date(a.createdAt || 0)) || 0))
         .slice(0, 10);
       container.innerHTML = '';
@@ -10862,7 +10880,7 @@
       if (!wrap) return;
       const byGenre = {};
       Object.values(seriesDatabase).forEach(s => {
-        if (!s || !s.id || !_isAllowedByParental(s)) return;
+        if (!s || !s.id || !isPublishedTitle(s) || !_isAllowedByParental(s)) return;
         String(s.genre || s.genres || '').split(',').forEach(g => {
           const name = g.trim();
           if (!name) return;
@@ -10899,7 +10917,7 @@
       if (!container) return;
       // Ronda 20: Top 10 real por popularidad (vistas + tendencia/destacado).
       const items = Object.values(seriesDatabase)
-        .filter(s => s && s.id && _isAllowedByParental(s) && (s.isFeatured || s.isTrending || Number(s.views) > 0))
+        .filter(s => s && s.id && isPublishedTitle(s) && _isAllowedByParental(s) && (s.isFeatured || s.isTrending || Number(s.views) > 0))
         .sort((a, b) => getBrowsePopularity(b) - getBrowsePopularity(a) || (b.isTrending ? 1 : 0) - (a.isTrending ? 1 : 0) || (b.isFeatured ? 1 : 0) - (a.isFeatured ? 1 : 0))
         .slice(0, 10);
       container.innerHTML = '';
@@ -10970,7 +10988,7 @@
       });
       const _busy = new Set(_hist.filter(h => (Number(h.progress) || 0) >= 3).map(h => h.seriesId));
       const items = Object.values(seriesDatabase)
-        .filter(s2 => s2 && s2.id && !_busy.has(s2.id) && _isAllowedByParental(s2))
+        .filter(s2 => s2 && s2.id && isPublishedTitle(s2) && !_busy.has(s2.id) && _isAllowedByParental(s2))
         .map(s2 => {
           let sc = 0;
           String(s2.genre || '').split(',').forEach(g => { sc += _genreScore[g.trim().toLowerCase()] || 0; });
@@ -10999,8 +11017,10 @@
       });
     }
 
+    function isPublishedTitle(s) { return !s || s.publishStatus !== 'draft'; }
+
     function getCatalogItemsForSection(sectionConfig) {
-      const items = Object.values(seriesDatabase);
+      const items = Object.values(seriesDatabase).filter(isPublishedTitle);
 
       if (sectionConfig.featuredOnly) {
         return items.filter(series => series.isFeatured || series.isTrending).slice(0, 10);
@@ -11063,7 +11083,7 @@
       if (!calendarContent || !calendarEmpty) return;
 
       const upcomingItems = Object.values(seriesDatabase)
-        .filter(series => series.releaseDate && !isMovieAvailable(series))
+        .filter(series => isPublishedTitle(series) && series.releaseDate && !isMovieAvailable(series))
         .sort((a, b) => new Date(a.releaseDate) - new Date(b.releaseDate));
 
       calendarContent.innerHTML = '';
@@ -11244,8 +11264,6 @@
       currentSeries = series;
       // Ronda 16: todo título abre su detalle (también miniseries), con
       // sinopsis, episodios y Continuar; Reproducir reanuda el progreso.
-      const _detailEps = series.episodes || [];
-      if (!_detailEps.length) { showSettingsMessage(t('no_episodes')); return; }
       openDetailView(seriesId);
     }
 
@@ -11648,6 +11666,15 @@
       }
       if (playBtn) playBtn.classList.remove('detail-play-locked');
       if (notifyBtn) notifyBtn.style.display = 'none';
+      if (!series || !(series.episodes || []).length) {
+        label.textContent = series && series.releaseDate ? ('Disponible el ' + formatReleaseDate(series.releaseDate)) : 'Próximamente';
+        if (notifyBtn) {
+          notifyBtn.style.display = '';
+          const inList2 = isInMyList(_detailSeriesId);
+          notifyBtn.innerHTML = inList2 ? '<i class="fas fa-check"></i><span>En mi lista</span>' : '<i class="fas fa-bell"></i><span>Avísame</span>';
+        }
+        return;
+      }
       const history = readDetailHistory();
       const item = history.find(h => h.seriesId === _detailSeriesId);
       const target = _resumeTargetFor(series, item);
@@ -12691,7 +12718,7 @@
       const items = [];
       const seen = new Set();
       Object.values(seriesDatabase || {}).forEach(item => {
-        if (item && item.id && !seen.has(item.id)) {
+        if (item && item.id && isPublishedTitle(item) && !seen.has(item.id)) {
           seen.add(item.id);
           items.push({ ...item, _isMini: false });
         }
@@ -13250,6 +13277,8 @@
       if (meditDur) meditDur.value = m.duration || '';
       const meditTrailer = document.getElementById('meditTrailer');
       if (meditTrailer) meditTrailer.value = m.trailer || '';
+      const meditStatus = document.getElementById('meditPublishStatus');
+      if (meditStatus) meditStatus.value = m.publishStatus === 'draft' ? 'draft' : 'published';
       onMeditTypeChange();
       document.getElementById('meditDescEs').value   = m.descriptionEs || m.description || '';
       document.getElementById('meditDescEn').value   = m.descriptionEn || '';
@@ -13384,10 +13413,6 @@
 
       try {
         const hasVideoEp = _miniEditEpisodes.some(ep => ep && ep.videoUrl);
-        if (!hasVideoEp) {
-          alert('Agrega al menos un episodio con video.');
-          return;
-        }
         // Ronda 11: una subida fallida en edición bloquea guardar (como al publicar).
         const failedEditEps = _miniEditEpisodes.filter(ep => ep && ep.uploadError);
         if (failedEditEps.length) {
@@ -13466,6 +13491,7 @@
           type:           editTypeEl ? editTypeEl.value : (old.type || 'series'),
           duration:       editDurEl ? editDurEl.value.trim() : (old.duration || ''),
           trailer:        ((document.getElementById('meditTrailer') || {}).value || '').trim(),
+          publishStatus:  (!hasVideoEp || ((document.getElementById('meditPublishStatus') || {}).value === 'draft')) ? 'draft' : 'published',
           titleEs:        titleEs || old.titleEs || old.spanishTitle || '',
           titleEn:        titleEn || old.titleEn || '',
           spanishTitle:   titleEs || old.spanishTitle || '',
@@ -14192,23 +14218,21 @@
 
     // ── Publicar una serie en Firebase ────────────────────────────────────────
 
-    async function saveSeries() {
+    async function saveSeries(asDraft) {
       if (!isSeriesAdmin()) return;
       const title = document.getElementById('miniTitleInput').value.trim();
       if (!title) {
-        alert(currentLanguage === 'en' ? 'Please enter the series title.' : 'Por favor escribe el título de la serie.');
+        alert(currentLanguage === 'en' ? 'Please enter the series title.' : 'Por favor escribe el título.');
         goToMiniStep(2);
         return;
       }
-      if (!miniUploadData.coverUrlOrig && !miniUploadData.coverUrl) {
+      const hasEpisodes = miniUploadData.episodes.some(e => e.videoUrl);
+      const statusSel = (document.getElementById('miniPublishStatus') || {}).value || 'published';
+      // Ronda 26: sin video no se bloquea; se guarda como borrador.
+      const wantDraft = !!asDraft || !hasEpisodes || statusSel === 'draft';
+      if (!wantDraft && !miniUploadData.coverUrlOrig && !miniUploadData.coverUrl) {
         alert(currentLanguage === 'en' ? 'Please upload the original poster first.' : 'Por favor sube la portada original primero.');
         goToMiniStep(1);
-        return;
-      }
-
-      const hasEpisodes = miniUploadData.episodes.some(e => e.videoUrl);
-      if (!hasEpisodes) {
-        alert('Agrega al menos un episodio con video.');
         return;
       }
 
@@ -14325,6 +14349,7 @@
           isTrending:     !!(document.getElementById('miniTrending') && document.getElementById('miniTrending').checked),
           releaseDate:    (document.getElementById('miniReleaseInput') && document.getElementById('miniReleaseInput').value) || '',
           isLocked:       false,
+          publishStatus:  wantDraft ? 'draft' : 'published',
           titleFont,
           episodes,
           createdAt:      Date.now(),
@@ -14338,7 +14363,7 @@
         renderCatalogSections();
         buildFeaturedHero();
         loadAdminSeries();
-        showSettingsMessage(t('publish_success'));
+        showSettingsMessage(wantDraft ? 'Guardado como borrador. Agrega un video cuando esté listo para publicarlo.' : t('publish_success'));
       } catch (err) {
         console.error('Error guardando la serie:', err);
         alert('Error al publicar: ' + err.message);
@@ -14346,7 +14371,7 @@
         saveSeries._saving = false;
         if (publishBtn) {
           publishBtn.disabled = false;
-          publishBtn.innerHTML = '<i class="fas fa-upload"></i> Publicar Serie';
+          onMiniTypeChange();
         }
       }
     }
@@ -16466,7 +16491,7 @@
           meta.className = 'setting-description';
           const episodeCount = Array.isArray(series.episodes) ? series.episodes.length : 0;
           const legacyMark = series._node === 'miniDramas' ? ' · legado' : '';
-          meta.textContent = `${series.year || '—'} · ${series.genre || 'Sin género'} · ${episodeCount} episodio${episodeCount === 1 ? '' : 's'}${legacyMark}`;
+          meta.textContent = `${series.year || '—'} · ${series.genre || 'Sin género'} · ${episodeCount} episodio${episodeCount === 1 ? '' : 's'}${series.publishStatus === 'draft' ? ' · BORRADOR' : ''}${legacyMark}`;
           info.append(title, meta);
 
           const edit = document.createElement('button');
