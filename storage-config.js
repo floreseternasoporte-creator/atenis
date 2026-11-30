@@ -1,19 +1,13 @@
 // Atenis — configuración de almacenamiento de medios.
 //
-// Fase AWS (preparada, sin activar): los vídeos e imágenes subidos desde
-// Admin pueden ir a Amazon S3 y servirse por CloudFront. Para activarlo:
-//   1. Despliega la plantilla de aws/template.yaml (ver AWS_PREP.md).
-//   2. Pega aquí la Function URL de presign y el dominio de CloudFront.
-//   3. Cambia provider a 'aws' y sube storage-config.js?v=2 en app.html.
-//
-// Mientras provider siga en 'cloudinary', la app se comporta igual que hoy.
+// Fase AWS activa desde 2026-11-30: los vídeos e imágenes subidos desde
+// Admin van a Amazon S3 (bucket atenis-media-mediabucket-3p3hnjax24f5) y se
+// sirven por CloudFront. Para volver atrás, cambia provider a 'cloudinary'.
 window.ATENIS_STORAGE_CONFIG = {
-  provider: 'cloudinary',
+  provider: 'aws',
   aws: {
-    // Ejemplo: 'https://abc123.lambda-url.us-east-1.on.aws/'
-    presignEndpoint: '',
-    // Ejemplo: 'https://d123abc.cloudfront.net'
-    publicBaseUrl: '',
+    presignEndpoint: 'https://3diebn5l3yne2xw4gbeolgcw5q0fskfi.lambda-url.us-east-1.on.aws/',
+    publicBaseUrl: 'https://dqujv3ozc36gj.cloudfront.net',
     region: 'us-east-1',
     // Si S3 falla durante la transición, reintenta con Cloudinary.
     fallbackToCloudinary: true

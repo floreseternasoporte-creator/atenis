@@ -1,0 +1,189 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: 'Atenis media storage on AWS (console deploy): private S3 bucket, CloudFront delivery, and a Firebase-admin-only presigned upload endpoint.'
+
+Parameters:
+  ArtifactBucket:
+    Type: String
+    Description: S3 bucket that holds the Lambda deployment zip.
+  ArtifactKey:
+    Type: String
+    Default: atenis-presign.zip
+    Description: S3 key of the Lambda deployment zip.
+  AdminEmail:
+    Type: String
+    Default: zam.contact@yahoo.com
+    Description: Firebase email allowed to request upload URLs.
+  FirebaseProjectId:
+    Type: String
+    Default: clack-koder
+    Description: Firebase project that issues the admin ID token.
+
+Resources:
+  MediaBucket:
+    Type: AWS::S3::Bucket
+    Properties:
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+      VersioningConfiguration:
+        Status: Enabled
+      BucketEncryption:
+        ServerSideEncryptionConfiguration:
+          - ServerSideEncryptionByDefault:
+              SSEAlgorithm: AES256
+      CorsConfiguration:
+        CorsRules:
+          - AllowedOrigins:
+              - https://floreseternasoporte-creator.github.io
+              - http://localhost:5000
+            AllowedMethods:
+              - PUT
+              - POST
+              - GET
+              - HEAD
+              - DELETE
+            AllowedHeaders:
+              - '*'
+            ExposedHeaders:
+              - ETag
+            MaxAge: 3000
+      LifecycleConfiguration:
+        Rules:
+          - Id: AbortIncompleteMultipartUploads
+            Status: Enabled
+            AbortIncompleteMultipartUpload:
+              DaysAfterInitiation: 7
+          - Id: ExpireNoncurrentVersions
+            Status: Enabled
+            NoncurrentVersionExpirationInDays: 30
+
+  OriginAccessControl:
+    Type: AWS::CloudFront::OriginAccessControl
+    Properties:
+      OriginAccessControlConfig:
+        Name: !Sub atenis-media-${AWS::StackName}
+        OriginAccessControlOriginType: s3
+        SigningBehavior: always
+        SigningProtocol: sigv4
+
+  MediaDistribution:
+    Type: AWS::CloudFront::Distribution
+    Properties:
+      DistributionConfig:
+        Enabled: true
+        Comment: Atenis videos and images
+        PriceClass: PriceClass_100
+        HttpVersion: http2
+        Origins:
+          - Id: MediaBucketOrigin
+            DomainName: !GetAtt MediaBucket.RegionalDomainName
+            OriginAccessControlId: !Ref OriginAccessControl
+            S3OriginConfig:
+              OriginAccessIdentity: ''
+        DefaultCacheBehavior:
+          TargetOriginId: MediaBucketOrigin
+          ViewerProtocolPolicy: redirect-to-https
+          AllowedMethods:
+            - GET
+            - HEAD
+            - OPTIONS
+          CachedMethods:
+            - GET
+            - HEAD
+            - OPTIONS
+          CachePolicyId: 658327ea-f89d-4fab-a63d-7e88639e58f6
+          Compress: true
+
+  MediaBucketPolicy:
+    Type: AWS::S3::BucketPolicy
+    Properties:
+      Bucket: !Ref MediaBucket
+      PolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Sid: AllowCloudFrontRead
+            Effect: Allow
+            Principal:
+              Service: cloudfront.amazonaws.com
+            Action: s3:GetObject
+            Resource: !Sub ${MediaBucket.Arn}/*
+            Condition:
+              StringEquals:
+                AWS:SourceArn: !Sub arn:aws:cloudfront::${AWS::AccountId}:distribution/${MediaDistribution}
+
+  PresignRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: lambda.amazonaws.com
+            Action: sts:AssumeRole
+      ManagedPolicyArns:
+        - arn:aws:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole
+      Policies:
+        - PolicyName: AtenisMediaUpload
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action: s3:PutObject
+                Resource:
+                  - !Sub ${MediaBucket.Arn}/videos/*
+                  - !Sub ${MediaBucket.Arn}/images/*
+
+  PresignFunction:
+    Type: AWS::Lambda::Function
+    Properties:
+      Code:
+        S3Bucket: !Ref ArtifactBucket
+        S3Key: !Ref ArtifactKey
+      Handler: index.handler
+      Runtime: nodejs20.x
+      Role: !GetAtt PresignRole.Arn
+      MemorySize: 256
+      Timeout: 30
+      Environment:
+        Variables:
+          BUCKET_NAME: !Ref MediaBucket
+          PUBLIC_BASE_URL: !Sub https://${MediaDistribution.DomainName}
+          FIREBASE_PROJECT_ID: !Ref FirebaseProjectId
+          ADMIN_EMAIL: !Ref AdminEmail
+          ALLOWED_ORIGINS: https://floreseternasoporte-creator.github.io,http://localhost:5000
+
+  PresignUrl:
+    Type: AWS::Lambda::Url
+    Properties:
+      TargetFunctionArn: !GetAtt PresignFunction.Arn
+      AuthType: NONE
+
+  PresignUrlPermission:
+    Type: AWS::Lambda::Permission
+    Properties:
+      FunctionName: !GetAtt PresignFunction.Arn
+      Action: lambda:InvokeFunctionUrl
+      Principal: '*'
+      FunctionUrlAuthType: NONE
+
+  PresignInvokePermission:
+    Type: AWS::Lambda::Permission
+    Properties:
+      FunctionName: !GetAtt PresignFunction.Arn
+      Action: lambda:InvokeFunction
+      Principal: '*'
+      InvokedViaFunctionUrl: true
+
+Outputs:
+  BucketName:
+    Description: S3 bucket for Atenis media
+    Value: !Ref MediaBucket
+  PublicBaseUrl:
+    Description: CloudFront base URL to paste into storage-config.js
+    Value: !Sub https://${MediaDistribution.DomainName}
+  PresignEndpoint:
+    Description: Lambda Function URL to paste into storage-config.js
+    Value: !GetAtt PresignUrl.FunctionUrl
