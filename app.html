@@ -4289,6 +4289,8 @@
       background-size: cover; background-position: center top;
       display: flex; align-items: flex-end;
     }
+    .detail-hero-video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity 0.6s ease; }
+    .detail-hero-video.loaded { opacity: 1; }
     .detail-hero-gradient {
       position: absolute; inset: 0;
       background: linear-gradient(to top, rgba(25,25,25,.92) 4%, rgba(25,25,25,.55) 45%, rgba(25,25,25,.15) 75%);
@@ -7068,6 +7070,7 @@
       <button class="detail-back-btn" onclick="closeDetailView()" aria-label="Volver">
         <i class="fas fa-arrow-left"></i>
       </button>
+      <video class="detail-hero-video" id="detailHeroVideo" muted loop playsinline preload="metadata"></video>
       <div class="detail-hero-gradient"></div>
       <div class="detail-hero-content">
         <div class="detail-type-badge" id="detailTypeBadge">Película</div>
@@ -11138,6 +11141,8 @@
       const poster = String(series.poster || '').replace(/"/g, '');
       if (hero) hero.style.backgroundImage = poster ? `url("${poster}")` : 'linear-gradient(135deg, #232F3E 0%, #131921 100%)';
       if (hero) hero.style.backgroundColor = '#131921'; // Ronda 15 C4: fondo marino si el póster está roto
+      // Ronda 21: avance silencioso en el detalle si el título trae tráiler.
+      _setupDetailTrailer(series);
 
       const badge = document.getElementById('detailTypeBadge');
       if (badge) badge.textContent = getDetailTypeLabel(series);
@@ -11402,7 +11407,28 @@
       wrap.style.display = '';
     }
 
+    function _stopDetailTrailer() {
+      const v = document.getElementById('detailHeroVideo');
+      if (!v) return;
+      try { v.pause(); } catch (e) {}
+      v.removeAttribute('src');
+      try { v.load(); } catch (e) {}
+      v.classList.remove('loaded');
+    }
+
+    function _setupDetailTrailer(series) {
+      _stopDetailTrailer();
+      const v = document.getElementById('detailHeroVideo');
+      if (!v || !series) return;
+      const tr = normalizeMediaUrl(series.trailer || '');
+      if (!tr) return;
+      v.src = tr;
+      v.oncanplay = () => { v.classList.add('loaded'); v.play().catch(() => {}); };
+      v.onerror = () => { v.classList.remove('loaded'); };
+    }
+
     function closeDetailView() {
+      _stopDetailTrailer();
       // Ronda 16: si llegamos desde «Más como esto», Atrás vuelve al
       // detalle anterior en vez de caer en Inicio.
       if (_detailStack.length) {
