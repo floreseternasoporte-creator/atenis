@@ -3326,3 +3326,62 @@ body.settings-open .bottom-nav { display: flex !important; }
 .settings-section > .settings-content { padding-bottom: calc(118px + env(safe-area-inset-bottom, 0px)) !important; }
 .settings-sub { box-shadow: none !important; border-radius: 0 !important; }
 .settings-sub-body { padding-bottom: calc(118px + env(safe-area-inset-bottom, 0px)) !important; }
+
+
+/* Ronda 19 — Configuración plana a pantalla completa, sin tarjetas tipo modal */
+.settings-section { background: var(--am-page, #ffffff) !important; }
+.settings-profile-card--hero {
+  margin: 0 !important;
+  padding: 8px 20px 18px !important;
+  min-height: 0 !important;
+  background: transparent !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+}
+.settings-profile-card--hero::after { display: none !important; }
+.settings-premium-card,
+.settings-credit-preview {
+  margin: 0 !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+}
+.settings-premium-card {
+  border: 0 !important;
+  border-top: 1px solid var(--am-line) !important;
+  border-bottom: 1px solid var(--am-line) !important;
+  background: transparent !important;
+}
+.settings-credit-preview {
+  border: 0 !important;
+  border-bottom: 1px solid var(--am-line) !important;
+  background: transparent !important;
+  min-height: 0 !important;
+}
+.settings-nav-list {
+  margin: 0 !important;
+  overflow: visible !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+}
+.settings-nav-heading { padding: 22px 20px 8px !important; }
+.settings-nav-row {
+  margin: 0 !important;
+  padding: 14px 20px !important;
+  background: transparent !important;
+  border: 0 !important;
+  border-bottom: 1px solid var(--am-line) !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+}
+.settings-nav-row:hover { box-shadow: none !important; }
+.settings-sub-body { padding: 0 0 calc(118px + env(safe-area-inset-bottom, 0px)) !important; }
+.settings-sub-group {
+  margin: 0 !important;
+  background: transparent !important;
+  border: 0 !important;
+  border-bottom: 1px solid var(--am-line) !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+}
