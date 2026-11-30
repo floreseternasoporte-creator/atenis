@@ -3766,3 +3766,54 @@ body { background: #040714 !important; color: #fff !important; }
 }
 .settings-section { background: #040714 !important; }
 .settings-section .settings-row, .settings-section .settings-item { color: #fff !important; }
+
+
+/* ═══════════ Ronda 50 — Tema oscuro completo (sin superficies blancas) ═══════════ */
+.history-section, .my-list-section, .settings-section, .search-section,
+.series-detail, .detail-view, .upcoming-section, .calendar-section, .news-section {
+  background: #040714 !important; color: #fff !important;
+}
+.upcoming-topbar, .history-section .history-header, .settings-section .settings-header,
+.search-section .search-page-header, .my-list-section .upcoming-topbar {
+  background: linear-gradient(180deg, rgba(4,7,20,.97), rgba(4,7,20,.82) 72%, rgba(4,7,20,0)) !important;
+}
+.upcoming-title, .settings-title, .search-page-title, .history-title,
+.settings-profile-name, .section-header h2, .section-header h3 {
+  color: #fff !important;
+}
+.history-empty { color: rgba(255,255,255,.62) !important; }
+.history-empty i { color: rgba(255,255,255,.35) !important; }
+.history-empty h3 { color: #fff !important; }
+.history-item, .upcoming-card {
+  background: rgba(255,255,255,.05) !important;
+  border: 1px solid rgba(255,255,255,.09) !important;
+}
+.history-item-title, .upcoming-card .history-item-title { color: #fff !important; }
+.history-item-meta, .history-item-time, .upcoming-description { color: rgba(255,255,255,.62) !important; }
+.catalog-empty-state {
+  background: rgba(255,255,255,.05) !important; color: rgba(255,255,255,.75) !important;
+  border-color: rgba(255,255,255,.18) !important;
+}
+.settings-nav-label, .setting-name, .settings-sub-topbar-title { color: #fff !important; }
+.settings-nav-item, .settings-row, .setting-row {
+  background: transparent !important; border-color: rgba(255,255,255,.09) !important;
+}
+.settings-nav-icon, .settings-chevron { color: rgba(255,255,255,.55) !important; }
+.settings-profile-email, .settings-subtitle { color: rgba(255,255,255,.6) !important; }
+.search-section .search-page-title { color: #fff !important; }
+.search-result-title { color: #fff !important; }
+.search-result-meta, .search-count { color: rgba(255,255,255,.6) !important; }
+.search-chip, .genre-chip {
+  background: rgba(255,255,255,.08) !important; color: #fff !important;
+  border-color: rgba(255,255,255,.14) !important;
+}
+.detail-tab.active::after, .detail-tabs button.active::after { background: #fff !important; }
+.detail-episode { border-color: rgba(255,255,255,.10) !important; }
+.detail-ep-title { color: #fff !important; }
+.detail-ep-meta, .detail-info-row span:first-child { color: rgba(255,255,255,.6) !important; }
+.detail-info-row span:last-child { color: #fff !important; }
+.detail-action-label { color: #fff !important; }
+.modal-content, .sheet-content, .mini-tracks-panel, .profile-modal-content {
+  background: #101018 !important; color: #fff !important;
+}
+.bottom-nav { background: rgba(4,7,20,.94) !important; }
