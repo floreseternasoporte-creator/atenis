@@ -9,8 +9,8 @@ window.ATENIS_STORAGE_CONFIG = {
     presignEndpoint: 'https://3diebn5l3yne2xw4gbeolgcw5q0fskfi.lambda-url.us-east-1.on.aws/',
     publicBaseUrl: 'https://dqujv3ozc36gj.cloudfront.net',
     region: 'us-east-1',
-    // Si S3 falla durante la transición, reintenta con Cloudinary.
-    fallbackToCloudinary: true
+    // Sin respaldo silencioso: la subida va a AWS o falla a la vista.
+    fallbackToCloudinary: false
   },
   cloudinary: {
     cloudName: 'dubsgko2k',

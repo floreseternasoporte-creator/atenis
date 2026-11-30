@@ -5649,7 +5649,7 @@
     }
 
   </style>
-  <link rel="stylesheet" href="uber-theme.css?v=24">
+  <link rel="stylesheet" href="uber-theme.css?v=25">
 </head>
 <body>
   <div id="google_translate_element" style="display: none;"></div>
@@ -6933,6 +6933,7 @@
     <div class="mini-player-spinner" id="miniPlayerSpinner" aria-hidden="true"></div>
     <!-- Ronda 12: indicador breve del salto por doble toque ("+10 s" / "−10 s") -->
     <div class="mini-seek-flash" id="miniSeekFlash" aria-hidden="true"></div>
+    <div class="mini-rotate-hint" id="miniRotateHint" style="display:none;">Gira tu teléfono para verlo en horizontal</div>
     <div class="mini-subtitle-overlay" id="miniSubtitleOverlay" aria-live="polite"></div>
 
     <!-- Top bar -->
@@ -7391,7 +7392,7 @@
   <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-database-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-storage-compat.js"></script>
   <script src="catalog.js"></script>
-  <script src="storage-config.js?v=2"></script>
+  <script src="storage-config.js?v=3"></script>
 
   <script>
     // Ronda 16: helpers de escape y normalización (catálogo Firebase = datos no confiables)
@@ -11628,8 +11629,7 @@
       v.classList.add('loaded');
       const p = v.play(); if (p) p.catch(() => {});
       try {
-        if (typeof v.webkitEnterFullscreen === 'function' && /iPhone|iPad/.test(navigator.userAgent)) v.webkitEnterFullscreen();
-        else if (v.requestFullscreen) v.requestFullscreen().catch(() => {});
+        if (!/iPhone|iPad/.test(navigator.userAgent) && v.requestFullscreen) v.requestFullscreen().catch(() => {});
       } catch (e) {}
     }
 
@@ -14615,26 +14615,32 @@
       if (sp) sp.classList.toggle('visible', !!show);
     }
 
+    function _updateRotateHint() {
+      const hint = document.getElementById('miniRotateHint');
+      const vid = document.getElementById('miniPlayerVideo');
+      if (!hint || !vid) return;
+      const portrait = window.innerHeight >= window.innerWidth;
+      const landscapeVideo = vid.videoWidth > 0 && vid.videoWidth > vid.videoHeight;
+      hint.style.display = (portrait && landscapeVideo) ? '' : 'none';
+    }
+
     function _enterLandscapePlayback() {
-      // Ronda 28: como Netflix/Disney+, al reproducir se entra en
-      // pantalla completa horizontal. En iPhone el video nativo gira solo;
-      // en Android se bloquea la orientación en horizontal.
+      // Ronda 35: reproductor propio tipo Netflix. En iPhone NO se usa el
+      // reproductor del navegador: el video se queda en nuestro reproductor
+      // y al girar el teléfono llena la pantalla horizontal. En Android se
+      // entra en pantalla completa y se bloquea en horizontal.
       try {
         const vid = document.getElementById('miniPlayerVideo');
         const player = document.getElementById('miniPlayer');
-        if (vid && typeof vid.webkitEnterFullscreen === 'function' && /iPhone|iPad/.test(navigator.userAgent)) {
-          vid.webkitEnterFullscreen();
-          return;
-        }
         if (vid && !vid.dataset.landscapeBound) {
           vid.dataset.landscapeBound = 'true';
-          vid.addEventListener('playing', () => {
-            if (document.getElementById('miniPlayer')?.classList.contains('active')) _enterLandscapePlayback();
-          });
+          vid.addEventListener('loadedmetadata', _updateRotateHint);
+          window.addEventListener('resize', _updateRotateHint);
+          window.addEventListener('orientationchange', () => setTimeout(_updateRotateHint, 120));
         }
-        const target = player || vid;
-        if (target && target.requestFullscreen) {
-          const p = target.requestFullscreen();
+        _updateRotateHint();
+        if (player && player.requestFullscreen && !/iPhone|iPad/.test(navigator.userAgent)) {
+          const p = player.requestFullscreen();
           if (p && p.then) p.then(() => { try { if (screen.orientation && screen.orientation.lock) screen.orientation.lock('landscape').catch(() => {}); } catch (e) {} }).catch(() => {});
         }
       } catch (e) {}
@@ -15401,17 +15407,19 @@
         if (document.exitFullscreen) document.exitFullscreen().catch(() => {});
         else if (document.webkitExitFullscreen) document.webkitExitFullscreen();
         try { if (screen.orientation && screen.orientation.unlock) screen.orientation.unlock(); } catch (e) {}
-      } else if (player.requestFullscreen) {
+      } else if (player.requestFullscreen && !/iPhone|iPad/.test(navigator.userAgent)) {
         player.requestFullscreen().then(() => {
           try {
             if (vid && vid.videoWidth > vid.videoHeight && screen.orientation && screen.orientation.lock) {
               screen.orientation.lock('landscape').catch(() => {});
             }
           } catch (e) {}
-        }).catch(() => { if (vid && vid.webkitEnterFullscreen) vid.webkitEnterFullscreen(); });
-      } else if (vid && vid.webkitEnterFullscreen) {
-        // Safari iPhone: el fullscreen de un div no existe; va el vídeo.
-        vid.webkitEnterFullscreen();
+        }).catch(() => {});
+      } else {
+        // iPhone: nuestro reproductor se queda; girar el teléfono lo llena.
+        _updateRotateHint();
+        const hint = document.getElementById('miniRotateHint');
+        if (hint) { hint.style.display = ''; hint.classList.add('flash'); setTimeout(() => hint.classList.remove('flash'), 1600); }
       }
       setTimeout(updateMiniFsBtn, 160);
     }
