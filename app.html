@@ -4290,6 +4290,12 @@
       display: flex; align-items: flex-end;
     }
     .detail-hero-video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity 0.6s ease; }
+    .collections-scroll { display: flex; gap: 12px; overflow-x: auto; padding: 4px 20px 10px; -webkit-overflow-scrolling: touch; scrollbar-width: none; }
+    .collections-scroll::-webkit-scrollbar { display: none; }
+    .collection-tile { flex: 0 0 150px; height: 86px; border: none; border-radius: 10px; position: relative; overflow: hidden; cursor: pointer; background-size: cover; background-position: center; padding: 0; text-align: left; }
+    .collection-tile::after { content: ''; position: absolute; inset: 0; background: linear-gradient(to top, rgba(15,17,17,.78), rgba(15,17,17,.08) 65%); }
+    .collection-tile-name { position: absolute; left: 12px; bottom: 10px; z-index: 1; color: #fff; font-size: 15px; font-weight: 800; letter-spacing: .02em; }
+    .collection-tile-count { position: absolute; left: 12px; bottom: 30px; z-index: 1; color: rgba(255,255,255,.82); font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: .12em; }
     .detail-hero-video.loaded { opacity: 1; }
     .detail-hero-gradient {
       position: absolute; inset: 0;
@@ -5679,6 +5685,14 @@
         <div class="carousel-container">
           <div class="carousel" id="continueCarousel"></div>
         </div>
+      </div>
+
+      <!-- Colecciones — hubs por género estilo Disney+ (estructura, tema Atenis) -->
+      <div class="section" id="collectionsSection" style="display:none;">
+        <div class="section-header">
+          <h2 class="section-title">Colecciones</h2>
+        </div>
+        <div class="collections-scroll" id="collectionsScroll"></div>
       </div>
 
       <!-- Nuevo Lanzamiento ⚡ -->
@@ -10715,6 +10729,43 @@
       });
     }
 
+    function renderCollections() {
+      const wrap = document.getElementById('collectionsScroll');
+      const section = document.getElementById('collectionsSection');
+      if (!wrap) return;
+      const byGenre = {};
+      Object.values(seriesDatabase).forEach(s => {
+        if (!s || !s.id || !_isAllowedByParental(s)) return;
+        String(s.genre || s.genres || '').split(',').forEach(g => {
+          const name = g.trim();
+          if (!name) return;
+          if (!byGenre[name]) byGenre[name] = { name, count: 0, best: null };
+          byGenre[name].count++;
+          if (!byGenre[name].best || getBrowsePopularity(s) > getBrowsePopularity(byGenre[name].best)) byGenre[name].best = s;
+        });
+      });
+      const cols = Object.values(byGenre).sort((a, b) => b.count - a.count).slice(0, 8);
+      wrap.innerHTML = '';
+      if (section) section.style.display = cols.length ? '' : 'none';
+      cols.forEach(c => {
+        const tile = document.createElement('button');
+        tile.type = 'button';
+        tile.className = 'collection-tile';
+        const poster = safePosterUrl(c.best && c.best.poster);
+        tile.style.backgroundImage = poster ? `url("${poster.replace(/"/g, '')}")` : 'linear-gradient(135deg,#232F3E,#131921)';
+        tile.setAttribute('aria-label', 'Colección ' + c.name);
+        tile.innerHTML = `<span class="collection-tile-count">${c.count} títulos</span><span class="collection-tile-name">${escapeHtml(c.name)}</span>`;
+        tile.onclick = () => openCollection(c.name);
+        wrap.appendChild(tile);
+      });
+    }
+
+    function openCollection(genre) {
+      showSearchSection();
+      setBrowseGenre(null, genre);
+      document.querySelectorAll('[data-browse-genre]').forEach(item => item.classList.toggle('active', item.dataset.browseGenre === genre));
+    }
+
     function renderTrendingNumbered(options = {}) {
       const container = document.getElementById('trendingNumbered');
       const section = document.getElementById('trendingNumberedSection');
@@ -10865,6 +10916,7 @@
         if (_savedScroll[sectionConfig.carouselId] != null) carousel.scrollLeft = _savedScroll[sectionConfig.carouselId];
       });
       renderNewReleaseSection();
+      renderCollections();
       renderTrendingNumbered();
       renderFlavorsGrid();
       renderMyListCarousel();
