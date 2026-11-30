@@ -30,13 +30,28 @@ export async function handler(event) {
       return reply(200, map);
     }
     if (parts[0] === 'catalog' && parts[1] && (method === 'PUT' || method === 'DELETE')) {
-      if (!isAdmin(event)) return reply(403, { error: 'Solo el administrador puede cambiar el catálogo' });
       const id = decodeURIComponent(parts[1]);
       if (method === 'DELETE') {
+        if (!isAdmin(event)) return reply(403, { error: 'Solo el administrador puede cambiar el catálogo' });
         await db.send(new DeleteCommand({ TableName: CATALOG, Key: { id } }));
         return reply(200, { ok: true });
       }
       const data = JSON.parse(event.body || '{}');
+      if (!isAdmin(event)) {
+        // Un usuario con sesión solo puede actualizar la calificación
+        // agregada (campo ratings); el resto del catálogo es del admin.
+        const keys = Object.keys(data || {});
+        const r = data && data.ratings;
+        const sum = Number(r && r.sum);
+        const count = Number(r && r.count);
+        const valid = keys.length === 1 && keys[0] === 'ratings' && Number.isFinite(sum) && Number.isFinite(count) && sum >= 0 && count >= 0 && count <= 1000000;
+        if (!valid) return reply(403, { error: 'Solo el administrador puede cambiar el catálogo' });
+        const existing = await db.send(new GetCommand({ TableName: CATALOG, Key: { id } }));
+        if (!existing.Item) return reply(404, { error: 'Título no encontrado' });
+        const merged = { ...(existing.Item.data || {}), ratings: { sum, count: Math.floor(count), updatedAt: Date.now() }, id };
+        await db.send(new PutCommand({ TableName: CATALOG, Item: { id, data: merged } }));
+        return reply(200, { ok: true });
+      }
       data.id = id;
       await db.send(new PutCommand({ TableName: CATALOG, Item: { id, data } }));
       return reply(200, { ok: true });

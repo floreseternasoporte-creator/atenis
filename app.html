@@ -6631,7 +6631,7 @@
         <!-- Original cover (required) -->
         <div class="mini-cover-lang-block">
           <div class="mini-cover-lang-label">
-            <span>🌐</span>
+            
             <span data-i18n="cover_original">Portada Original</span>
             <span style="color:#E91E8C;margin-left:2px">*</span>
           </div>
@@ -7174,7 +7174,7 @@
       <div class="mini-edit-section-label" data-i18n="posters_section">Portadas</div>
       <div class="mini-edit-poster-row">
         <div class="mini-edit-poster-block">
-          <div class="mini-edit-poster-label">🌐 Original</div>
+          <div class="mini-edit-poster-label">Original</div>
           <div class="mini-edit-poster-thumb" onclick="document.getElementById('meditCoverOrig').click()">
             <img id="meditPreviewOrig" src="" alt="">
             <span class="mini-edit-poster-thumb-empty" id="meditEmptyOrig"><i class="fas fa-image"></i></span>
@@ -7404,7 +7404,7 @@
   </nav>
 
   <!-- Firebase SDKs -->
-  <script src="aws-adapter.js?v=1"></script>
+  <script src="aws-adapter.js?v=2"></script>
   <script src="catalog.js"></script>
   <script src="storage-config.js?v=3"></script>
 
@@ -7428,44 +7428,6 @@
       
       document.body.removeChild(testElement);
       
-      // Si Font Awesome no está cargado, usar fallback
-      if (!fontFamily.includes('Font Awesome')) {
-        console.warn('Font Awesome no cargado, usando fallback');
-        
-        // Crear fallback CSS
-        const fallbackCSS = `
-          .fas.fa-home::before { content: '⌂'; }
-          .fas.fa-search::before { content: '🔍'; }
-          .fas.fa-crown::before { content: '★'; }
-          .fas.fa-cog::before { content: '⚙️'; }
-          .fas.fa-play::before { content: '▶️'; }
-          .fas.fa-pause::before { content: '⏸️'; }
-          .fas.fa-times::before { content: '✖️'; }
-          .fas.fa-arrow-right::before { content: '➡️'; }
-          .fas.fa-lock::before { content: '🔒'; }
-          .fas.fa-unlock::before { content: '🔓'; }
-          .fas.fa-download::before { content: '⬇️'; }
-          .fas.fa-volume-up::before { content: '🔊'; }
-          .fas.fa-volume-mute::before { content: '🔇'; }
-          .fas.fa-backward::before { content: '⏪'; }
-          .fas.fa-forward::before { content: '⏩'; }
-          .fas.fa-language::before { content: '🌍'; }
-          .fas.fa-closed-captioning::before { content: 'CC'; }
-          .fas.fa-film::before { content: '▶'; }
-          .fas.fa-spinner::before { content: '♾️'; }
-          .fas.fa-check-circle::before { content: '✓'; }
-          .fas.fa-certificate::before { content: '🏅'; }
-          .fas.fa-star::before { content: '★'; }
-          .fas.fa-user-plus::before { content: '👥'; }
-          .fas.fa-user-check::before { content: '✓'; }
-          .fas.fa-calendar-days::before { content: '📅'; }
-          .fas.fa-calendar-plus::before { content: '🗓️'; }
-        `;
-        
-        const style = document.createElement('style');
-        style.textContent = fallbackCSS;
-        document.head.appendChild(style);
-      }
     }
     
     // Ejecutar cuando el DOM esté listo
@@ -13056,7 +13018,7 @@
         ph_title_es:'Título en español', ph_title_en:'Title in English',
         ph_desc_es:'Descripción en español...', ph_desc_en_f:'Description in English...',
         publish_mini:'Publicar Serie', add_episode:'Agregar episodio',
-        publishing:'Publicando...', publish_success:'✓ Serie publicada exitosamente',
+        publishing:'Publicando...', publish_success:'Publicado',
         see_episodes:'Ver episodios', see_info:'Ver info',
         edit_mini:'Editar Serie', save_changes:'Guardar cambios',
         delete_mini:'Eliminar Serie', delete_confirm:'¿Eliminar esta serie permanentemente?',
@@ -13103,7 +13065,7 @@
         ph_title_es:'Spanish title', ph_title_en:'Title in English',
         ph_desc_es:'Spanish description...', ph_desc_en_f:'Description in English...',
         publish_mini:'Publish Series', add_episode:'Add episode',
-        publishing:'Publishing...', publish_success:'✓ Mini published successfully',
+        publishing:'Publishing...', publish_success:'Published',
         see_episodes:'See episodes', see_info:'See info',
         edit_mini:'Edit Series', save_changes:'Save changes',
         delete_mini:'Delete Series', delete_confirm:'Delete this series permanently?',

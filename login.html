@@ -10,7 +10,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 
-  <script src="aws-adapter.js?v=1"></script>
+  <script src="aws-adapter.js?v=2"></script>
 
   <style>
     :root {
@@ -439,7 +439,7 @@
               <span class="form-input-icon">
                 <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
               </span>
-              <input type="password" class="form-input" id="registerPassword" placeholder="Mínimo 6 caracteres"
+              <input type="password" class="form-input" id="registerPassword" placeholder="8+ caracteres, con número"
                      autocomplete="new-password" required oninput="checkPwdStrength(this.value)">
               <button type="button" class="form-input-toggle" onclick="togglePwd('registerPassword',this)" aria-label="Mostrar contraseña">
                 <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
@@ -628,7 +628,7 @@
       const btn      = document.getElementById('registerBtn');
 
       if (password !== confirm) { showMessage('Las contraseñas no coinciden'); return; }
-      if (password.length < 6)  { showMessage('La contraseña debe tener al menos 6 caracteres'); return; }
+      if (password.length < 8 || !/[a-z]/.test(password) || !/\d/.test(password))  { showMessage('La contraseña debe tener al menos 8 caracteres, con minúsculas y un número'); return; }
       if (!name) { showMessage('Ingresa tu nombre'); return; }
 
       setBtnLoading(btn, true);
@@ -858,7 +858,7 @@
         'auth/invalid-login-credentials': 'Correo o contraseña incorrectos',
         'auth/invalid-credential':        'Credenciales inválidas',
         'auth/email-already-in-use':      'No se pudo crear la cuenta. Inténtalo de nuevo.',
-        'auth/weak-password':             'La contraseña debe tener al menos 6 caracteres',
+        'auth/weak-password':             'La contraseña debe tener al menos 8 caracteres, con minúsculas y un número',
         'auth/invalid-email':             'Correo electrónico inválido',
         'auth/missing-email':             'Ingresa tu correo electrónico',
         'auth/user-disabled':             'Esta cuenta ha sido deshabilitada',

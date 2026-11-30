@@ -7,7 +7,7 @@
   <meta name="theme-color" content="#131921">
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
-  <script src="aws-adapter.js?v=1"></script>
+  <script src="aws-adapter.js?v=2"></script>
   <style>
     * { margin: 0; padding: 0; box-sizing: border-box; }
 
@@ -380,55 +380,12 @@
     <div class="benefits">
       <h3>Lo que obtienes:</h3>
       <ul>
-        <li><i class="fas fa-check-circle"></i> 4 meses de acceso Premium totalmente gratis</li>
-        <li><i class="fas fa-check-circle"></i> Calidad 4K Ultra HD</li>
-        <li><i class="fas fa-check-circle"></i> Sin anuncios</li>
-        <li><i class="fas fa-check-circle"></i> Contenido exclusivo</li>
-        <li><i class="fas fa-check-circle"></i> Cancela cuando quieras</li>
+        <li><i class="fas fa-check-circle"></i> 4 meses de acceso al catálogo</li>
+        <li><i class="fas fa-check-circle"></i> Continúa donde ibas</li>
+        <li><i class="fas fa-check-circle"></i> Perfiles y Mi Lista</li>
         <li><i class="fas fa-check-circle"></i> Sin tarjeta: al terminar la prueba, elige un plan para seguir viendo</li>
       </ul>
     </div>
-
-    <!-- FORMULARIO DE TARJETA DESACTIVADO -->
-    <!--
-    <form id="cardForm" class="form-section">
-      <h3>Verifica tu tarjeta</h3>
-      <div class="form-group card-number-group">
-        <label for="cardNumber">Número de Tarjeta</label>
-        <div class="input-with-scan">
-          <input type="text" id="cardNumber" placeholder="1234 5678 9012 3456" maxlength="19" required>
-          <button type="button" class="scan-btn" onclick="startCardScan()">
-            <i class="fas fa-camera"></i>
-          </button>
-        </div>
-        <i id="cardIcon" class="card-icon"></i>
-        <div id="cardNumberValidation" class="validation-message"></div>
-      </div>
-      <div class="form-group">
-        <label for="cardName">Nombre en la Tarjeta</label>
-        <input type="text" id="cardName" placeholder="JUAN PÉREZ" required>
-      </div>
-      <div class="card-row">
-        <div class="form-group">
-          <label for="expiryDate">Fecha de Vencimiento</label>
-          <input type="text" id="expiryDate" placeholder="MM/AA" maxlength="5" required>
-          <div id="expiryValidation" class="validation-message"></div>
-        </div>
-        <div class="form-group">
-          <label for="cvv">CVV</label>
-          <input type="text" id="cvv" placeholder="123" maxlength="4" required>
-          <div id="cvvValidation" class="validation-message"></div>
-        </div>
-      </div>
-      <button type="submit" class="submit-btn" id="submitBtn">
-        <i class="fas fa-lock"></i> Activar Prueba Gratuita
-      </button>
-      <div class="security-note">
-        <i class="fas fa-shield-alt"></i>
-        Tus datos están protegidos con encriptación SSL de 256 bits
-      </div>
-    </form>
-    -->
 
     <!-- Ronda 15 (B3): verificación de edad por fecha de nacimiento declarada.
          El escaneo facial se eliminó: estimaba la edad por el tamaño de la
@@ -463,29 +420,6 @@
       Puedes cancelar en cualquier momento sin penalización.
     </div>
   </div>
-
-  <div id="scannerModal" class="scanner-modal">
-    <div class="scanner-instructions">
-      <i class="fas fa-credit-card" style="font-size: 24px; margin-bottom: 10px;"></i>
-      <div>Coloca tu tarjeta dentro del recuadro verde</div>
-    </div>
-    <div class="scanner-container">
-      <video id="videoPreview" autoplay playsinline></video>
-      <div class="scanner-overlay">
-        <div class="scanner-line"></div>
-      </div>
-    </div>
-    <div class="scanner-controls">
-      <button class="scanner-btn capture" onclick="captureCard()">
-        <i class="fas fa-camera"></i> Capturar
-      </button>
-      <button class="scanner-btn cancel" onclick="stopCardScan()">
-        <i class="fas fa-times"></i> Cancelar
-      </button>
-    </div>
-  </div>
-
-  <canvas id="canvas"></canvas>
 
   <script>
     const firebaseConfig = {
@@ -603,15 +537,6 @@
       if (activateBtn) activateBtn.style.display = 'block';
     }
 
-    // Escáner de tarjeta desactivado (el formulario está comentado): stubs para
-    // que los onclick del modal huérfano no lancen ReferenceError
-    function startCardScan() { /* desactivado */ }
-    function captureCard() { /* desactivado */ }
-    function stopCardScan() {
-      const m = document.getElementById('scannerModal');
-      if (m) m.classList.remove('active');
-    }
-
     // Activar prueba gratuita
     async function activateTrial() {
       const activateBtn = document.getElementById('activateBtn');
@@ -668,13 +593,7 @@
           declaredAge: declaredAge,
           estimatedAge: declaredAge,
           verifiedAt: new Date().toISOString(),
-          features: {
-            quality: '4K Ultra HD',
-            devices: 4,
-            downloads: true,
-            ads: false,
-            exclusive: true
-          }
+          features: { catalog: true, continueWatching: true, myList: true, profiles: true, downloads: false }
         };
 
         await database.ref('users/' + currentUser.uid + '/subscription').set(trialData);

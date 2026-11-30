@@ -10,7 +10,7 @@
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
 
   <!-- Firebase SDKs -->
-  <script src="aws-adapter.js?v=1"></script>
+  <script src="aws-adapter.js?v=2"></script>
 
   <style>
     * {
@@ -731,7 +731,7 @@
     <!-- Header de suscripción -->
     <section class="subscription-header">
       <h1 class="subscription-title">Elige tu Plan</h1>
-      <p class="subscription-subtitle">Selecciona el plan perfecto para ti y comienza a disfrutar del mejor contenido de streaming</p>
+      <p class="subscription-subtitle">Elige un plan para seguir viendo</p>
       
       <!-- Banner de oferta especial -->
       <div class="special-offer-banner" onclick="window.location.href='trial-offer.html'">
@@ -753,10 +753,8 @@
           <div class="plan-period">por mes</div>
           <ul class="plan-features">
             <li><i class="fas fa-check"></i> Acceso a todo el catálogo</li>
-            <li><i class="fas fa-check"></i> Calidad HD (720p)</li>
-            <li><i class="fas fa-check"></i> 1 dispositivo simultáneo</li>
             <li><i class="fas fa-check"></i> Continúa donde ibas</li>
-            <li><i class="fas fa-times"></i> Sin anuncios</li>
+            <li><i class="fas fa-check"></i> Mi Lista</li>
           </ul>
           <button class="plan-button secondary" onclick="selectPlan('basic', 'Plan Básico', '$4.99', this)">
             <i class="fas fa-spinner spinner"></i>
@@ -771,12 +769,9 @@
           <div class="plan-period">por mes</div>
           <ul class="plan-features">
             <li><i class="fas fa-check"></i> Acceso a todo el catálogo</li>
-            <li><i class="fas fa-check"></i> Calidad HD 1080p</li>
-            <li><i class="fas fa-check"></i> 4 dispositivos simultáneos</li>
-            <li><i class="fas fa-check"></i> Progreso en todos tus dispositivos</li>
-            <li><i class="fas fa-check"></i> Sin anuncios</li>
-            <li><i class="fas fa-check"></i> Contenido exclusivo</li>
-            <li><i class="fas fa-check"></i> Estrenos anticipados</li>
+            <li><i class="fas fa-check"></i> Continúa donde ibas</li>
+            <li><i class="fas fa-check"></i> Mi Lista</li>
+            <li><i class="fas fa-check"></i> Perfiles</li>
           </ul>
           <button class="plan-button primary" onclick="selectPlan('premium', 'Plan Premium', '$9.99', this)">
             <i class="fas fa-spinner spinner"></i>
@@ -791,13 +786,10 @@
           <div class="plan-period">por mes</div>
           <ul class="plan-features">
             <li><i class="fas fa-check"></i> Acceso a todo el catálogo</li>
-            <li><i class="fas fa-check"></i> Calidad HD 1080p</li>
-            <li><i class="fas fa-check"></i> 6 dispositivos simultáneos</li>
-            <li><i class="fas fa-check"></i> Perfiles familiares</li>
+            <li><i class="fas fa-check"></i> Continúa donde ibas</li>
+            <li><i class="fas fa-check"></i> Mi Lista</li>
+            <li><i class="fas fa-check"></i> Perfiles</li>
             <li><i class="fas fa-check"></i> Control parental</li>
-            <li><i class="fas fa-check"></i> Sin anuncios</li>
-            <li><i class="fas fa-check"></i> Contenido exclusivo</li>
-            <li><i class="fas fa-check"></i> Soporte prioritario</li>
           </ul>
           <button class="plan-button secondary" onclick="selectPlan('family', 'Plan Familiar', '$14.99', this)">
             <i class="fas fa-spinner spinner"></i>
@@ -1078,29 +1070,9 @@
     // Obtener características del plan
     function getPlanFeatures(planType) {
       const features = {
-        basic: {
-          quality: 'HD (720p)',
-          devices: 1,
-          downloads: true,
-          ads: true,
-          exclusive: false
-        },
-        premium: {
-          quality: 'HD 1080p',
-          devices: 4,
-          downloads: true,
-          ads: false,
-          exclusive: true
-        },
-        family: {
-          quality: 'HD 1080p',
-          devices: 6,
-          downloads: true,
-          ads: false,
-          exclusive: true,
-          profiles: true,
-          parentalControl: true
-        }
+        basic: { catalog: true, continueWatching: true, myList: true, downloads: false },
+        premium: { catalog: true, continueWatching: true, myList: true, profiles: true, downloads: false },
+        family: { catalog: true, continueWatching: true, myList: true, profiles: true, parentalControl: true, downloads: false }
       };
 
       return features[planType] || features.basic;

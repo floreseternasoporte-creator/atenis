@@ -743,13 +743,13 @@
         </div>
         <div class="feature-row-text">
           <div class="feature-row-name">Contenido original</div>
-          <div class="feature-row-desc">Minis exclusivos que no encontrarás en ningún otro lugar.</div>
+          <div class="feature-row-desc">Películas, series y cortometrajes de Atenis.</div>
         </div>
       </div>
 
       <div class="feature-row">
         <div class="feature-row-icon">
-          <i class="fas fa-download"></i>
+          <i class="fas fa-history"></i>
         </div>
         <div class="feature-row-text">
           <div class="feature-row-name">Continúa donde ibas</div>
@@ -827,15 +827,15 @@
     // disponible (index.html es estático y no consulta Firebase).
     function _buildFallbackSlides(slider, dotsEl, arrowPrev) {
       const promos = [
-        { badge: 'ORIGINAL', color: '#FF9900', title: 'Atenis Originals',
-          desc: 'Películas, series y minis creados para ti. Historias que no verás en ningún otro lugar.',
-          tag: 'Exclusivo' },
-        { badge: 'MINIS', color: '#FF9900', title: 'Minis verticales',
-          desc: 'Dramas cortos en formato vertical, perfectos para ver donde quieras, cuando quieras.',
-          tag: 'Nuevo' },
-        { badge: 'HD', color: '#FF9900', title: 'Calidad cinematográfica',
-          desc: 'Imagen nítida y sonido envolvente en todos tus dispositivos. Crea tu cuenta gratis.',
-          tag: 'HD 1080p' },
+        { badge: 'CATÁLOGO', color: '#FF9900', title: 'Películas y series',
+          desc: 'Todo el catálogo de Atenis en un solo lugar.',
+          tag: 'Atenis' },
+        { badge: 'TRÁILER', color: '#FF9900', title: 'Mira el avance',
+          desc: 'Reproduce el tráiler antes de ver el título completo.',
+          tag: 'Avance' },
+        { badge: 'PERFILES', color: '#FF9900', title: 'Continúa donde ibas',
+          desc: 'Tu progreso se guarda en cada perfil.',
+          tag: 'Mi Lista' },
       ];
       promos.forEach((p, i) => {
         const slide = document.createElement('div');

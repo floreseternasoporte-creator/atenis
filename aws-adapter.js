@@ -58,7 +58,7 @@
           AuthParameters: { REFRESH_TOKEN: cur.refreshToken }
         }).then(function (res) {
           var a = res.AuthenticationResult || {};
-          var next = { idToken: a.IdToken, refreshToken: cur.refreshToken };
+          var next = { idToken: a.IdToken, accessToken: a.AccessToken || cur.accessToken, refreshToken: cur.refreshToken };
           writeSession(next);
           return next.idToken;
         });
@@ -175,7 +175,7 @@
   function readPath(parts) {
     if (!parts.length) return Promise.resolve(null);
     if (parts[0] === 'catalog') {
-      return getCatalog().then(function (c) { return parts.length === 1 ? c : (c[parts[1]] || null); });
+      return getCatalog().then(function (c) { return parts.length === 1 ? c : walk(c[parts[1]] || null, parts.slice(2)); });
     }
     if (parts[0] === 'miniDramas' || parts[0] === 'adVideos') return Promise.resolve(null);
     if (parts[0] === 'users') {
@@ -199,6 +199,11 @@
   }
   function writePath(parts, value, merge) {
     value = sanitize(value);
+    if (parts[0] === 'catalog' && parts[1] && parts.length > 2) {
+      var patch = setWalk({}, parts.slice(2), value);
+      return apiFetch('/catalog/' + encodeURIComponent(parts[1]), { method: 'PUT', body: JSON.stringify(patch) })
+        .then(function () { catalogCache = null; });
+    }
     if (parts[0] === 'catalog' && parts[1]) {
       if (value === null) return apiFetch('/catalog/' + encodeURIComponent(parts[1]), { method: 'DELETE' }).then(function () { catalogCache = null; });
       var put = function (data) {
@@ -256,7 +261,7 @@
         return readPath(parts).then(function (cur) {
           var next = fn(cur);
           if (next === undefined) return { committed: false };
-          return writePath(parts, next, false).then(function () { return { committed: true }; });
+          return writePath(parts, next, false).then(function () { return { committed: true, snapshot: snap(next, ref.key) }; });
         });
       }
     };
