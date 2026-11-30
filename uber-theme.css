@@ -3592,3 +3592,23 @@ body.settings-open .bottom-nav { display: flex !important; }
 .detail-share-btn span, .detail-list-btn span { display: block !important; }
 .detail-synopsis { font-size: 15px !important; line-height: 1.55 !important; }
 .detail-tabs button { text-transform: uppercase !important; letter-spacing: .12em !important; font-size: 13px !important; }
+
+
+/* Ronda 38 — compartir arriba y línea de pestañas recta */
+.detail-share-top {
+  position: absolute !important; top: calc(14px + env(safe-area-inset-top)) !important; right: 14px !important; z-index: 3 !important;
+  width: 40px !important; height: 40px !important; border-radius: 50% !important; border: 0 !important;
+  background: rgba(0,0,0,.55) !important; color: #fff !important; cursor: pointer !important;
+  display: flex !important; align-items: center !important; justify-content: center !important; padding: 0 !important;
+}
+.detail-share-top svg { width: 20px !important; height: 20px !important; display: block !important; }
+.detail-tabs { border-bottom: 1px solid #D5D9D9 !important; }
+.detail-tabs button {
+  position: relative !important; border-bottom: 0 !important; border-radius: 0 !important;
+  margin-bottom: -1px !important; padding-bottom: 12px !important;
+}
+.detail-tabs button.active { color: #0F1111 !important; }
+.detail-tabs button.active::after {
+  content: '' !important; position: absolute !important; left: 0 !important; right: 0 !important; bottom: 0 !important;
+  height: 3px !important; background: #0F1111 !important; border-radius: 0 !important;
+}

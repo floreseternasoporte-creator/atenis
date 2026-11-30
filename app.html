@@ -5649,7 +5649,7 @@
     }
 
   </style>
-  <link rel="stylesheet" href="uber-theme.css?v=27">
+  <link rel="stylesheet" href="uber-theme.css?v=28">
 </head>
 <body>
   <div id="google_translate_element" style="display: none;"></div>
@@ -7092,6 +7092,9 @@
       <button class="detail-back-btn" onclick="closeDetailView()" aria-label="Volver">
         <i class="fas fa-arrow-left"></i>
       </button>
+      <button class="detail-share-top" id="detailShareBtn" onclick="shareCurrentSeries()" aria-label="Compartir">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V3"/><path d="M7 8l5-5 5 5"/><path d="M5 13v7a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-7"/></svg>
+      </button>
       <video class="detail-hero-video" id="detailHeroVideo" muted loop playsinline preload="metadata"></video>
       <div class="detail-hero-gradient"></div>
       <div class="detail-hero-content">
@@ -7111,9 +7114,6 @@
         </button>
         <button class="detail-list-btn" id="detailListBtn" onclick="toggleDetailMyList()" aria-label="Mi Lista">
           <i class="fas fa-plus"></i><span data-i18n="detail_mylist">Mi Lista</span>
-        </button>
-        <button class="detail-share-btn" id="detailShareBtn" onclick="shareCurrentSeries()" aria-label="Compartir">
-          <i class="fas fa-share-alt"></i><span>Compartir</span>
         </button>
         <button class="detail-share-btn" id="detailTrailerBtn" onclick="playDetailTrailer()" aria-label="Tráiler" style="display:none;">
           <i class="fas fa-film"></i><span>Tráiler</span>
