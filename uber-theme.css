@@ -3561,3 +3561,34 @@ body.settings-open .bottom-nav { display: flex !important; }
   white-space: nowrap !important; overflow: hidden !important; text-overflow: ellipsis !important;
 }
 .card-title-overlay { display: none !important; }
+
+
+/* Ronda 37 — detalle limpio y ordenado como la referencia Disney+ */
+.detail-type-badge, .detail-rating { display: none !important; }
+.detail-hero-content { text-align: center !important; }
+.detail-title { text-align: center !important; }
+.detail-meta { display: flex !important; justify-content: center !important; flex-wrap: wrap !important; gap: 8px !important; }
+.detail-meta .rating-badge {
+  background: #232F3E !important; color: #fff !important; border-radius: 6px !important;
+  padding: 3px 8px !important; font-size: 12px !important; font-weight: 700 !important;
+}
+.detail-actions { flex-wrap: wrap !important; justify-content: center !important; gap: 4px 26px !important; }
+.detail-play-btn {
+  flex: 1 1 100% !important; width: 100% !important; border-radius: 999px !important;
+  background: #0F1111 !important; color: #fff !important; border: 0 !important;
+  padding: 16px !important; font-size: 16px !important; font-weight: 800 !important;
+  letter-spacing: .08em !important; text-transform: uppercase !important;
+  display: flex !important; align-items: center !important; justify-content: center !important; gap: 10px !important;
+}
+.detail-play-btn.detail-play-locked { background: #EAEDED !important; color: #565959 !important; }
+.detail-list-btn, .detail-share-btn {
+  flex: 0 0 auto !important; flex-direction: column !important; gap: 5px !important;
+  background: transparent !important; border: 0 !important; color: #0F1111 !important;
+  padding: 10px 6px !important; min-height: 0 !important; font-size: 10px !important;
+  font-weight: 700 !important; letter-spacing: .08em !important; text-transform: uppercase !important;
+  display: flex !important; align-items: center !important;
+}
+.detail-list-btn i, .detail-share-btn i { font-size: 22px !important; }
+.detail-share-btn span, .detail-list-btn span { display: block !important; }
+.detail-synopsis { font-size: 15px !important; line-height: 1.55 !important; }
+.detail-tabs button { text-transform: uppercase !important; letter-spacing: .12em !important; font-size: 13px !important; }

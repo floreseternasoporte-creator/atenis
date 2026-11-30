@@ -5649,7 +5649,7 @@
     }
 
   </style>
-  <link rel="stylesheet" href="uber-theme.css?v=26">
+  <link rel="stylesheet" href="uber-theme.css?v=27">
 </head>
 <body>
   <div id="google_translate_element" style="display: none;"></div>
@@ -7125,7 +7125,7 @@
       <p class="detail-synopsis" id="detailSynopsis"></p>
       <div class="detail-tabs" id="detailTabs">
         <button type="button" data-tab="episodes" onclick="setDetailTab('episodes')">Episodios</button>
-        <button type="button" data-tab="suggested" onclick="setDetailTab('suggested')">Sugeridos</button>
+        <button type="button" data-tab="suggested" onclick="setDetailTab('suggested')">Sugerencias</button>
         <button type="button" data-tab="extras" onclick="setDetailTab('extras')">Extras</button>
         <button type="button" data-tab="details" onclick="setDetailTab('details')">Detalles</button>
       </div>
@@ -11778,7 +11778,9 @@
       const history = readDetailHistory();
       const item = history.find(h => h.seriesId === _detailSeriesId);
       const target = _resumeTargetFor(series, item);
-      label.textContent = target.hasProgress ? t('detail_continue') : t('detail_play');
+      label.textContent = target.hasProgress
+        ? (currentLanguage === 'en' ? 'Continue' : 'Continuar')
+        : (currentLanguage === 'en' ? 'Watch now' : 'Ver ahora');
     }
     function notifyDetailRelease() {
       if (!_detailSeriesId) return;
