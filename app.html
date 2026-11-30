@@ -10,7 +10,7 @@
   <meta name="format-detection" content="telephone=no">
   <meta name="screen-orientation" content="portrait">
   <meta name="mobile-web-app-capable" content="yes">
-  <meta name="theme-color" content="#131921">
+  <meta name="theme-color" content="#FFFFFF">
   <title>Atenis</title>
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" crossorigin="anonymous" referrerpolicy="no-referrer">
@@ -63,7 +63,7 @@
       letter-spacing: -0.5px;
       pointer-events: auto;
       user-select: none;
-      background: linear-gradient(135deg, #131921, #FF9900);
+      background: linear-gradient(135deg, #131921, #1D6FF2);
       -webkit-background-clip: text;
       -webkit-text-fill-color: transparent;
       background-clip: text;
@@ -75,8 +75,8 @@
       pointer-events: auto;
     }
     .top-bar-btn {
-      background: rgba(255,153,0,0.12);
-      border: 1px solid rgba(255,153,0,0.18);
+      background: rgba(29,111,242,0.12);
+      border: 1px solid rgba(29,111,242,0.18);
       color: #fff;
       width: 38px; height: 38px;
       border-radius: 50%;
@@ -87,7 +87,7 @@
       -webkit-backdrop-filter: blur(8px);
       transition: background 0.2s;
     }
-    .top-bar-btn:active { background: rgba(255,153,0,0.28); }
+    .top-bar-btn:active { background: rgba(29,111,242,0.28); }
     .top-bar--solid {
       background: #0d0e1a !important;
       border-bottom: 1px solid #1c1e2e;
@@ -147,7 +147,7 @@
     }
 
     .search-btn {
-      background: #FFD814;
+      background: #111827;
       border: none;
       color: #000000;
       padding: 10px 18px;
@@ -163,7 +163,7 @@
     }
 
     .search-btn:hover {
-      background: #F7CA00;
+      background: #1F2937;
     }
 
     @keyframes buttonWobble {
@@ -230,13 +230,13 @@
     }
 
     .hero-btn.primary {
-      background: #FFD814;
+      background: #111827;
       color: #000000;
       font-weight: 600;
     }
 
     .hero-btn.primary:hover {
-      background: #F7CA00;
+      background: #1F2937;
     }
 
     .hero-btn.secondary {
@@ -336,9 +336,9 @@
     .featured-hero-btn:hover { opacity: 0.85; transform: scale(1.03); }
 
     .featured-hero-btn.primary {
-      background: #FFD814;
+      background: #111827;
       color: #0F1111;
-      box-shadow: 0 4px 18px rgba(255,153,0,0.35);
+      box-shadow: 0 4px 18px rgba(29,111,242,0.35);
     }
 
     .featured-hero-btn.secondary {
@@ -485,9 +485,9 @@
       letter-spacing: 0.04em;
     }
     .tn-badge.original {
-      background: rgba(255,153,0,0.18);
+      background: rgba(29,111,242,0.18);
       color: #7A4A00;
-      border: 1px solid rgba(255,153,0,0.4);
+      border: 1px solid rgba(29,111,242,0.4);
     }
     .tn-badge.new-ep {
       background: rgba(233,30,140,0.18);
@@ -557,7 +557,7 @@
       transition: background 0.3s, transform 0.3s;
     }
     .featured-hero-dot.active {
-      background: #FF9900;
+      background: #1D6FF2;
       transform: scale(1.4);
     }
 
@@ -567,7 +567,7 @@
       bottom: 0;
       left: 0;
       height: 2px;
-      background: linear-gradient(90deg, #FF9900, #F3A847);
+      background: linear-gradient(90deg, #1D6FF2, #3B82F6);
       width: 0%;
       transition: none;
       z-index: 3;
@@ -608,13 +608,13 @@
       position: absolute;
       left: 0; top: 2px; bottom: 2px;
       width: 3px;
-      background: linear-gradient(180deg, #FF9900, #F3A847);
+      background: linear-gradient(180deg, #1D6FF2, #3B82F6);
       border-radius: 2px;
     }
 
     .section-see-all {
       font-size: 12px;
-      color: #007185;
+      color: #1D6FF2;
       font-weight: 600;
       cursor: pointer;
       letter-spacing: 0.2px;
@@ -623,7 +623,7 @@
       align-items: center;
       gap: 3px;
     }
-    .section-see-all:hover { color: #C7511F !important; } /* Ronda 15 C14: la regla base de uber-theme usa !important; sin él el hover no aplica */
+    .section-see-all:hover { color: #1D6FF2 !important; } /* Ronda 15 C14: la regla base de uber-theme usa !important; sin él el hover no aplica */
 
     .carousel-container {
       position: relative;
@@ -662,8 +662,8 @@
 
     .carousel-item:hover {
       transform: scale(1.05);
-      box-shadow: 0 6px 24px rgba(255,153,0,0.25);
-      border-color: #FF9900;
+      box-shadow: 0 6px 24px rgba(29,111,242,0.25);
+      border-color: #1D6FF2;
     }
 
     .carousel-item img {
@@ -757,7 +757,7 @@
       position: absolute;
       top: 8px;
       left: 8px;
-      background: #FF9900;
+      background: #1D6FF2;
       color: #000000;
       padding: 4px 10px;
       border-radius: 4px;
@@ -793,7 +793,7 @@
       content: '';
       width: 6px;
       height: 6px;
-      background: #FF9900;
+      background: #1D6FF2;
       border-radius: 50%;
       display: inline-block;
       animation: liveDot 1.4s ease-in-out infinite;
@@ -862,7 +862,7 @@
       letter-spacing: 1.5px;
       margin-bottom: 10px;
       text-align: center;
-      color: #C7511F;
+      color: #1D6FF2;
     }
 
     .countdown-timer {
@@ -1216,12 +1216,12 @@
     }
 
     .series-btn.primary {
-      background: #FFD814;
+      background: #111827;
       color: #0F1111;
     }
 
     .series-btn.primary:hover {
-      background: #F7CA00;
+      background: #1F2937;
     }
 
     .series-btn.secondary {
@@ -1501,7 +1501,7 @@
 
     .video-progress-fill {
       height: 100%;
-      background: #FF9900;
+      background: #1D6FF2;
       width: 0%;
       border-radius: 3px;
       transition: width 0.1s linear;
@@ -1809,7 +1809,7 @@
     }
 
     .track-check {
-      color: #007185;
+      color: #1D6FF2;
       opacity: 0;
       transform: scale(0.8);
       transition: opacity 0.18s ease, transform 0.18s ease;
@@ -1979,7 +1979,7 @@
 
     .continue-progress-fill {
       height: 100%;
-      background: #FF9900;
+      background: #1D6FF2;
       border-radius: 2px;
     }
 
@@ -2335,7 +2335,7 @@
       left: 16px;
       right: 16px;
       height: 2px;
-      background: #FF9900;
+      background: #1D6FF2;
       border-radius: 2px 2px 0 0;
     }
 
@@ -2663,11 +2663,11 @@
     .my-list-remove-btn:active { background:#D5D9D9; color:#0F1111; }
     .settings-profile-card, .settings-nav-row, .settings-sub-group { background:#FFFFFF !important; border:1px solid #D5D9D9 !important; }
     .settings-section, .settings-sub, .settings-sub-topbar { background:#FFFFFF !important; }
-    .settings-nav-icon { background:rgba(255,153,0,0.08) !important; }
-    .settings-nav-icon i, .settings-sub-back i, .settings-nav-arrow { color:#007185 !important; }
-    .setting-name, .settings-nav-label, .settings-sub-topbar-title { color:#ffffff !important; }
+    .settings-nav-icon { background:rgba(29,111,242,0.08) !important; }
+    .settings-nav-icon i, .settings-sub-back i, .settings-nav-arrow { color:#1D6FF2 !important; }
+    .setting-name, .settings-nav-label, .settings-sub-topbar-title { color:#101828 !important; }
     .setting-description, .settings-nav-value, .settings-profile-email, .settings-profile-plan { color:#565959 !important; }
-    .setting-name[style*="color"], .settings-sub i[style*="color"] { color:#007185 !important; }
+    .setting-name[style*="color"], .settings-sub i[style*="color"] { color:#1D6FF2 !important; }
 
     .hidden {
       display: none;
@@ -2763,7 +2763,7 @@
     }
 
     .search-section-wrapper:focus-within {
-      border-color: #007185;
+      border-color: #1D6FF2;
       background: #FFFFFF;
     }
 
@@ -2847,7 +2847,7 @@
       width: 36px;
       height: 36px;
       border: 2px solid rgba(25,25,25,0.1);
-      border-top: 2px solid #FF9900;
+      border-top: 2px solid #1D6FF2;
       border-radius: 50%;
       animation: spin 0.8s linear infinite;
       margin-bottom: 16px;
@@ -3077,7 +3077,7 @@
 
     .settings-profile-plan {
       font-size: 12px;
-      color: #007185;
+      color: #1D6FF2;
       font-weight: 600;
       text-transform: uppercase;
       letter-spacing: 0.8px;
@@ -3345,7 +3345,7 @@
     }
 
     input:checked + .toggle-slider {
-      background: #007185;
+      background: #1D6FF2;
     }
 
     input:checked + .toggle-slider:before {
@@ -3376,13 +3376,13 @@
     }
 
     .settings-btn.primary {
-      background: #FFD814;
+      background: #111827;
       color: #000000;
       border-color: transparent;
     }
 
     .settings-btn.primary:hover {
-      background: #F7CA00;
+      background: #1F2937;
     }
 
     .settings-btn.secondary {
@@ -3422,7 +3422,7 @@
       left: 0;
       right: 0;
       bottom: 0;
-      background: #0a0b14;
+      background: #ffffff;
       z-index: 2000;
       display: none;
       overflow-y: auto;
@@ -3478,7 +3478,7 @@
     }
 
     .history-title i {
-      color: #007185;
+      color: #1D6FF2;
     }
 
     .history-subtitle {
@@ -3504,7 +3504,7 @@
       width: 32px;
       height: 32px;
       border: 2px solid rgba(255,255,255,0.08);
-      border-top: 2px solid #FF9900;
+      border-top: 2px solid #1D6FF2;
       border-radius: 50%;
       animation: spin 0.8s linear infinite;
       margin-bottom: 16px;
@@ -3532,7 +3532,7 @@
     }
 
     .history-item:hover {
-      border-color: #FF9900;
+      border-color: #1D6FF2;
     }
 
     .history-item-poster {
@@ -3565,7 +3565,7 @@
 
     .history-progress-bar {
       height: 100%;
-      background: #FF9900;
+      background: #1D6FF2;
       transition: width 0.3s ease;
     }
 
@@ -3576,7 +3576,7 @@
     .history-item-title {
       font-size: 15px;
       font-weight: 600;
-      color: #ffffff;
+      color: #101828;
       margin-bottom: 6px;
       line-height: 1.3;
     }
@@ -3596,7 +3596,7 @@
     .history-empty {
       text-align: center;
       padding: 60px 16px;
-      color: rgba(255,255,255,0.62);
+      color: #667085;
     }
 
     .history-empty.hidden {
@@ -3607,13 +3607,13 @@
       font-size: 40px;
       margin-bottom: 16px;
       display: block;
-      color: rgba(255,255,255,0.35);
+      color: #D0D5DD;
     }
 
     .history-empty h3 {
       font-size: 18px;
       margin-bottom: 8px;
-      color: #ffffff;
+      color: #101828;
       font-weight: 600;
     }
 
@@ -3643,7 +3643,7 @@
     }
 
     .upcoming-section {
-      background: #000000;
+      background: #ffffff;
     }
 
     .upcoming-topbar {
@@ -3654,7 +3654,7 @@
       align-items: center;
       gap: 12px;
       padding: max(14px, env(safe-area-inset-top, 0px)) 18px 12px;
-      background: linear-gradient(180deg, rgba(0,0,0,0.96), rgba(0,0,0,0.72) 70%, rgba(0,0,0,0));
+      background: #ffffff;
     }
 
     .upcoming-back-btn {
@@ -3662,8 +3662,8 @@
       height: 38px;
       border: 0;
       border-radius: 50%;
-      background: rgba(20,20,20,0.78);
-      color: #ffffff;
+      background: #F2F4F7;
+      color: #101828;
       display: inline-flex;
       align-items: center;
       justify-content: center;
@@ -3673,7 +3673,7 @@
     }
 
     .upcoming-title {
-      color: #ffffff;
+      color: #101828;
       font-size: 23px;
       font-weight: 800;
       letter-spacing: -0.5px;
@@ -3690,8 +3690,8 @@
     }
 
     .upcoming-card {
-      background: #050505;
-      border: 1px solid #2a2a2a;
+      background: #ffffff;
+      border: 1px solid #E5E7EB;
       border-radius: 22px;
       overflow: hidden;
       cursor: default;
@@ -3877,8 +3877,8 @@
       flex-shrink: 0;
     }
     .mini-chip.active {
-      background: #FFD814;
-      border-color: #FFD814;
+      background: #111827;
+      border-color: #111827;
       color: #0F1111;
     }
 
@@ -3985,8 +3985,8 @@
       transition: border-color 0.18s, background 0.18s;
     }
     .mini-font-option.active {
-      border-color: #FF9900;
-      background: rgba(255,153,0,0.12);
+      border-color: #1D6FF2;
+      background: rgba(29,111,242,0.12);
     }
     .mini-font-option:active { transform: scale(0.96); }
     .mini-font-option-preview {
@@ -4047,7 +4047,7 @@
     .mini-card-ep-badge {
       position: absolute;
       top: 7px; left: 7px;
-      background: #FF9900;
+      background: #1D6FF2;
       color: #0F1111;
       font-size: 9px;
       font-weight: 800;
@@ -4168,7 +4168,7 @@
       width: calc(100% - 48px);
       max-width: 320px;
       background: rgba(13, 14, 26, 0.92);
-      border: 1px solid rgba(255,153,0,0.3);
+      border: 1px solid rgba(29,111,242,0.3);
       border-radius: 18px;
       backdrop-filter: blur(16px);
       -webkit-backdrop-filter: blur(16px);
@@ -4185,7 +4185,7 @@
       pointer-events: all;
     }
     .mini-next-label {
-      font-size: 10px; color: #FF9900;
+      font-size: 10px; color: #1D6FF2;
       text-transform: uppercase; letter-spacing: 2px;
       margin-bottom: 8px; font-weight: 700;
     }
@@ -4195,7 +4195,7 @@
       line-height: 1.35;
     }
     .mini-next-btn {
-      background: #FFD814; border: none; color: #0F1111;
+      background: #ffffff; border: none; color: #111827;
       padding: 10px 28px; border-radius: 8px;
       font-size: 14px; font-weight: 700; cursor: pointer;
       display: flex; align-items: center; gap: 7px;
@@ -4239,7 +4239,7 @@
     .mini-player-ep-label {
       font-size: 12px; font-weight: 700; color: #fff;
       background: rgba(13,14,26,0.65);
-      border: 1px solid rgba(255,153,0,0.25);
+      border: 1px solid rgba(29,111,242,0.25);
       padding: 5px 14px; border-radius: 20px;
       backdrop-filter: blur(8px);
       -webkit-backdrop-filter: blur(8px);
@@ -4319,7 +4319,7 @@
     .detail-hero-content { position: relative; z-index: 1; padding: 0 20px 18px; width: 100%; }
     .detail-type-badge {
       display: inline-block; font-size: 10px; font-weight: 800; letter-spacing: 0.12em;
-      text-transform: uppercase; color: #0F1111; background: #FF9900;
+      text-transform: uppercase; color: #ffffff; background: #1D6FF2;
       padding: 4px 10px; border-radius: 4px; margin-bottom: 10px;
     }
     .detail-title {
@@ -4330,7 +4330,7 @@
       display: flex; flex-wrap: wrap; align-items: center; gap: 8px;
       font-size: 13px; color: rgba(255,255,255,0.75);
     }
-    .detail-meta .match { color: #C7511F; font-weight: 700; }
+    .detail-meta .match { color: #1D6FF2; font-weight: 700; }
     .detail-meta .rating-badge {
       border: 1px solid rgba(255,255,255,0.4); padding: 1px 7px; border-radius: 3px;
       font-size: 11px; color: rgba(255,255,255,0.85);
@@ -4339,7 +4339,7 @@
     .detail-actions { display: flex; gap: 10px; margin: 4px 0 16px; }
     .detail-play-btn {
       flex: 1; border: none; border-radius: 8px; padding: 13px; min-height: 48px;
-      background: #FFD814; color: #0F1111; font-size: 16px; font-weight: 700;
+      background: #111827; color: #ffffff; font-size: 16px; font-weight: 700;
       display: flex; align-items: center; justify-content: center; gap: 10px;
       cursor: pointer;
     }
@@ -4360,7 +4360,7 @@
       flex-shrink: 0; border: 1px solid #D5D9D9; background: #F0F2F2; color: #0F1111;
       border-radius: 8px; padding: 8px 16px; font-size: 13px; font-weight: 600; cursor: pointer;
     }
-    .detail-season-tab.active { background: #FFD814; border-color: #FFD814; color: #0F1111; }
+    .detail-season-tab.active { background: #111827; border-color: #111827; color: #ffffff; }
     .detail-episode-list { display: flex; flex-direction: column; gap: 10px; }
     .detail-episode {
       display: flex; gap: 12px; align-items: center; width: 100%;
@@ -4385,7 +4385,7 @@
     .detail-ep-title { font-size: 14px; font-weight: 700; margin: 2px 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .detail-ep-desc { font-size: 12px; color: #565959; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
     .detail-ep-progress { height: 3px; background: #D5D9D9; border-radius: 2px; margin-top: 6px; }
-    .detail-ep-progress > div { height: 100%; background: #FF9900; border-radius: 2px; }
+    .detail-ep-progress > div { height: 100%; background: #1D6FF2; border-radius: 2px; }
     .detail-info { margin-top: 6px; }
     .detail-info-row { display: flex; justify-content: space-between; gap: 16px; padding: 9px 2px; border-bottom: 1px solid #D5D9D9; font-size: 13px; color: #0F1111; }
     .detail-info-row span:first-child { color: #565959; flex-shrink: 0; }
@@ -4443,11 +4443,11 @@
     .mini-seek-flash.show { opacity: 1; transform: translate(-50%, -50%) scale(1); }
     .mini-seek-flash.side-left { left: 25%; }
     .mini-seek-flash.side-right { left: 75%; }
-    .mini-player-back-btn.pip-active { color: #FFD814; border-color: rgba(255,216,20,0.55); }
-    .mini-seek-btn.sleep-active { color: #FFD814; border-color: rgba(255,216,20,0.55); }
+    .mini-player-back-btn.pip-active { color: #111827; border-color: rgba(255,255,255,0.55); }
+    .mini-seek-btn.sleep-active { color: #111827; border-color: rgba(255,255,255,0.55); }
     .mini-sleep-badge {
       position: absolute; bottom: -5px; right: -7px;
-      background: #FFD814; color: #0F1111;
+      background: #ffffff; color: #111827;
       font-size: 9px; font-weight: 800; line-height: 1;
       padding: 3px 5px; border-radius: 8px;
       display: flex; align-items: center; justify-content: center;
@@ -4461,8 +4461,8 @@
       padding: 4px 14px 8px; letter-spacing: 0.08em;
       text-transform: uppercase;
     }
-    #miniSleepMenu .mini-sub-option.active { color: #FF9900; }
-    #miniSleepMenu .mini-sub-option.active::before { color: #FF9900; }
+    #miniSleepMenu .mini-sub-option.active { color: #1D6FF2; }
+    #miniSleepMenu .mini-sub-option.active::before { color: #1D6FF2; }
     /* Un poco más a la izquierda que el menú de subtítulos para no tapar
        las etiquetas de los botones laterales (Episodios/Info). */
     #miniSleepMenu { right: 76px; }
@@ -4489,7 +4489,7 @@
     }
     .mini-player-progress-bar:active { height: 5px; }
     .mini-player-progress-fill {
-      height: 100%; background: #FF9900; border-radius: 3px;
+      height: 100%; background: #1D6FF2; border-radius: 3px;
       transition: width 0.5s linear;
       position: relative;
     }
@@ -4499,7 +4499,7 @@
       transform: translateY(-50%);
       width: 11px; height: 11px;
       background: #fff; border-radius: 50%;
-      box-shadow: 0 0 0 2px #FF9900;
+      box-shadow: 0 0 0 2px #1D6FF2;
       opacity: 0;
       transition: opacity 0.15s;
     }
@@ -4779,7 +4779,7 @@
       line-height: 1.35;
       margin-bottom: 6px;
     }
-    .manual-sub-duration { color: #007185; font-weight: 700; }
+    .manual-sub-duration { color: #1D6FF2; font-weight: 700; }
     .manual-sub-cue {
       display: grid;
       grid-template-columns: 82px 1fr 28px;
@@ -4873,8 +4873,8 @@
       color: #7a8cb0; background: #111727;
     }
     .mini-info-badge.highlight {
-      background: rgba(255,153,0,0.12);
-      border-color: rgba(255,153,0,0.35);
+      background: rgba(29,111,242,0.12);
+      border-color: rgba(29,111,242,0.35);
       color: #99b0ff;
     }
     .mini-info-rating {
@@ -4971,7 +4971,7 @@
     .mini-sheet-tab.active::after {
       content: ''; position: absolute;
       bottom: -1px; left: 10px; right: 10px;
-      height: 2px; background: #FF9900; border-radius: 2px;
+      height: 2px; background: #1D6FF2; border-radius: 2px;
     }
 
     /* Scrollable body */
@@ -4998,8 +4998,8 @@
       transition: all 0.15s;
     }
     .mini-ep-range-btn.active {
-      background: rgba(255,153,0,0.15);
-      border-color: rgba(255,153,0,0.5);
+      background: rgba(29,111,242,0.15);
+      border-color: rgba(29,111,242,0.5);
       color: #c0ccff;
     }
 
@@ -5022,8 +5022,8 @@
     }
     .mini-ep-box:active { transform: scale(0.92); }
     .mini-ep-box.ep-playing {
-      background: rgba(255,153,0,0.18);
-      border-color: #FF9900;
+      background: rgba(29,111,242,0.18);
+      border-color: #1D6FF2;
       color: #fff;
     }
     .mini-ep-box.ep-locked { color: #3a4560; cursor: default; }
@@ -5031,7 +5031,7 @@
       position: absolute; bottom: 4px; right: 4px;
       font-size: 7px;
     }
-    .mini-ep-box.ep-playing .mini-ep-box-icon { color: #FF9900; }
+    .mini-ep-box.ep-playing .mini-ep-box-icon { color: #1D6FF2; }
     .mini-ep-box.ep-locked .mini-ep-box-icon { color: #3a4560; }
 
     .mini-empty {
@@ -5144,7 +5144,7 @@
       color: #fff;
     }
     .mini-step-dot.done {
-      background: #FF9900;
+      background: #1D6FF2;
       color: #fff;
     }
     .mini-step-line {
@@ -5250,7 +5250,7 @@
     .mini-edit-section-label {
       font-size: 11px;
       font-weight: 700;
-      color: #007185;
+      color: #1D6FF2;
       text-transform: uppercase;
       letter-spacing: 1px;
       margin: 16px 0 8px;
@@ -5298,7 +5298,7 @@
     .mini-edit-save-btn {
       width: 100%;
       padding: 14px;
-      background: #FFD814;
+      background: #111827;
       border: none;
       border-radius: 8px;
       color: #0F1111;
@@ -5336,7 +5336,7 @@
     .medit-ep-num {
       font-size: 11px;
       font-weight: 700;
-      color: #FF9900;
+      color: #1D6FF2;
       min-width: 32px;
     }
     .medit-ep-title-input {
@@ -5348,7 +5348,7 @@
       padding: 7px 10px;
       font-size: 13px;
     }
-    .medit-ep-title-input:focus { outline: none; border-color: #007185; }
+    .medit-ep-title-input:focus { outline: none; border-color: #1D6FF2; }
     .medit-ep-remove {
       background: none;
       border: none;
@@ -5371,7 +5371,7 @@
       cursor: pointer;
       transition: border-color 0.2s;
     }
-    .medit-video-area.ok { border-color: #007185; color: #007185; }
+    .medit-video-area.ok { border-color: #1D6FF2; color: #1D6FF2; }
     .medit-video-area:active { opacity: 0.7; }
     .medit-ep-add-btn {
       width: 100%;
@@ -5379,7 +5379,7 @@
       background: #13141f;
       border: 1px dashed #2d2f4a;
       border-radius: 10px;
-      color: #007185;
+      color: #1D6FF2;
       font-size: 13px;
       font-weight: 600;
       cursor: pointer;
@@ -5566,7 +5566,7 @@
     }
     .mini-video-upload-area:hover { border-color: #555; color: #565959; }
     .mini-video-upload-area.uploading { border-color: #E91E8C; color: #E91E8C; }
-    .mini-video-upload-area.done { border-color: #007185; color: #007185; }
+    .mini-video-upload-area.done { border-color: #1D6FF2; color: #1D6FF2; }
     .mini-video-upload-area.error { border-color: #ff4444; color: #ff4444; }
     .mini-video-upload-area i { margin-right: 6px; }
     .mini-ep-video-prog {
@@ -5639,7 +5639,7 @@
     .mini-carousel-badge {
       position: absolute;
       top: 5px; left: 5px;
-      background: #FF9900;
+      background: #1D6FF2;
       color: #0F1111;
       font-size: 8px;
       font-weight: 800;
@@ -5649,7 +5649,7 @@
     }
 
   </style>
-  <link rel="stylesheet" href="uber-theme.css?v=32">
+  <link rel="stylesheet" href="uber-theme.css?v=33">
 </head>
 <body>
   <div id="google_translate_element" style="display: none;"></div>
@@ -6021,7 +6021,7 @@
           <i class="fas fa-chevron-right settings-nav-arrow"></i>
         </div>
         <div class="settings-nav-row" onclick="openSettingsSub('cuenta')">
-          <div class="settings-nav-icon" style="background:#1a2540"><i class="fas fa-user-circle" style="color:#FF9900"></i></div>
+          <div class="settings-nav-icon" style="background:#1a2540"><i class="fas fa-user-circle" style="color:#1D6FF2"></i></div>
           <span class="settings-nav-label">Cuenta</span>
           <span class="settings-nav-value" id="settingsNavNameVal"></span>
           <i class="fas fa-chevron-right settings-nav-arrow"></i>
@@ -6081,7 +6081,7 @@
           <i class="fas fa-chevron-right settings-nav-arrow"></i>
         </div>
         <div class="settings-nav-row" id="adminSubsNavRow" style="display:none;" onclick="openSettingsSub('subtitulos')">
-          <div class="settings-nav-icon" style="background:#1a2530"><i class="fas fa-closed-captioning" style="color:#FF9900"></i></div>
+          <div class="settings-nav-icon" style="background:#1a2530"><i class="fas fa-closed-captioning" style="color:#1D6FF2"></i></div>
           <span class="settings-nav-label">Admin — Subtítulos</span>
           <i class="fas fa-chevron-right settings-nav-arrow"></i>
         </div>
@@ -7477,7 +7477,7 @@
       `;
       
       welcomeMessage.innerHTML = `
-        <i class="fas fa-check-circle" style="margin-right: 8px; color: #007185;"></i>
+        <i class="fas fa-check-circle" style="margin-right: 8px; color: #1D6FF2;"></i>
         ¡Bienvenido a Atenis!
       `;
       
@@ -8530,7 +8530,7 @@
         myList.push({ id: currentSeries.id, addedAt: new Date().toISOString(), seriesSnapshot: currentSeries });
         writeMyListStorage(myList);
         notification.innerHTML = `
-          <i class="fas fa-check-circle" style="margin-right: 8px; color: #007185;"></i>
+          <i class="fas fa-check-circle" style="margin-right: 8px; color: #1D6FF2;"></i>
           Añadido a Mi Lista
         `;
       } else {
@@ -10179,7 +10179,7 @@
           // Actualizar botón de subtítulos en el reproductor
           const subtitlesBtn = document.getElementById('subtitlesBtn');
           if (subtitlesBtn) {
-            subtitlesBtn.style.color = this.checked ? '#007185' : '#ffffff';
+            subtitlesBtn.style.color = this.checked ? '#1D6FF2' : '#ffffff';
           }
         }
         
@@ -10431,7 +10431,7 @@
           _heroTitleEl.style.display = _heroLogo ? 'none' : '';
           document.getElementById('featuredHeroDesc').textContent  = getLocalizedMiniDesc(item);
           document.getElementById('featuredHeroBadges').innerHTML  = `
-            <span style="background:${isLocked?'#ff6b00':'#FF9900'};color:#000;font-size:11px;font-weight:800;padding:3px 9px;border-radius:4px;text-transform:uppercase;">${isLocked?'ESTRENO':(TYPE_LABELS[item.type]||'CONTENIDO')}</span>
+            <span style="background:${isLocked?'#1D6FF2':'#1D6FF2'};color:#fff;font-size:11px;font-weight:800;padding:3px 9px;border-radius:4px;text-transform:uppercase;">${isLocked?'ESTRENO':(TYPE_LABELS[item.type]||'CONTENIDO')}</span>
             <span style="background:rgba(255,255,255,0.12);color:#fff;font-size:11px;font-weight:600;padding:3px 9px;border-radius:4px;">${escapeHtml((item.genre||'').split(',')[0].trim())}</span>`;
 
           const playBtn = document.getElementById('featuredHeroPlay');
@@ -12050,7 +12050,7 @@
         showErrorMessage('❌ Subtítulos desactivados');
       } else {
         textTracks[0].mode = 'showing';
-        subtitlesBtn.style.color = '#007185';
+        subtitlesBtn.style.color = '#1D6FF2';
         subtitlesBtn.style.transform = 'scale(1.1)';
         setTimeout(() => subtitlesBtn.style.transform = 'scale(1)', 200);
         
@@ -12480,7 +12480,7 @@
 
         countdownEl.innerHTML = `
           <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 14px;">
-            <span style="font-size: 10px; font-weight: 700; color: #C7511F; text-transform: uppercase; letter-spacing: 1.5px;">Estreno</span>
+            <span style="font-size: 10px; font-weight: 700; color: #1D6FF2; text-transform: uppercase; letter-spacing: 1.5px;">Estreno</span>
             <span style="font-size: 10px; color: #333333;">·</span>
             <span style="font-size: 10px; color: #555555;">${formatReleaseDate(series.releaseDate)}</span>
           </div>
@@ -14280,7 +14280,7 @@
         area.classList.add('done');
         area.innerHTML = '<i class="fas fa-check-circle"></i> Video listo';
         progFill.style.width = '100%';
-        if (status) { status.style.display = 'block'; status.style.color = '#007185'; status.textContent = file.name; }
+        if (status) { status.style.display = 'block'; status.style.color = '#1D6FF2'; status.textContent = file.name; }
       } catch (err) {
         area.classList.remove('uploading');
         area.classList.add('error');
@@ -15901,7 +15901,7 @@
             <div class="mini-info-title">${title}</div>
             ${rating ? `<div class="mini-info-rating">${rating}</div>` : ''}
             <div class="mini-info-badges">${metaBadges}${genreChips}</div>
-            ${epCount ? `<div class="mini-info-ep-count"><i class="fas fa-film" style="margin-right:5px;color:#007185"></i>${epCount}</div>` : ''}
+            ${epCount ? `<div class="mini-info-ep-count"><i class="fas fa-film" style="margin-right:5px;color:#1D6FF2"></i>${epCount}</div>` : ''}
           </div>
         </div>
         <div class="mini-info-divider"></div>
