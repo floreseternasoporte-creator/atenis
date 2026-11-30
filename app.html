@@ -3,7 +3,10 @@
 <head>
   <meta charset="UTF-8">
   <meta http-equiv="Content-Type" content="text/html; charset=UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, viewport-fit=cover, shrink-to-fit=no">
+  <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+<meta http-equiv="Pragma" content="no-cache">
+<meta http-equiv="Expires" content="0">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, viewport-fit=cover, shrink-to-fit=no">
   <meta name="format-detection" content="telephone=no, date=no, email=no, address=no">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -5649,7 +5652,7 @@
     }
 
   </style>
-  <link rel="stylesheet" href="uber-theme.css?v=39">
+  <link rel="stylesheet" href="uber-theme.css?v=40">
 </head>
 <body>
   <div id="google_translate_element" style="display: none;"></div>
@@ -15493,18 +15496,9 @@
     function _showMiniControls() {
       const player = document.getElementById('miniPlayer');
       if (!player) return;
+      // Ronda 58: los controles ya no se ocultan solos; siempre visibles.
       player.classList.remove('controls-hidden');
       clearTimeout(_miniControlsTimer);
-      const vid = document.getElementById('miniPlayerVideo');
-      if (vid && !vid.paused) {
-        _miniControlsTimer = setTimeout(() => {
-          const p2 = document.getElementById('miniPlayer');
-          const v2 = document.getElementById('miniPlayerVideo');
-          const sp = document.getElementById('miniPlayerSpinner');
-          const buffering = !v2 || v2.readyState < 3 || (sp && sp.classList.contains('visible'));
-          if (p2 && v2 && !v2.paused && !buffering && !_miniEpsSheetOpen) p2.classList.add('controls-hidden');
-        }, 3000);
-      }
     }
     function _saveMiniProgressNow() {
       if (_miniTrailerMode) return;
