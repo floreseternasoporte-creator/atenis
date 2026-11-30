@@ -1,5 +1,5 @@
 import crypto from 'node:crypto';
-import { S3Client, PutObjectCommand } from '@aws-sdk/client-s3';
+import { S3Client, PutObjectCommand, CreateMultipartUploadCommand, UploadPartCommand, CompleteMultipartUploadCommand, AbortMultipartUploadCommand } from '@aws-sdk/client-s3';
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 
 const BUCKET = process.env.BUCKET_NAME || '';
@@ -9,6 +9,9 @@ const ADMIN_EMAILS = (process.env.ADMIN_EMAILS || process.env.ADMIN_EMAIL || '')
 const ALLOWED_ORIGINS = (process.env.ALLOWED_ORIGINS || 'https://floreseternasoporte-creator.github.io')
   .split(',').map((s) => s.trim()).filter(Boolean);
 const MAX_SINGLE_PUT_BYTES = 5 * 1024 * 1024 * 1024;
+const MAX_VIDEO_BYTES = 20 * 1024 * 1024 * 1024;
+const MAX_IMAGE_BYTES = 25 * 1024 * 1024;
+const MIN_PART_BYTES = 16 * 1024 * 1024;
 const JWKS_URL = 'https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com';
 const COGNITO_POOL_ID = process.env.COGNITO_POOL_ID || 'us-east-1_NbV5HFTli';
 const COGNITO_CLIENT_ID = process.env.COGNITO_CLIENT_ID || '1qk1hulnrtc85ugiu0c6k3cvj4';
@@ -89,6 +92,15 @@ function safeFileName(name) {
   return clean || 'media';
 }
 
+function makeKey(kind, fileName) {
+  const now = new Date();
+  const prefix = kind === 'video' ? 'videos' : 'images';
+  return `${prefix}/${now.getUTCFullYear()}/${String(now.getUTCMonth() + 1).padStart(2, '0')}/${crypto.randomUUID()}-${safeFileName(fileName)}`;
+}
+function validVideoKey(key) {
+  return typeof key === 'string' && key.startsWith('videos/') && !key.includes('..') && key.length < 512;
+}
+
 export async function handler(event) {
   if (event.requestContext?.http?.method === 'OPTIONS' || event.httpMethod === 'OPTIONS') {
     return reply(event, 204, {});
@@ -102,16 +114,54 @@ export async function handler(event) {
     await verifyFirebaseAdminToken(token);
 
     const body = JSON.parse(event.body || '{}');
+    const action = String(body.action || 'single');
     const kind = body.kind === 'image' ? 'image' : 'video';
     const contentType = String(body.contentType || '').toLowerCase();
     const size = Number(body.size || 0);
+
+    if (action === 'createMultipart') {
+      if (kind !== 'video' || !VIDEO_TYPES.has(contentType)) return reply(event, 400, { error: 'Tipo de archivo no permitido' });
+      if (!size || size > MAX_VIDEO_BYTES) return reply(event, 413, { error: 'El video supera 20 GB' });
+      const key = makeKey(kind, body.fileName);
+      const created = await s3.send(new CreateMultipartUploadCommand({ Bucket: BUCKET, Key: key, ContentType: contentType }));
+      const partSize = Math.max(MIN_PART_BYTES, Math.ceil(size / 9000 / (1024 * 1024)) * 1024 * 1024);
+      return reply(event, 200, { uploadId: created.UploadId, key, partSize, publicUrl: `${PUBLIC_BASE_URL}/${key}` });
+    }
+    if (action === 'signPart') {
+      const key = String(body.key || '');
+      const uploadId = String(body.uploadId || '');
+      const partNumber = Math.floor(Number(body.partNumber || 0));
+      if (!validVideoKey(key) || !uploadId || partNumber < 1 || partNumber > 10000) return reply(event, 400, { error: 'Parte no válida' });
+      const uploadUrl = await getSignedUrl(s3, new UploadPartCommand({ Bucket: BUCKET, Key: key, UploadId: uploadId, PartNumber: partNumber }), { expiresIn: 900 });
+      return reply(event, 200, { uploadUrl });
+    }
+    if (action === 'completeMultipart') {
+      const key = String(body.key || '');
+      const uploadId = String(body.uploadId || '');
+      const parts = Array.isArray(body.parts) ? body.parts : [];
+      if (!validVideoKey(key) || !uploadId || !parts.length || parts.length > 10000) return reply(event, 400, { error: 'Partes no válidas' });
+      const mapped = parts.map((p) => ({ PartNumber: Math.floor(Number(p.partNumber)), ETag: String(p.etag || '') }))
+        .filter((p) => p.PartNumber >= 1 && p.PartNumber <= 10000 && p.ETag)
+        .sort((a, b) => a.PartNumber - b.PartNumber);
+      if (mapped.length !== parts.length) return reply(event, 400, { error: 'Partes no válidas' });
+      await s3.send(new CompleteMultipartUploadCommand({ Bucket: BUCKET, Key: key, UploadId: uploadId, MultipartUpload: { Parts: mapped } }));
+      return reply(event, 200, { publicUrl: `${PUBLIC_BASE_URL}/${key}`, key });
+    }
+    if (action === 'abortMultipart') {
+      const key = String(body.key || '');
+      const uploadId = String(body.uploadId || '');
+      if (validVideoKey(key) && uploadId) {
+        await s3.send(new AbortMultipartUploadCommand({ Bucket: BUCKET, Key: key, UploadId: uploadId }));
+      }
+      return reply(event, 200, { ok: true });
+    }
+
     const allowed = kind === 'video' ? VIDEO_TYPES : IMAGE_TYPES;
     if (!allowed.has(contentType)) return reply(event, 400, { error: 'Tipo de archivo no permitido' });
-    if (size > MAX_SINGLE_PUT_BYTES) return reply(event, 413, { error: 'El archivo supera 5 GB; necesita subida multiparte' });
+    if (kind === 'image' && size > MAX_IMAGE_BYTES) return reply(event, 413, { error: 'La imagen supera 25 MB' });
+    if (size > MAX_SINGLE_PUT_BYTES) return reply(event, 413, { error: 'El archivo supera 5 GB; usa la subida por partes' });
 
-    const now = new Date();
-    const prefix = kind === 'video' ? 'videos' : 'images';
-    const key = `${prefix}/${now.getUTCFullYear()}/${String(now.getUTCMonth() + 1).padStart(2, '0')}/${crypto.randomUUID()}-${safeFileName(body.fileName)}`;
+    const key = makeKey(kind, body.fileName);
     const command = new PutObjectCommand({ Bucket: BUCKET, Key: key, ContentType: contentType });
     const uploadUrl = await getSignedUrl(s3, command, { expiresIn: 900 });
 

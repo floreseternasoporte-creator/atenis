@@ -13316,8 +13316,8 @@
         input.value = '';
         return;
       }
-      if (file.size > 500 * 1024 * 1024) {
-        if (_editLabel0) _editLabel0.textContent = 'Video demasiado grande (máx 500 MB)';
+      if (file.size > 20 * 1024 * 1024 * 1024) {
+        if (_editLabel0) _editLabel0.textContent = 'Video demasiado grande (máx 20 GB)';
         input.value = '';
         return;
       }
@@ -14225,16 +14225,16 @@
       const progFill = document.getElementById('miniEpProgFill' + idx);
       const status   = document.getElementById('miniEpStatus' + idx);
 
-      const MAX_MB = 500;
+      const MAX_GB = 20;
       // Ronda 11: validar tipo antes de subir.
       if (file.type && !file.type.startsWith('video/')) {
         area.classList.add('error');
         area.innerHTML = '<i class="fas fa-exclamation-circle"></i> El archivo debe ser un video';
         return;
       }
-      if (file.size > MAX_MB * 1024 * 1024) {
+      if (file.size > MAX_GB * 1024 * 1024 * 1024) {
         area.classList.add('error');
-        area.innerHTML = '<i class="fas fa-exclamation-circle"></i> Video demasiado grande (máx ' + MAX_MB + ' MB)';
+        area.innerHTML = '<i class="fas fa-exclamation-circle"></i> Video demasiado grande (máx ' + MAX_GB + ' GB)';
         return;
       }
 
@@ -14325,26 +14325,123 @@
       });
     }
 
+    async function _presignPost(aws, user, payload) {
+      const idToken = await user.getIdToken();
+      const resp = await fetch(aws.presignEndpoint, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + idToken },
+        body: JSON.stringify(payload)
+      });
+      const data = await resp.json().catch(() => ({}));
+      if (!resp.ok) throw new Error(data.error || `No se pudo preparar la subida a AWS (${resp.status})`);
+      return data;
+    }
+
+    function _putPartToS3(url, blob, onPartProgress) {
+      return new Promise((resolve, reject) => {
+        const xhr = new XMLHttpRequest();
+        xhr.upload.onprogress = e => {
+          if (e.lengthComputable && onPartProgress) onPartProgress(e.loaded);
+        };
+        xhr.onload = () => {
+          if (xhr.status >= 200 && xhr.status < 300) {
+            const etag = xhr.getResponseHeader('ETag');
+            if (etag) resolve(etag);
+            else reject(new Error('S3 no devolvió el identificador de la parte'));
+          } else {
+            reject(new Error(`Error al subir una parte a S3 (${xhr.status})`));
+          }
+        };
+        xhr.onerror = () => reject(new Error('Error de red al conectar con S3'));
+        xhr.ontimeout = () => reject(new Error('Una parte tardó demasiado. Inténtalo de nuevo.'));
+        xhr.timeout = 30 * 60 * 1000;
+        xhr.open('PUT', url);
+        xhr.send(blob);
+      });
+    }
+
+    async function _uploadToAwsMultipart(aws, user, file, onProgress) {
+      const created = await _presignPost(aws, user, {
+        action: 'createMultipart',
+        fileName: file.name || 'media',
+        contentType: file.type || 'application/octet-stream',
+        size: file.size || 0,
+        kind: 'video'
+      });
+      const uploadId = created.uploadId;
+      const key = created.key;
+      const publicUrl = created.publicUrl;
+      const partSize = created.partSize || 16 * 1024 * 1024;
+      if (!uploadId || !key || !publicUrl) throw new Error('AWS no preparó la subida por partes.');
+      const publicBase = String(aws.publicBaseUrl || '').replace(/\/$/, '');
+      if (publicBase && !String(publicUrl).startsWith(publicBase + '/')) {
+        throw new Error('La URL pública de AWS no coincide con el dominio configurado.');
+      }
+      const totalParts = Math.ceil(file.size / partSize);
+      const parts = new Array(totalParts);
+      const partLoaded = new Array(totalParts).fill(0);
+      let uploaded = 0;
+      let nextPart = 0;
+      const report = () => { if (onProgress) onProgress(Math.min(99, Math.round(uploaded / file.size * 100))); };
+      async function worker() {
+        while (nextPart < totalParts) {
+          const i = nextPart++;
+          const blob = file.slice(i * partSize, Math.min(file.size, (i + 1) * partSize));
+          let lastErr = null;
+          for (let attempt = 0; attempt < 3; attempt++) {
+            try {
+              const signed = await _presignPost(aws, user, { action: 'signPart', key, uploadId, partNumber: i + 1 });
+              const etag = await _putPartToS3(signed.uploadUrl, blob, loaded => {
+                uploaded += loaded - partLoaded[i];
+                partLoaded[i] = loaded;
+                report();
+              });
+              uploaded += blob.size - partLoaded[i];
+              partLoaded[i] = blob.size;
+              report();
+              parts[i] = { partNumber: i + 1, etag };
+              lastErr = null;
+              break;
+            } catch (err) {
+              lastErr = err;
+              uploaded -= partLoaded[i];
+              partLoaded[i] = 0;
+              await new Promise(r => setTimeout(r, 1500 * (attempt + 1)));
+            }
+          }
+          if (lastErr) throw lastErr;
+        }
+      }
+      try {
+        const results = await Promise.allSettled([worker(), worker(), worker()]);
+        const failed = results.find(r => r.status === 'rejected');
+        if (failed) throw failed.reason;
+        const done = await _presignPost(aws, user, { action: 'completeMultipart', key, uploadId, parts });
+        if (onProgress) onProgress(100);
+        return done.publicUrl || publicUrl;
+      } catch (err) {
+        try { await _presignPost(aws, user, { action: 'abortMultipart', key, uploadId }); } catch (e) {}
+        throw err;
+      }
+    }
+
     async function _uploadToAwsS3(file, onProgress, isVideo) {
       const aws = _storageConfig.aws || {};
       const user = (typeof auth !== 'undefined' && auth && auth.currentUser) || currentFirebaseUser;
       if (!user || typeof user.getIdToken !== 'function') {
         throw new Error('Inicia sesión como administrador para subir a AWS.');
       }
-      const idToken = await user.getIdToken();
-      const presignResp = await fetch(aws.presignEndpoint, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + idToken },
-        body: JSON.stringify({
-          fileName: file.name || 'media',
-          contentType: file.type || 'application/octet-stream',
-          size: file.size || 0,
-          kind: isVideo ? 'video' : 'image'
-        })
+      if (isVideo && file.size > 100 * 1024 * 1024) {
+        return _uploadToAwsMultipart(aws, user, file, onProgress);
+      }
+      const presign = await _presignPost(aws, user, {
+        fileName: file.name || 'media',
+        contentType: file.type || 'application/octet-stream',
+        size: file.size || 0,
+        kind: isVideo ? 'video' : 'image'
       });
-      const presign = await presignResp.json().catch(() => ({}));
-      if (!presignResp.ok || !presign.publicUrl || (!presign.uploadUrl && !presign.upload)) {
-        throw new Error(presign.error || `No se pudo preparar la subida a AWS (${presignResp.status})`);
+      if (!presign.publicUrl || (!presign.uploadUrl && !presign.upload)) {
+        throw new Error('No se pudo preparar la subida a AWS.');
       }
       const publicBase = String(aws.publicBaseUrl || '').replace(/\/$/, '');
       if (publicBase && !String(presign.publicUrl).startsWith(publicBase + '/')) {

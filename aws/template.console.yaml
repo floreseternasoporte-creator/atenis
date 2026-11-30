@@ -131,7 +131,9 @@ Resources:
             Version: '2012-10-17'
             Statement:
               - Effect: Allow
-                Action: s3:PutObject
+                Action:
+                - s3:PutObject
+                - s3:AbortMultipartUpload
                 Resource:
                   - !Sub ${MediaBucket.Arn}/videos/*
                   - !Sub ${MediaBucket.Arn}/images/*
