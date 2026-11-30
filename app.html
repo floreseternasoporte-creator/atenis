@@ -6761,7 +6761,7 @@
         <div class="mini-form-row">
           <div class="mini-form-group">
             <label data-i18n="genre">Género</label>
-            <select id="miniGenreInput">
+            <select id="miniGenreInput" onchange="updateEditorPreview()">
               <option value="Drama">Drama</option>
               <option value="Romance">Romance</option>
               <option value="Acción">Acción</option>
@@ -6773,7 +6773,7 @@
           </div>
           <div class="mini-form-group">
             <label data-i18n="year">Año</label>
-            <input type="text" id="miniYearInput" value="2026" maxlength="4">
+            <input type="text" id="miniYearInput" value="2026" maxlength="4" oninput="updateEditorPreview()">
           </div>
         </div>
 
@@ -10347,7 +10347,8 @@
         }
 
         const doApply = () => {
-          bg.style.backgroundImage = item.poster ? `url('${item.poster}')` : 'none';
+          const _heroBg = safePosterUrl(item.backdrop || item.poster);
+          bg.style.backgroundImage = _heroBg ? `url("${encodeURI(_heroBg)}")` : 'none';
           bg.style.backgroundColor = '#131921'; // Ronda 15 C4: fondo marino si el póster está roto
           document.getElementById('featuredHeroTitle').textContent = getLocalizedMiniTitle(item);
           document.getElementById('featuredHeroDesc').textContent  = getLocalizedMiniDesc(item);
@@ -13419,6 +13420,8 @@
           if (!ep.thumbnail) ep.thumbnail = posterOrig;
         });
 
+        // Ronda 31: fuera episodios sin video (quedaban guardados y rompían el reproductor).
+        _miniEditEpisodes = _miniEditEpisodes.filter(ep => ep && ep.videoUrl);
         // Reconstruir seasons desde episodes (igual que al publicar).
         const editSeasonsMap = {};
         _miniEditEpisodes.forEach((ep, flatIdx) => {
@@ -15516,6 +15519,7 @@
     let _miniInfoSheetOpen = false;
 
     function toggleMiniInfoSheet() {
+      return; // Ronda 31: hoja eliminada con el sistema mini.
       _miniInfoSheetOpen = !_miniInfoSheetOpen;
       const sheet = document.getElementById('miniInfoSheet');
       if (sheet) sheet.classList.toggle('open', _miniInfoSheetOpen);
@@ -15567,6 +15571,7 @@
     }
 
     function toggleMiniEpsSheet() {
+      return; // Ronda 31: hoja eliminada con el sistema mini.
       _miniEpsSheetOpen = !_miniEpsSheetOpen;
       const sheet = document.getElementById('miniEpsSheet');
       if (sheet) sheet.classList.toggle('open', _miniEpsSheetOpen);
@@ -16482,7 +16487,8 @@
           row.style.cssText = 'gap:12px;align-items:center;';
 
           const poster = document.createElement('img');
-          poster.src = series.poster || series.posterOriginal || '';
+          poster.src = series.poster || series.posterOriginal || ATENIS_POSTER_PLACEHOLDER;
+          poster.onerror = () => { poster.onerror = null; poster.src = ATENIS_POSTER_PLACEHOLDER; };
           poster.alt = '';
           poster.style.cssText = 'width:42px;height:56px;border-radius:6px;object-fit:cover;background:#1d2233;flex:0 0 auto;';
 
