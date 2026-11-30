@@ -6949,33 +6949,6 @@
 
     <button class="mini-skip-intro-btn" id="miniSkipIntroBtn" type="button" onclick="skipMiniIntro()" style="display:none;">Omitir intro</button>
 
-    <!-- Side buttons -->
-    <div class="mini-player-side">
-      <button class="mini-side-btn eps-btn" onclick="toggleMiniEpsSheet()">
-        <i class="fas fa-list"></i>
-        <span data-i18n="episodes">Episodios</span>
-      </button>
-      <button class="mini-side-btn info-btn" onclick="toggleMiniInfoSheet()">
-        <i class="fas fa-info-circle"></i>
-        <span data-i18n="info">Info</span>
-      </button>
-      <button type="button" class="mini-side-btn" id="miniSaveBtn" onclick="event.stopPropagation(); toggleCurrentMiniMyList()" aria-label="Guardar en Mi Lista" aria-pressed="false">
-        <i class="far fa-bookmark"></i>
-        <span>Mi lista</span>
-      </button>
-      <button class="mini-side-btn" id="miniAudioSubBtn" onclick="openMiniTracksModal()" style="display:none;">
-        <i class="fas fa-language"></i>
-        <span>Audio</span>
-      </button>
-      <button class="mini-side-btn" onclick="prevMiniEpisode()" aria-label="Episodio anterior">
-        <i class="fas fa-step-backward"></i>
-        <span>Anterior</span>
-      </button>
-      <button class="mini-side-btn" onclick="nextMiniEpisode()" aria-label="Siguiente episodio">
-        <i class="fas fa-step-forward"></i>
-        <span>Siguiente</span>
-      </button>
-    </div>
 
     <!-- Full-screen Audio & Subtitles modal (same style as movie player) -->
     <div class="mini-tracks-modal" id="miniTracksModal">
@@ -7021,7 +6994,7 @@
         <button class="mini-seek-btn" id="miniSleepBtn" onclick="toggleMiniSleepMenu()" aria-label="Temporizador de apagado">
           <i class="fas fa-moon"></i><span class="mini-sleep-badge" id="miniSleepBadge" style="display:none;"></span>
         </button>
-        <button class="mini-player-eps-btn" onclick="toggleMiniEpsSheet()">
+        <button class="mini-player-eps-btn" style="display:none;" onclick="toggleMiniEpsSheet()">
           <i class="fas fa-th-list"></i>
           <span id="miniPlayerEpsBtnLabel">Ver episodios</span>
         </button>
@@ -7045,41 +7018,7 @@
       <button class="mini-sub-option" data-minutes="0" onclick="setMiniSleepTimer(0)">Apagado</button>
     </div>
 
-    <!-- Info sheet (½ pantalla) -->
-    <div class="mini-info-sheet" id="miniInfoSheet">
-      <div class="mini-eps-sheet-handle"></div>
-      <button class="mini-sheet-close-btn" style="position:absolute;top:14px;right:16px;" onclick="closeMiniInfoSheet()" aria-label="Cerrar">
-        <i class="fas fa-times"></i>
-      </button>
-      <div class="mini-info-sheet-inner" id="miniInfoSheetInner"></div>
-    </div>
 
-    <!-- DramaBox-style info/episode panel -->
-    <div class="mini-eps-sheet" id="miniEpsSheet">
-      <div class="mini-eps-sheet-handle"></div>
-
-      <!-- Header: poster + title + stats -->
-      <div class="mini-sheet-title-row">
-        <img class="mini-sheet-poster" id="miniSheetPoster" src="" alt="">
-        <div class="mini-sheet-info">
-          <div class="mini-sheet-series-title" id="miniSheetSeriesTitle">Título</div>
-          <div class="mini-sheet-stats" id="miniSheetStats"></div>
-          <div class="mini-sheet-rating" id="miniSheetRating"></div>
-        </div>
-        <button class="mini-sheet-close-btn" onclick="closeMiniEpsSheet()" aria-label="Cerrar">
-          <i class="fas fa-times"></i>
-        </button>
-      </div>
-
-      <!-- Tabs: Sinopsis / Episodios -->
-      <div class="mini-sheet-tabs">
-        <button class="mini-sheet-tab" id="miniTabSynopsis" onclick="switchMiniSheetTab('synopsis', this)" data-i18n="synopsis">Sinopsis</button>
-        <button class="mini-sheet-tab active" id="miniTabEpisodes" onclick="switchMiniSheetTab('episodes', this)" data-i18n="episodes">Episodios</button>
-      </div>
-
-      <!-- Scrollable body -->
-      <div class="mini-sheet-body" id="miniSheetBody"></div>
-    </div>
   </div>
 
   <!-- Desbloqueo de episodios con monedas -->
@@ -14470,6 +14409,12 @@
         if (vid && typeof vid.webkitEnterFullscreen === 'function' && /iPhone|iPad/.test(navigator.userAgent)) {
           vid.webkitEnterFullscreen();
           return;
+        }
+        if (vid && !vid.dataset.landscapeBound) {
+          vid.dataset.landscapeBound = 'true';
+          vid.addEventListener('playing', () => {
+            if (document.getElementById('miniPlayer')?.classList.contains('active')) _enterLandscapePlayback();
+          });
         }
         const target = player || vid;
         if (target && target.requestFullscreen) {
