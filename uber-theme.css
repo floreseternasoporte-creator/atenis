@@ -3612,3 +3612,14 @@ body.settings-open .bottom-nav { display: flex !important; }
   content: '' !important; position: absolute !important; left: 0 !important; right: 0 !important; bottom: 0 !important;
   height: 3px !important; background: #0F1111 !important; border-radius: 0 !important;
 }
+
+
+/* Ronda 39 — logo del título como en Disney+ */
+.detail-logo {
+  display: block !important; margin: 0 auto 12px !important; max-width: min(72vw, 320px) !important;
+  max-height: 120px !important; object-fit: contain !important; filter: drop-shadow(0 3px 10px rgba(0,0,0,.55)) !important;
+}
+.featured-hero-logo {
+  display: block !important; max-width: min(70vw, 300px) !important; max-height: 110px !important;
+  object-fit: contain !important; filter: drop-shadow(0 3px 10px rgba(0,0,0,.55)) !important;
+}

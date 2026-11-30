@@ -5649,7 +5649,7 @@
     }
 
   </style>
-  <link rel="stylesheet" href="uber-theme.css?v=28">
+  <link rel="stylesheet" href="uber-theme.css?v=29">
 </head>
 <body>
   <div id="google_translate_element" style="display: none;"></div>
@@ -5666,6 +5666,7 @@
       <div class="featured-hero-overlay"></div>
       <div class="featured-hero-content" id="featuredHeroContent">
         <div class="featured-hero-badges" id="featuredHeroBadges"></div>
+        <img class="featured-hero-logo" id="featuredHeroLogo" alt="" style="display:none;">
         <h1 class="featured-hero-title" id="featuredHeroTitle"></h1>
         <p class="featured-hero-desc" id="featuredHeroDesc"></p>
         <div class="featured-hero-actions">
@@ -6822,6 +6823,14 @@
           <input type="file" id="miniTrailerFile" accept="video/*" style="display:none;" onchange="handleTrailerUpload(this,'new')">
           <div class="mini-field-hint" id="miniTrailerHint">Se reproduce solo, sin sonido, en la parte de arriba del detalle.</div>
         </div>
+        <div class="mini-form-group">
+          <label>Logo del título (opcional)</label>
+          <input type="url" id="miniLogoInput" placeholder="URL del logo o sube el archivo">
+          <button type="button" class="mini-add-episode-btn" style="margin-top:8px;" onclick="document.getElementById('miniLogoFile').click()"><i class="fas fa-upload"></i> Subir logo</button>
+          <input type="file" id="miniLogoFile" accept="image/png,image/webp" style="display:none;" onchange="handleLogoUpload(this,'new')">
+          <img id="miniLogoPreview" alt="" style="display:none;max-width:180px;max-height:70px;object-fit:contain;margin-top:8px;">
+          <div class="mini-field-hint" id="miniLogoHint">Sube el logo en PNG con fondo transparente. Aparece en el detalle en vez del título.</div>
+        </div>
 
         <!-- Descriptions section -->
         <div class="mini-edit-section-label" data-i18n="descriptions_section">Descripción</div>
@@ -7099,6 +7108,7 @@
       <div class="detail-hero-gradient"></div>
       <div class="detail-hero-content">
         <div class="detail-type-badge" id="detailTypeBadge">Película</div>
+        <img class="detail-logo" id="detailLogo" alt="" style="display:none;">
         <h1 class="detail-title" id="detailTitle">Título</h1>
         <div class="detail-meta" id="detailMeta"></div>
         <div class="detail-rating" id="detailRating">
@@ -7291,6 +7301,12 @@
         <button type="button" class="mini-add-episode-btn" style="margin-top:8px;" onclick="document.getElementById('meditTrailerFile').click()"><i class="fas fa-upload"></i> Subir tráiler</button>
         <input type="file" id="meditTrailerFile" accept="video/*" style="display:none;" onchange="handleTrailerUpload(this,'edit')">
         <div class="mini-field-hint" id="meditTrailerHint">Se reproduce solo, sin sonido, en la parte de arriba del detalle.</div>
+        <label style="margin-top:14px;">Logo del título (opcional)</label>
+        <input type="url" id="meditLogo" placeholder="URL del logo o sube el archivo">
+        <button type="button" class="mini-add-episode-btn" style="margin-top:8px;" onclick="document.getElementById('meditLogoFile').click()"><i class="fas fa-upload"></i> Subir logo</button>
+        <input type="file" id="meditLogoFile" accept="image/png,image/webp" style="display:none;" onchange="handleLogoUpload(this,'edit')">
+        <img id="meditLogoPreview" alt="" style="display:none;max-width:180px;max-height:70px;object-fit:contain;margin-top:8px;">
+        <div class="mini-field-hint" id="meditLogoHint">Sube el logo en PNG con fondo transparente. Aparece en el detalle en vez del título.</div>
       </div>
 
       <div class="mini-form-row">
@@ -10427,7 +10443,12 @@
           const _heroBg = safePosterUrl(item.backdrop || item.poster);
           bg.style.backgroundImage = _heroBg ? `url("${encodeURI(_heroBg)}")` : 'none';
           bg.style.backgroundColor = '#131921'; // Ronda 15 C4: fondo marino si el póster está roto
-          document.getElementById('featuredHeroTitle').textContent = getLocalizedMiniTitle(item);
+          const _heroLogo = normalizeMediaUrl(item.logo || '');
+          const _heroLogoEl = document.getElementById('featuredHeroLogo');
+          const _heroTitleEl = document.getElementById('featuredHeroTitle');
+          _heroTitleEl.textContent = getLocalizedMiniTitle(item);
+          if (_heroLogoEl) { _heroLogoEl.src = _heroLogo; _heroLogoEl.alt = getLocalizedMiniTitle(item); _heroLogoEl.style.display = _heroLogo ? '' : 'none'; }
+          _heroTitleEl.style.display = _heroLogo ? 'none' : '';
           document.getElementById('featuredHeroDesc').textContent  = getLocalizedMiniDesc(item);
           document.getElementById('featuredHeroBadges').innerHTML  = `
             <span style="background:${isLocked?'#ff6b00':'#FF9900'};color:#000;font-size:11px;font-weight:800;padding:3px 9px;border-radius:4px;text-transform:uppercase;">${isLocked?'ESTRENO':(TYPE_LABELS[item.type]||'CONTENIDO')}</span>
@@ -11388,6 +11409,14 @@
       if (badge) badge.textContent = getDetailTypeLabel(series);
       const titleEl = document.getElementById('detailTitle');
       if (titleEl) titleEl.textContent = series.spanishTitle || series.title || '';
+      const logoEl = document.getElementById('detailLogo');
+      const _logoUrl = normalizeMediaUrl(series.logo || '');
+      if (logoEl) {
+        logoEl.src = _logoUrl;
+        logoEl.alt = series.spanishTitle || series.title || '';
+        logoEl.style.display = _logoUrl ? '' : 'none';
+      }
+      if (titleEl) titleEl.style.display = _logoUrl ? 'none' : '';
 
       const metaParts = [];
       // Ronda 16: sin clasificación real no se inventa TV-MA; todo escapado.
@@ -13379,6 +13408,10 @@
       if (meditDur) meditDur.value = m.duration || '';
       const meditTrailer = document.getElementById('meditTrailer');
       if (meditTrailer) meditTrailer.value = m.trailer || '';
+      const meditLogo = document.getElementById('meditLogo');
+      if (meditLogo) meditLogo.value = m.logo || '';
+      const meditLogoPrev = document.getElementById('meditLogoPreview');
+      if (meditLogoPrev) { meditLogoPrev.src = m.logo || ''; meditLogoPrev.style.display = m.logo ? '' : 'none'; }
       const meditStatus = document.getElementById('meditPublishStatus');
       if (meditStatus) meditStatus.value = m.publishStatus === 'draft' ? 'draft' : 'published';
       onMeditTypeChange();
@@ -13599,6 +13632,7 @@
           type:           editTypeEl ? editTypeEl.value : (['movie', 'shortfilm', 'tv'].includes(old.type) ? old.type : 'tv'),
           duration:       editDurEl ? editDurEl.value.trim() : (old.duration || ''),
           trailer:        ((document.getElementById('meditTrailer') || {}).value || '').trim(),
+          logo:           ((document.getElementById('meditLogo') || {}).value || '').trim(),
           publishStatus:  (((document.getElementById('meditPublishStatus') || {}).value === 'draft') || (!hasVideoEp && !((document.getElementById('meditTrailer') || {}).value || '').trim())) ? 'draft' : 'published',
           titleEs:        titleEs || old.titleEs || old.spanishTitle || '',
           titleEn:        titleEn || old.titleEn || '',
@@ -13868,6 +13902,25 @@
       updateEditorPreview();
     }
 
+    async function handleLogoUpload(input, which) {
+      const file = input && input.files && input.files[0];
+      if (!file) return;
+      const target = document.getElementById(which === 'edit' ? 'meditLogo' : 'miniLogoInput');
+      const hint = document.getElementById(which === 'edit' ? 'meditLogoHint' : 'miniLogoHint');
+      const prev = document.getElementById(which === 'edit' ? 'meditLogoPreview' : 'miniLogoPreview');
+      if (hint) hint.textContent = 'Subiendo logo… 0%';
+      try {
+        const url = await uploadMediaFile(file, (pct) => { if (hint) hint.textContent = 'Subiendo logo… ' + Math.round(pct) + '%'; }, false);
+        if (target) target.value = url;
+        if (prev) { prev.src = url; prev.style.display = ''; }
+        if (hint) hint.textContent = 'Logo subido. Aparece en el detalle en vez del título.';
+      } catch (err) {
+        if (hint) hint.textContent = 'No se pudo subir el logo: ' + err.message;
+      } finally {
+        input.value = '';
+      }
+    }
+
     let _trailerUploading = false;
     async function handleTrailerUpload(input, which) {
       const file = input && input.files && input.files[0];
@@ -13932,6 +13985,10 @@
       if (durEl) durEl.value = '';
       const trEl = document.getElementById('miniTrailerInput');
       if (trEl) trEl.value = '';
+      const lgEl = document.getElementById('miniLogoInput');
+      if (lgEl) lgEl.value = '';
+      const lgPrev = document.getElementById('miniLogoPreview');
+      if (lgPrev) { lgPrev.src = ''; lgPrev.style.display = 'none'; }
       onMiniTypeChange();
       goToMiniStep(1);
       applyMiniTranslations();
@@ -14485,6 +14542,7 @@
           backdrop,
           seasons:        seasons,
           trailer:        ((document.getElementById('miniTrailerInput') || {}).value || '').trim(),
+          logo:           ((document.getElementById('miniLogoInput') || {}).value || '').trim(),
           description:    descEs,
           descriptionEs:  descEs,
           descriptionEn:  descEn || descEs,
