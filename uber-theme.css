@@ -3404,3 +3404,20 @@ body.settings-open .bottom-nav { display: flex !important; }
   letter-spacing: .04em !important;
 }
 .card-title-text { max-width: 100% !important; overflow: hidden !important; text-overflow: ellipsis !important; white-space: nowrap !important; }
+
+
+/* Ronda 28 — fuera la UI mini: sin riel lateral, sin hojas, sin monedas */
+.mini-player-side,
+.mini-info-sheet,
+.mini-eps-sheet,
+.mini-player-eps-btn,
+.mini-player-genre-tag,
+.settings-nav-row--coins,
+.settings-credits-card,
+#settingsSubMonedas { display: none !important; }
+.mini-player { background: #000 !important; }
+.mini-player-video { object-fit: contain !important; }
+.mini-player-bottom { padding-bottom: calc(14px + env(safe-area-inset-bottom, 0px)) !important; }
+@media (orientation: portrait) {
+  .mini-player.active .mini-player-bottom { max-width: 560px !important; margin: 0 auto !important; width: 100% !important; }
+}

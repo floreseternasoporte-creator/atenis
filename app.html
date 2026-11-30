@@ -5649,7 +5649,7 @@
     }
 
   </style>
-  <link rel="stylesheet" href="uber-theme.css?v=20">
+  <link rel="stylesheet" href="uber-theme.css?v=21">
 </head>
 <body>
   <div id="google_translate_element" style="display: none;"></div>
@@ -14460,6 +14460,25 @@
       if (sp) sp.classList.toggle('visible', !!show);
     }
 
+    function _enterLandscapePlayback() {
+      // Ronda 28: como Netflix/Disney+, al reproducir se entra en
+      // pantalla completa horizontal. En iPhone el video nativo gira solo;
+      // en Android se bloquea la orientación en horizontal.
+      try {
+        const vid = document.getElementById('miniPlayerVideo');
+        const player = document.getElementById('miniPlayer');
+        if (vid && typeof vid.webkitEnterFullscreen === 'function' && /iPhone|iPad/.test(navigator.userAgent)) {
+          vid.webkitEnterFullscreen();
+          return;
+        }
+        const target = player || vid;
+        if (target && target.requestFullscreen) {
+          const p = target.requestFullscreen();
+          if (p && p.then) p.then(() => { try { if (screen.orientation && screen.orientation.lock) screen.orientation.lock('landscape').catch(() => {}); } catch (e) {} }).catch(() => {});
+        }
+      } catch (e) {}
+    }
+
     function _showMiniPlayerInner(miniId, epIdx, startTime) {
       const mini = seriesDatabase[miniId];
       if (!mini) return;
@@ -14535,6 +14554,7 @@
       }
       _playMiniEp(_miniPlayerEpIdx, _miniPlayerResumeTime);
       _miniPlayerResumeTime = 0;
+      _enterLandscapePlayback();
       // Ronda 14 F3: al pausar, subir el progreso pendiente sin esperar
       // al debounce (el listener se registra una sola vez).
       const _miniSyncVid = document.getElementById('miniPlayerVideo');
@@ -16165,9 +16185,8 @@
     }
 
     function isMiniEpisodeLocked(mini, idx, ep) {
-      if (!mini || !ep) return false;
-      if (isEpisodeUnlocked(mini.id, ep.id || idx + 1)) return false;
-      return ep.isLocked === true || ((mini.episodes || []).length > 1 && idx > 0);
+      // Ronda 28: sin sistema mini ni monedas; ningún episodio se bloquea.
+      return false;
     }
 
     function getEpisodeUnlockCost(ep) {
