@@ -3623,3 +3623,7 @@ body.settings-open .bottom-nav { display: flex !important; }
   display: block !important; max-width: min(70vw, 300px) !important; max-height: 110px !important;
   object-fit: contain !important; filter: drop-shadow(0 3px 10px rgba(0,0,0,.55)) !important;
 }
+
+
+/* Ronda 44 — tarjetas solo portada como Disney+ */
+.card-title-below, .continue-title, .detail-similar-card-title { display: none !important; }
