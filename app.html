@@ -5649,7 +5649,7 @@
     }
 
   </style>
-  <link rel="stylesheet" href="uber-theme.css?v=33">
+  <link rel="stylesheet" href="uber-theme.css?v=34">
 </head>
 <body>
   <div id="google_translate_element" style="display: none;"></div>
@@ -14733,6 +14733,11 @@
       // Ronda 12: doble toque ±10 s — el 1.er toque espera 300 ms por si
       // llega un 2.º toque; si llega, el salto sustituye a la pausa.
       // La guarda anti-swipe (_miniSwipeJustFired) se respeta igual que antes.
+      // Ronda 52: tocar cualquier zona libre del reproductor muestra los controles.
+      player.addEventListener('click', (event) => {
+        if (event.target.closest('button, input, select, textarea, .mini-tracks-modal, .mini-next-overlay, .player-eps-overlay, .mini-sub-menu')) return;
+        _showMiniControls();
+      });
       const _tapVid = document.getElementById('miniPlayerVideo');
       if (_tapVid && !_tapVid.dataset.tapReady) {
         _tapVid.dataset.tapReady = 'true';
@@ -14857,10 +14862,13 @@
       const _miniVid = document.getElementById('miniPlayerVideo');
       if (_miniVid && !_miniVid.dataset.r15VideoBound) {
         _miniVid.dataset.r15VideoBound = 'true';
-        _miniVid.addEventListener('waiting', () => { _setMiniSpinner(true); const d = document.getElementById('miniDubbedAudio'); if (d && _miniDubActive()) d.pause(); });
-        _miniVid.addEventListener('stalled', () => _setMiniSpinner(true));
+        _miniVid.addEventListener('waiting', () => { if (_miniVid.readyState < 3) _setMiniSpinner(true); const d = document.getElementById('miniDubbedAudio'); if (d && _miniDubActive()) d.pause(); });
+        _miniVid.addEventListener('stalled', () => { if (_miniVid.readyState < 3) _setMiniSpinner(true); });
         _miniVid.addEventListener('playing', () => { _setMiniSpinner(false); const d = document.getElementById('miniDubbedAudio'); if (d && _miniDubActive()) { d.currentTime = _miniVid.currentTime; d.play().catch(() => {}); } });
         _miniVid.addEventListener('canplay', () => _setMiniSpinner(false));
+        _miniVid.addEventListener('timeupdate', () => { if (!_miniVid.paused && _miniVid.readyState >= 3) _setMiniSpinner(false); });
+        _miniVid.addEventListener('play', () => updateMiniPlayBtn());
+        _miniVid.addEventListener('pause', () => { _setMiniSpinner(false); updateMiniPlayBtn(); });
         _miniVid.addEventListener('error', () => {
           _setMiniSpinner(false);
           const player = document.getElementById('miniPlayer');
@@ -15449,7 +15457,9 @@
         _miniControlsTimer = setTimeout(() => {
           const p2 = document.getElementById('miniPlayer');
           const v2 = document.getElementById('miniPlayerVideo');
-          if (p2 && v2 && !v2.paused && !_miniEpsSheetOpen) p2.classList.add('controls-hidden');
+          const sp = document.getElementById('miniPlayerSpinner');
+          const buffering = !v2 || v2.readyState < 3 || (sp && sp.classList.contains('visible'));
+          if (p2 && v2 && !v2.paused && !buffering && !_miniEpsSheetOpen) p2.classList.add('controls-hidden');
         }, 3000);
       }
     }
@@ -15785,8 +15795,11 @@
     function seekMiniProgress(e) {
       const vid = document.getElementById('miniPlayerVideo');
       const bar = e.currentTarget;
-      const pct = Math.max(0, Math.min(1, e.offsetX / bar.offsetWidth));
-      if (vid && vid.duration) vid.currentTime = pct * vid.duration;
+      const rect = bar.getBoundingClientRect();
+      const x = (e.clientX != null ? e.clientX : rect.left + (e.offsetX || 0)) - rect.left;
+      const pct = Math.max(0, Math.min(1, x / rect.width));
+      if (vid && vid.duration) { try { vid.currentTime = pct * vid.duration; } catch (err) {} }
+      _showMiniControls();
     }
 
     // Ronda 11: extras del mini-player (se ejecutan una sola vez).

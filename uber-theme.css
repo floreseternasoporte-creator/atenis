@@ -3760,3 +3760,9 @@ body.settings-open .bottom-nav { display: flex !important; }
 .history-empty h3 { color: #101828 !important; }
 .history-item-title { color: #101828 !important; }
 .detail-tab.active::after, .detail-tabs button.active::after { background: #101828 !important; }
+
+
+/* Ronda 52: la fila central no bloquea el toque sobre el vídeo */
+.player-center-controls { pointer-events: none !important; }
+.player-center-controls button { pointer-events: auto !important; }
+.player-progress { touch-action: none !important; }
