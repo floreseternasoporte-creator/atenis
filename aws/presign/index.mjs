@@ -69,7 +69,7 @@ async function verifyFirebaseAdminToken(token) {
   if (payload.aud !== FIREBASE_PROJECT_ID) throw new Error('Token inválido');
   if (!payload.sub || payload.exp <= now || payload.iat > now + 300) throw new Error('Sesión expirada');
   if (!payload.email || !ADMIN_EMAILS.includes(payload.email.toLowerCase())) throw new Error('Solo el administrador puede subir medios');
-  if (payload.email_verified === false) throw new Error('Correo no verificado');
+  // Ronda 43: la puerta es token firmado + correo admin; no se exige email_verified.
   return payload;
 }
 

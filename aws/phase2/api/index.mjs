@@ -1,0 +1,62 @@
+import { DynamoDBClient } from '@aws-sdk/client-dynamodb';
+import { DynamoDBDocumentClient, GetCommand, PutCommand, DeleteCommand, ScanCommand } from '@aws-sdk/lib-dynamodb';
+
+const db = DynamoDBDocumentClient.from(new DynamoDBClient({}));
+const CATALOG = process.env.CATALOG_TABLE;
+const USERS = process.env.USERS_TABLE;
+const ADMIN_EMAILS = (process.env.ADMIN_EMAILS || '').split(',').map((s) => s.trim().toLowerCase()).filter(Boolean);
+const KINDS = new Set(['myList', 'profiles', 'settings', 'subscription', 'history', 'notify']);
+
+function reply(statusCode, body) {
+  return { statusCode, headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) };
+}
+function claims(event) {
+  return event.requestContext?.authorizer?.jwt?.claims || {};
+}
+function isAdmin(event) {
+  const email = String(claims(event).email || '').toLowerCase();
+  return !!email && ADMIN_EMAILS.includes(email);
+}
+
+export async function handler(event) {
+  const method = event.requestContext?.http?.method || 'GET';
+  const path = event.requestContext?.http?.path || event.rawPath || '';
+  const parts = path.split('/').filter(Boolean);
+  try {
+    if (method === 'GET' && parts[0] === 'catalog' && parts.length === 1) {
+      const out = await db.send(new ScanCommand({ TableName: CATALOG }));
+      const map = {};
+      for (const item of out.Items || []) map[item.id] = item.data;
+      return reply(200, map);
+    }
+    if (parts[0] === 'catalog' && parts[1] && (method === 'PUT' || method === 'DELETE')) {
+      if (!isAdmin(event)) return reply(403, { error: 'Solo el administrador puede cambiar el catálogo' });
+      const id = decodeURIComponent(parts[1]);
+      if (method === 'DELETE') {
+        await db.send(new DeleteCommand({ TableName: CATALOG, Key: { id } }));
+        return reply(200, { ok: true });
+      }
+      const data = JSON.parse(event.body || '{}');
+      data.id = id;
+      await db.send(new PutCommand({ TableName: CATALOG, Item: { id, data } }));
+      return reply(200, { ok: true });
+    }
+    if (parts[0] === 'me' && parts[1] && KINDS.has(parts[1])) {
+      const uid = claims(event).sub;
+      if (!uid) return reply(401, { error: 'Sesión requerida' });
+      const kind = parts[1];
+      if (method === 'GET') {
+        const out = await db.send(new GetCommand({ TableName: USERS, Key: { uid, kind } }));
+        return reply(200, out.Item ? out.Item.data : null);
+      }
+      if (method === 'PUT') {
+        const data = JSON.parse(event.body || 'null');
+        await db.send(new PutCommand({ TableName: USERS, Item: { uid, kind, data } }));
+        return reply(200, { ok: true });
+      }
+    }
+    return reply(404, { error: 'Ruta no encontrada' });
+  } catch (err) {
+    return reply(500, { error: String(err && err.message || err) });
+  }
+}
