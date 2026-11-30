@@ -3858,3 +3858,53 @@ body.settings-open .bottom-nav { display: flex !important; }
 .history-item-time { color: #667085 !important; font-weight: 600 !important; }
 .upcoming-description { color: #475467 !important; }
 .history-item-title { color: #101828 !important; }
+
+
+/* ═══════════ Ronda 57 — Cuenta estilo Disney+ (claro) ═══════════ */
+.settings-sub-topbar { position: relative !important; }
+.settings-sub-topbar-title {
+  position: absolute !important; left: 50% !important; transform: translateX(-50%) !important;
+  font-size: 17px !important; font-weight: 800 !important; color: #101828 !important;
+}
+.settings-sub-back {
+  width: 36px !important; height: 36px !important; border-radius: 50% !important;
+  background: #F2F4F7 !important; color: #101828 !important;
+  display: inline-flex !important; align-items: center !important; justify-content: center !important;
+}
+.cuenta-body { padding: 0 !important; }
+.cuenta-head { padding: 20px 20px 8px !important; }
+.cuenta-email { font-size: 19px !important; font-weight: 800 !important; color: #101828 !important; word-break: break-all !important; }
+.cuenta-name { font-size: 14px !important; color: #667085 !important; margin-top: 4px !important; }
+.cuenta-pass { font-size: 15px !important; font-weight: 700 !important; color: #101828 !important; margin-top: 14px !important; }
+.cuenta-link {
+  background: none !important; border: 0 !important; padding: 10px 0 4px !important;
+  color: #1D6FF2 !important; font-size: 15px !important; font-weight: 700 !important; cursor: pointer !important;
+}
+.cuenta-link.inline { padding: 0 !important; font-size: inherit !important; }
+.cuenta-pass-form { display: flex !important; flex-direction: column !important; gap: 10px !important; margin: 12px 0 6px !important; }
+.cuenta-pass-form input {
+  height: 46px !important; border: 1px solid #D0D5DD !important; border-radius: 10px !important;
+  padding: 0 14px !important; font-size: 15px !important; background: #fff !important; color: #101828 !important;
+}
+.cuenta-pass-save {
+  height: 46px !important; border: 0 !important; border-radius: 999px !important;
+  background: #101828 !important; color: #fff !important; font-size: 14px !important; font-weight: 800 !important; cursor: pointer !important;
+}
+.cuenta-band {
+  background: #F2F4F7 !important; color: #667085 !important;
+  font-size: 11.5px !important; font-weight: 700 !important; letter-spacing: .12em !important; text-transform: uppercase !important;
+  padding: 12px 20px !important; margin-top: 18px !important;
+}
+.cuenta-row {
+  display: flex !important; align-items: center !important; justify-content: space-between !important;
+  padding: 18px 20px !important; border-bottom: 1px solid #EAECF0 !important;
+  font-size: 16px !important; font-weight: 600 !important; color: #101828 !important; cursor: pointer !important;
+}
+.cuenta-row i { color: #98A2B3 !important; font-size: 13px !important; }
+.cuenta-toggle-row {
+  display: flex !important; align-items: center !important; justify-content: space-between !important; gap: 16px !important;
+  padding: 18px 20px !important; border-bottom: 1px solid #EAECF0 !important;
+}
+.cuenta-toggle-title { font-size: 16px !important; font-weight: 700 !important; color: #101828 !important; }
+.cuenta-toggle-desc { font-size: 13.5px !important; color: #667085 !important; margin-top: 4px !important; }
+.cuenta-note { padding: 18px 20px 30px !important; font-size: 14px !important; line-height: 1.55 !important; color: #475467 !important; }

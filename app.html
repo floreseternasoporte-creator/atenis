@@ -5649,7 +5649,7 @@
     }
 
   </style>
-  <link rel="stylesheet" href="uber-theme.css?v=38">
+  <link rel="stylesheet" href="uber-theme.css?v=39">
 </head>
 <body>
   <div id="google_translate_element" style="display: none;"></div>
@@ -5964,6 +5964,7 @@
     <div class="profile-selector-grid" id="profileSelectorGrid"></div>
     <div id="profileAddForm" class="profile-add-form" style="display:none;">
       <input id="profileAddName" type="text" maxlength="40" placeholder="Nombre del perfil" autocomplete="off">
+      <input id="profileAddPassword" type="password" placeholder="Tu contraseña de la cuenta" autocomplete="current-password" style="display:none;">
       <div class="profile-add-colors" id="profileAddColors"></div>
       <div class="profile-add-actions">
         <button type="button" onclick="cancelAddProfile()">Cancelar</button>
@@ -6137,19 +6138,17 @@
         <button class="settings-sub-back" aria-label="Volver" onclick="closeSettingsSub('cuenta')"><i class="fas fa-chevron-left"></i></button>
         <span class="settings-sub-topbar-title">Cuenta</span>
       </div>
-      <div class="settings-sub-body">
-        <div class="settings-sub-group">
-          <div class="setting-item">
-            <div class="setting-info">
-              <div class="setting-name">Nombre</div>
-              <div class="setting-description" id="userFullName">Cargando...</div>
-            </div>
-          </div>
-          <div class="setting-item">
-            <div class="setting-info">
-              <div class="setting-name">Correo</div>
-              <div class="setting-description" id="userEmailSub">Cargando...</div>
-            </div>
+      <div class="settings-sub-body cuenta-body">
+        <div class="cuenta-head">
+          <div class="cuenta-email" id="userEmailSub">Cargando...</div>
+          <div class="cuenta-name" id="userFullName">Cargando...</div>
+          <div class="cuenta-pass">Contraseña: <span>••••••••••</span></div>
+          <button type="button" class="cuenta-link" onclick="toggleChangePasswordForm()">Cambiar contraseña</button>
+          <div class="cuenta-pass-form" id="changePasswordForm" style="display:none;">
+            <input type="password" id="cpCurrent" placeholder="Contraseña actual" autocomplete="current-password">
+            <input type="password" id="cpNew" placeholder="Contraseña nueva (8+ caracteres, minúsculas y un número)" autocomplete="new-password">
+            <input type="password" id="cpConfirm" placeholder="Repite la contraseña nueva" autocomplete="new-password">
+            <button type="button" class="cuenta-pass-save" onclick="submitChangePassword()">Guardar contraseña</button>
           </div>
           <div class="setting-item" id="resendVerificationRow" style="display:none;">
             <div class="setting-info">
@@ -6160,34 +6159,33 @@
               Reenviar correo de verificación
             </button>
           </div>
-          <div class="setting-item">
-            <div class="setting-info">
-              <div class="setting-name">Mi plan</div>
-              <div class="setting-description">Actualizar suscripción</div>
-            </div>
-            <button class="settings-btn secondary" onclick="changePlan()" style="width:auto;padding:7px 14px;font-size:12px;">
-              <i class="fas fa-crown"></i> Ver planes
-            </button>
-          </div>
-          <div class="setting-item">
-            <div class="setting-info">
-              <div class="setting-name">Cancelar suscripción</div>
-              <div class="setting-description">Tu acceso termina y elegirás un plan nuevo</div>
-            </div>
-            <button class="settings-btn secondary" onclick="cancelSubscription()" style="width:auto;padding:7px 14px;font-size:12px;color:#B12704;">
-              Cancelar
-            </button>
-          </div>
         </div>
-        <div class="settings-sub-group">
-          <div class="setting-item" onclick="logoutFirebase()" style="cursor:pointer;">
-            <div class="setting-info">
-              <div class="setting-name" style="color:#ff4d4d;">Cerrar sesión</div>
-              <div class="setting-description">Salir de tu cuenta actual</div>
-            </div>
-            <i class="fas fa-sign-out-alt" style="color:#ff4d4d;font-size:16px;"></i>
-          </div>
+        <div class="cuenta-band">Suscripción</div>
+        <div class="cuenta-row" onclick="changePlan()">
+          <span>Ver planes</span>
+          <i class="fas fa-chevron-right"></i>
         </div>
+        <div class="cuenta-row" onclick="cancelSubscription()">
+          <span>Cancelar suscripción</span>
+          <i class="fas fa-chevron-right"></i>
+        </div>
+        <div class="cuenta-band">Acceso y seguridad</div>
+        <div class="cuenta-row" onclick="logoutFirebase()">
+          <span>Cerrar sesión</span>
+          <i class="fas fa-chevron-right"></i>
+        </div>
+        <div class="cuenta-band">Ajustes</div>
+        <div class="cuenta-toggle-row">
+          <div>
+            <div class="cuenta-toggle-title">Restringir la creación de perfiles</div>
+            <div class="cuenta-toggle-desc">Se solicitará tu contraseña para crear perfiles nuevos.</div>
+          </div>
+          <label class="toggle-switch">
+            <input type="checkbox" id="restrictProfilesToggle" onchange="setRestrictProfileCreation(this.checked)">
+            <span class="toggle-slider"></span>
+          </label>
+        </div>
+        <p class="cuenta-note">Para administrar los controles parentales de los perfiles de tu cuenta, selecciona un perfil en <button type="button" class="cuenta-link inline" onclick="closeSettingsSub('cuenta'); showProfileSelector(true);">Editar perfiles</button>.</p>
       </div>
     </div>
 
@@ -7391,7 +7389,7 @@
   </nav>
 
   <!-- Firebase SDKs -->
-  <script src="aws-adapter.js?v=2"></script>
+  <script src="aws-adapter.js?v=3"></script>
   <script src="catalog.js"></script>
   <script src="storage-config.js?v=3"></script>
 
@@ -7916,6 +7914,7 @@
       hideAllSections();
       showBottomNav();  // Ronda 18: Configuración es la página Perfil, no un modal
       document.getElementById('settingsSection').classList.add('active');
+      _syncRestrictProfilesToggle();
       document.body.classList.add('settings-open');
       document.getElementById('topBar').classList.add('top-bar--solid');
       document.querySelectorAll('.bottom-nav button').forEach(b => b.classList.remove('active'));
@@ -8761,7 +8760,42 @@
       });
       form.style.display = '';
       input.value = '';
+      const _pw = document.getElementById('profileAddPassword');
+      if (_pw) { _pw.value = ''; _pw.style.display = ((readAtenisSettings() || {}).restrictProfileCreation) ? '' : 'none'; }
       input.focus();
+    }
+
+    function toggleChangePasswordForm() {
+      const f = document.getElementById('changePasswordForm');
+      if (f) f.style.display = f.style.display === 'none' ? '' : 'none';
+    }
+    async function submitChangePassword() {
+      const cur = (document.getElementById('cpCurrent') || {}).value || '';
+      const nw = (document.getElementById('cpNew') || {}).value || '';
+      const cf = (document.getElementById('cpConfirm') || {}).value || '';
+      if (!cur || !nw) { showSettingsMessage('Escribe tu contraseña actual y la nueva.'); return; }
+      if (nw !== cf) { showSettingsMessage('Las contraseñas nuevas no coinciden.'); return; }
+      if (nw.length < 8 || !/[a-z]/.test(nw) || !/[0-9]/.test(nw)) { showSettingsMessage('La contraseña nueva necesita 8+ caracteres, minúsculas y un número.'); return; }
+      try {
+        await auth.changePassword(cur, nw);
+        document.getElementById('cpCurrent').value = '';
+        document.getElementById('cpNew').value = '';
+        document.getElementById('cpConfirm').value = '';
+        toggleChangePasswordForm();
+        showSettingsMessage('Contraseña cambiada.');
+      } catch (e) {
+        showSettingsMessage('No se pudo cambiar: revisa tu contraseña actual.');
+      }
+    }
+    function setRestrictProfileCreation(on) {
+      const st = readAtenisSettings() || {};
+      st.restrictProfileCreation = !!on;
+      writeAtenisSettings(st);
+      showSettingsMessage(on ? 'Crear perfiles ahora pide tu contraseña.' : 'Crear perfiles ya no pide contraseña.');
+    }
+    function _syncRestrictProfilesToggle() {
+      const t = document.getElementById('restrictProfilesToggle');
+      if (t) t.checked = !!((readAtenisSettings() || {}).restrictProfileCreation);
     }
 
     function cancelAddProfile() {
@@ -8772,6 +8806,13 @@
     async function confirmAddProfile() {
       const input = document.getElementById('profileAddName');
       const name = ((input && input.value) || '').trim().slice(0, 40);
+      if ((readAtenisSettings() || {}).restrictProfileCreation) {
+        const _pw = (document.getElementById('profileAddPassword') || {}).value || '';
+        const _email = (auth.currentUser && auth.currentUser.email) || '';
+        if (!_pw) { showSettingsMessage('Escribe tu contraseña para crear el perfil.'); return; }
+        try { await auth.signInWithEmailAndPassword(_email, _pw); }
+        catch (e) { showSettingsMessage('Contraseña incorrecta.'); return; }
+      }
       if (!name) { if (input) input.focus(); return; }
       const user = currentFirebaseUser;
       if (!user || !user.uid) { showSettingsMessage('Inicia sesión para añadir perfiles.'); return; }

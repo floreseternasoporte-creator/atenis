@@ -123,6 +123,13 @@
     confirmPasswordReset: function (email, code, password) {
       return cognito('ConfirmForgotPassword', { ClientId: AWS_CFG.clientId, Username: email, ConfirmationCode: code, Password: password });
     },
+    changePassword: function (currentPassword, newPassword) {
+      var s = readSession();
+      if (!s || !s.accessToken) return Promise.reject(new Error('Sin sesión'));
+      return cognito('ChangePassword', {
+        AccessToken: s.accessToken, PreviousPassword: currentPassword, ProposedPassword: newPassword
+      });
+    },
     signOut: function () { writeSession(null); emitAuth(); return Promise.resolve(); }
   };
 
