@@ -4447,28 +4447,6 @@
     .mini-seek-flash.side-left { left: 25%; }
     .mini-seek-flash.side-right { left: 75%; }
     .mini-player-back-btn.pip-active { color: #111827; border-color: rgba(255,255,255,0.55); }
-    .mini-seek-btn.sleep-active { color: #111827; border-color: rgba(255,255,255,0.55); }
-    .mini-sleep-badge {
-      position: absolute; bottom: -5px; right: -7px;
-      background: #ffffff; color: #111827;
-      font-size: 9px; font-weight: 800; line-height: 1;
-      padding: 3px 5px; border-radius: 8px;
-      display: flex; align-items: center; justify-content: center;
-      pointer-events: none;
-      box-shadow: 0 1px 4px rgba(0,0,0,0.5);
-    }
-    /* Título propio (NO .mini-sub-menu-title: applyMiniTranslations lo
-       sobrescribe con el texto de subtítulos). */
-    .mini-sleep-menu-title {
-      font-size: 10px; font-weight: 700; color: #666;
-      padding: 4px 14px 8px; letter-spacing: 0.08em;
-      text-transform: uppercase;
-    }
-    #miniSleepMenu .mini-sub-option.active { color: #1D6FF2; }
-    #miniSleepMenu .mini-sub-option.active::before { color: #1D6FF2; }
-    /* Un poco más a la izquierda que el menú de subtítulos para no tapar
-       las etiquetas de los botones laterales (Episodios/Info). */
-    #miniSleepMenu { right: 76px; }
     .mini-player-eps-btn {
       background: rgba(255,255,255,0.1);
       border: 1px solid rgba(255,255,255,0.18);
@@ -5652,7 +5630,7 @@
     }
 
   </style>
-  <link rel="stylesheet" href="uber-theme.css?v=43">
+  <link rel="stylesheet" href="uber-theme.css?v=44">
 </head>
 <body>
   <div id="google_translate_element" style="display: none;"></div>
@@ -11710,6 +11688,7 @@
       _miniPlayerEpIdx = -1;
       _miniTrailerMode = true;
       setupMiniSwipeGestures();
+      _resetMiniZoom();
       player.classList.add('active');
       player.classList.add('cinema-mode');
       player.classList.remove('series-mode');
@@ -14772,6 +14751,74 @@
     let _miniSwipeJustFired = false; // Ronda 11: evita que un swipe dispare el tap-pausa
     let _miniTapTimer = null;        // Ronda 12: espera del 2.º toque (doble toque ±10 s)
     let _miniSeekFlashTimer = null;  // Ronda 12: oculta el indicador "+10 s" / "−10 s"
+    let _miniZoomScale = 1;          // Ronda 62: 1 = tamaño original; >1 = acercado
+    let _miniPinchPointers = new Map();
+    let _miniPinchStartDistance = 0;
+    let _miniPinchStartScale = 1;
+    let _miniPinchActive = false;
+    let _miniPinchMoved = false;
+    let _miniPinchSuppressUntil = 0;
+
+    function _miniFillScale() {
+      const player = document.getElementById('miniPlayer');
+      const vid = document.getElementById('miniPlayerVideo');
+      if (!player || !vid || !vid.videoWidth || !vid.videoHeight) return 1;
+      const pw = player.clientWidth || window.innerWidth;
+      const ph = player.clientHeight || window.innerHeight;
+      if (!pw || !ph) return 1;
+      const playerAspect = pw / ph;
+      const videoAspect = vid.videoWidth / vid.videoHeight;
+      return Math.max(1, playerAspect / videoAspect, videoAspect / playerAspect);
+    }
+    function _setMiniZoom(scale, animate) {
+      const vid = document.getElementById('miniPlayerVideo');
+      if (!vid) return;
+      const fill = _miniFillScale();
+      const next = Math.min(fill, Math.max(1, Number(scale) || 1));
+      _miniZoomScale = next;
+      vid.classList.toggle('mini-zoomed', next > 1.01);
+      vid.classList.toggle('mini-zoom-animate', !!animate);
+      vid.style.transform = next > 1.001 ? ('scale(' + next.toFixed(4) + ')') : '';
+      if (animate) setTimeout(() => vid.classList.remove('mini-zoom-animate'), 280);
+    }
+    function _resetMiniZoom() {
+      _miniPinchPointers.clear();
+      _miniPinchActive = false;
+      _miniPinchMoved = false;
+      const vid = document.getElementById('miniPlayerVideo');
+      if (vid) vid.classList.remove('pinching');
+      _setMiniZoom(1, false);
+    }
+    function _miniPinchDistance() {
+      const pts = Array.from(_miniPinchPointers.values());
+      if (pts.length < 2) return 0;
+      return Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+    }
+    function _showMiniZoomFlash(filled) {
+      const flash = document.getElementById('miniSeekFlash');
+      if (!flash) return;
+      flash.textContent = filled ? 'Pantalla completa' : 'Tamaño original';
+      flash.classList.remove('side-left', 'side-right');
+      flash.classList.add('zoom-label', 'show');
+      if (_miniSeekFlashTimer) clearTimeout(_miniSeekFlashTimer);
+      _miniSeekFlashTimer = setTimeout(() => flash.classList.remove('show'), 850);
+    }
+    function _finishMiniPinch(event) {
+      if (event && event.pointerId != null) _miniPinchPointers.delete(event.pointerId);
+      if (!_miniPinchActive || _miniPinchPointers.size >= 2) return;
+      _miniPinchActive = false;
+      const vid = document.getElementById('miniPlayerVideo');
+      if (vid) vid.classList.remove('pinching');
+      const fill = _miniFillScale();
+      const filled = fill > 1.01 && _miniZoomScale >= Math.sqrt(fill);
+      _setMiniZoom(filled ? fill : 1, true);
+      _miniPinchSuppressUntil = Date.now() + 450;
+      _miniSwipeJustFired = true;
+      setTimeout(() => { _miniSwipeJustFired = false; }, 450);
+      _miniSwipeIgnore = true;
+      if (_miniPinchMoved) _showMiniZoomFlash(filled);
+      _miniPinchMoved = false;
+    }
 
     function setupMiniSwipeGestures() {
       const player = document.getElementById('miniPlayer');
@@ -14781,11 +14828,39 @@
         const interactive = event.target.closest('button, input, select, textarea, .mini-info-sheet, .mini-eps-sheet, .mini-tracks-modal, .mini-next-overlay');
         _miniSwipeIgnore = Boolean(interactive);
         if (_miniSwipeIgnore) return;
+        if (event.pointerType !== 'mouse') {
+          _miniPinchPointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
+          if (_miniPinchPointers.size === 2) {
+            _miniPinchActive = true;
+            _miniPinchMoved = false;
+            _miniPinchStartDistance = _miniPinchDistance();
+            _miniPinchStartScale = _miniZoomScale;
+            _miniSwipeIgnore = true;
+            if (_miniTapTimer) { clearTimeout(_miniTapTimer); _miniTapTimer = null; }
+            const vid = document.getElementById('miniPlayerVideo');
+            if (vid) vid.classList.add('pinching');
+            return;
+          }
+        }
+        if (_miniPinchActive) { _miniSwipeIgnore = true; return; }
         _miniSwipeStartX = event.clientX;
         _miniSwipeStartY = event.clientY;
       }, { passive: true });
+      player.addEventListener('pointermove', event => {
+        if (!_miniPinchPointers.has(event.pointerId)) return;
+        _miniPinchPointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
+        if (!_miniPinchActive || _miniPinchPointers.size < 2) return;
+        event.preventDefault();
+        const dist = _miniPinchDistance();
+        if (!dist || !_miniPinchStartDistance) return;
+        const fill = _miniFillScale();
+        const next = Math.min(fill, Math.max(1, _miniPinchStartScale * (dist / _miniPinchStartDistance)));
+        if (Math.abs(next - _miniPinchStartScale) > 0.015) _miniPinchMoved = true;
+        _setMiniZoom(next, false);
+      }, { passive: false });
+      player.addEventListener('gesturestart', event => event.preventDefault(), { passive: false });
       player.addEventListener('pointerup', event => {
-        if (_miniSwipeIgnore || !_miniPlayerMini) {
+        if (_miniPinchActive || Date.now() < _miniPinchSuppressUntil || _miniSwipeIgnore || !_miniPlayerMini) {
           _miniSwipeIgnore = false;
           return;
         }
@@ -14798,22 +14873,31 @@
         else prevMiniEpisode();
       }, { passive: true });
       player.addEventListener('pointercancel', () => { _miniSwipeIgnore = false; }, { passive: true });
+      player.addEventListener('pointerup', _finishMiniPinch, { passive: true });
+      player.addEventListener('pointercancel', _finishMiniPinch, { passive: true });
       // Ronda 11: tocar el vídeo pausa/reanuda (gesto estándar).
       // Ronda 12: doble toque ±10 s — el 1.er toque espera 300 ms por si
       // llega un 2.º toque; si llega, el salto sustituye a la pausa.
       // La guarda anti-swipe (_miniSwipeJustFired) se respeta igual que antes.
       // Ronda 59: tocar una zona libre alterna los controles (salir/entrar).
       player.addEventListener('click', (event) => {
+        if (Date.now() < _miniPinchSuppressUntil) return;
         if (event.target === _tapVidRef) return;
         if (event.target.closest('button, input, select, textarea, .mini-tracks-modal, .mini-next-overlay, .player-eps-overlay, .mini-sub-menu')) return;
         _toggleMiniControls();
       });
       const _tapVidRef = document.getElementById('miniPlayerVideo');
       const _tapVid = _tapVidRef;
+      if (!player.dataset.zoomResizeReady) {
+        player.dataset.zoomResizeReady = 'true';
+        const _onZoomResize = () => { if (_miniZoomScale > 1.01) _setMiniZoom(_miniFillScale(), false); };
+        window.addEventListener('resize', _onZoomResize);
+        window.addEventListener('orientationchange', () => setTimeout(_onZoomResize, 120));
+      }
       if (_tapVid && !_tapVid.dataset.tapReady) {
         _tapVid.dataset.tapReady = 'true';
         _tapVid.addEventListener('click', (ev) => {
-          if (_miniSwipeJustFired) return;
+          if (_miniSwipeJustFired || Date.now() < _miniPinchSuppressUntil) return;
           if (_miniTapTimer) {
             _showMiniControls();
             clearTimeout(_miniTapTimer);
@@ -14894,6 +14978,7 @@
       const player = document.getElementById('miniPlayer');
       if (!player) return;
       setupMiniSwipeGestures();
+      _resetMiniZoom();
       player.classList.add('active');
       // Ronda 27: reproductor por tipo. Película/corto = cine sin UI de
       // episodios; serie = reproductor con episodios y temporadas.
@@ -14966,9 +15051,7 @@
         _miniSyncVid.dataset.watchSyncPause = 'true';
         _miniSyncVid.addEventListener('pause', () => { try { flushWatchProgressSync(); } catch (e) {} });
       }
-      // Ronda 12: PiP solo si el navegador lo soporta; refrescar el temporizador.
       updateMiniPipBtn();
-      updateMiniSleepUI();
     }
 
     function closeMiniPlayer() {
@@ -14986,6 +15069,7 @@
       // Ronda 14 F3: subir el progreso final ya (el saveToHistory de
       // arriba lo dejó encolado; el flush lo escribe sin esperar).
       flushWatchProgressSync();
+      _resetMiniZoom();
       if (vid) { vid.pause(); vid.removeAttribute('src'); vid.load(); }
       clearTimeout(_miniControlsTimer);
       document.getElementById('miniEndOverlay')?.classList.remove('visible');
@@ -15014,6 +15098,7 @@
       // Ronda 15 (A4): limpiar el toque pendiente al cambiar de episodio:
       // un toque del episodio anterior no debe pausar el nuevo a los 300 ms.
       if (_miniTapTimer) { clearTimeout(_miniTapTimer); _miniTapTimer = null; }
+      _resetMiniZoom();
       if (!_miniPlayerMini) return;
       const eps = _miniPlayerMini.episodes || [];
       if (idx < 0 || idx >= eps.length) return;
@@ -15156,9 +15241,6 @@
       clearInterval(_miniProgressInterval);
       _miniProgressInterval = setInterval(_updateMiniProgress, 500);
       updateMiniPlayBtn();
-      // Ronda 12: el temporizador sobrevive al cambio de episodio (rearma lo que falte).
-      _armMiniSleepTimer();
-      updateMiniSleepUI();
     }
 
     function _updateMiniProgress() {
@@ -15705,6 +15787,7 @@
       const flash = document.getElementById('miniSeekFlash');
       if (!flash) return;
       flash.textContent = (seconds > 0 ? '+' : '−') + Math.abs(seconds) + ' s';
+      flash.classList.remove('zoom-label');
       flash.classList.toggle('side-left', seconds < 0);
       flash.classList.toggle('side-right', seconds > 0);
       flash.classList.add('show');

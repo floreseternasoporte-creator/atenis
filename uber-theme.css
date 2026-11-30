@@ -3934,3 +3934,15 @@ body.settings-open .bottom-nav { display: flex !important; }
 
 /* Ronda 61: barra pegada al borde visual real */
 .bottom-nav { bottom: calc(-1 * var(--nav-lift, 0px)) !important; }
+
+
+/* Ronda 62: pellizco para llenar la pantalla */
+.mini-player { overflow: hidden !important; }
+.mini-player-video { transform-origin: center center !important; will-change: transform; }
+.mini-player-video.pinching { transition: none !important; }
+.mini-player-video.mini-zoom-animate { transition: transform .25s ease !important; }
+.mini-seek-flash.zoom-label {
+  left: 50% !important; width: auto !important; height: auto !important;
+  border-radius: 999px !important; padding: 10px 16px !important;
+  font-size: 14px !important; white-space: nowrap !important;
+}
