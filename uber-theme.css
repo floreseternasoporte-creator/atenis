@@ -3946,3 +3946,14 @@ body.settings-open .bottom-nav { display: flex !important; }
   border-radius: 999px !important; padding: 10px 16px !important;
   font-size: 14px !important; white-space: nowrap !important;
 }
+
+
+/* Ronda 64: barra fijada al borde visual con altura explícita */
+.bottom-nav {
+  top: var(--nav-top, auto) !important;
+  bottom: var(--nav-bottom, 0px) !important;
+  height: calc(56px + env(safe-area-inset-bottom, 0px)) !important;
+  box-sizing: border-box !important;
+  padding: 6px 6px env(safe-area-inset-bottom, 0px) !important;
+  align-items: stretch !important;
+}

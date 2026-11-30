@@ -5630,7 +5630,7 @@
     }
 
   </style>
-  <link rel="stylesheet" href="uber-theme.css?v=45">
+  <link rel="stylesheet" href="uber-theme.css?v=46">
 </head>
 <body>
   <div id="google_translate_element" style="display: none;"></div>
@@ -7867,19 +7867,27 @@
       setupBottomNavAutoHide();
     }
 
-    // Ronda 61: Safari no mueve los fijos cuando su barra se colapsa en
-    // secciones con scroll interno; se compensa con el viewport visual.
+    // Ronda 64: la barra se fija al borde visual real calculando su top
+    // con visualViewport; así no se levanta en ninguna sección.
     (function pinBottomNav() {
       const nav = document.querySelector('.bottom-nav');
       if (!nav || !window.visualViewport) return;
       const vv = window.visualViewport;
+      let lastTop = '';
       function pin() {
-        const lift = Math.max(0, vv.height - window.innerHeight);
-        nav.style.setProperty('--nav-lift', lift + 'px');
+        const y = Math.round(vv.offsetTop + vv.height - nav.offsetHeight);
+        const value = y + 'px';
+        if (value === lastTop) return;
+        lastTop = value;
+        nav.style.setProperty('--nav-top', value);
+        nav.style.setProperty('--nav-bottom', 'auto');
       }
       vv.addEventListener('resize', pin);
       vv.addEventListener('scroll', pin);
       window.addEventListener('resize', pin);
+      window.addEventListener('orientationchange', () => setTimeout(pin, 120));
+      nav.addEventListener('click', () => setTimeout(pin, 60));
+      setInterval(pin, 1000);
       pin();
     })();
     // Ronda 60: al bajar se oculta la barra; al subir (o llegar arriba) aparece.
