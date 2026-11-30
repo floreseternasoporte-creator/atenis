@@ -5649,7 +5649,7 @@
     }
 
   </style>
-  <link rel="stylesheet" href="uber-theme.css?v=37">
+  <link rel="stylesheet" href="uber-theme.css?v=38">
 </head>
 <body>
   <div id="google_translate_element" style="display: none;"></div>
@@ -11636,6 +11636,7 @@
       _miniPlayerMini = series;
       _miniPlayerEpIdx = -1;
       _miniTrailerMode = true;
+      setupMiniSwipeGestures();
       player.classList.add('active');
       player.classList.add('cinema-mode');
       player.classList.remove('series-mode');
@@ -14824,6 +14825,7 @@
 
       const player = document.getElementById('miniPlayer');
       if (!player) return;
+      setupMiniSwipeGestures();
       player.classList.add('active');
       // Ronda 27: reproductor por tipo. Película/corto = cine sin UI de
       // episodios; serie = reproductor con episodios y temporadas.
