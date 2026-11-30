@@ -6817,7 +6817,7 @@
         </div>
         <div class="mini-form-group">
           <label>Tráiler (opcional)</label>
-          <input type="url" id="miniTrailerInput" placeholder="URL del tráiler o sube el archivo">
+          <input type="url" id="miniTrailerInput" placeholder="URL del tráiler o sube el archivo" oninput="updateEditorPreview()">
           <button type="button" class="mini-add-episode-btn" style="margin-top:8px;" onclick="document.getElementById('miniTrailerFile').click()"><i class="fas fa-upload"></i> Subir tráiler</button>
           <input type="file" id="miniTrailerFile" accept="video/*" style="display:none;" onchange="handleTrailerUpload(this,'new')">
           <div class="mini-field-hint" id="miniTrailerHint">Se reproduce solo, sin sonido, en la parte de arriba del detalle.</div>
@@ -6870,7 +6870,7 @@
             <option value="published">Publicado</option>
             <option value="draft">Borrador (solo tú lo ves)</option>
           </select>
-          <div class="mini-field-hint">Sin video todavía se guarda como borrador automáticamente.</div>
+          <div class="mini-field-hint">Con tráiler ya se publica; el video se podrá ver en su fecha de estreno.</div>
         </div>
         <div class="mini-form-group">
           <label>Destacado</label>
@@ -11753,7 +11753,7 @@
       const series = seriesDatabase[_detailSeriesId];
       const playBtn = document.getElementById('detailPlayBtn');
       const notifyBtn = document.getElementById('detailNotifyBtn');
-      const locked = !!(series && series.isLocked && !isMovieAvailable(series));
+      const locked = !!(series && series.releaseDate && !isMovieAvailable(series));
       if (locked) {
         label.textContent = series.releaseDate ? ('Disponible el ' + formatReleaseDate(series.releaseDate)) : 'Próximamente';
         if (playBtn) playBtn.classList.add('detail-play-locked');
@@ -11792,7 +11792,7 @@
       const seriesId = _detailSeriesId;
       const series = seriesDatabase[seriesId];
       if (!series) return;
-      if (series.isLocked && !isMovieAvailable(series)) { showLockedMessage(series); return; }
+      if (series.releaseDate && !isMovieAvailable(series)) { showLockedMessage(series); return; }
       const history = readDetailHistory();
       const item = history.find(h => h.seriesId === seriesId);
       const target = _resumeTargetFor(series, item);
@@ -11819,7 +11819,7 @@
       const id = _detailSeriesId;
       const series = seriesDatabase[id];
       if (!series) return;
-      if (series.isLocked && !isMovieAvailable(series)) { showLockedMessage(series); return; }
+      if (series.releaseDate && !isMovieAvailable(series)) { showLockedMessage(series); return; }
       // Ronda 11: si el episodio está bloqueado, abrir el modal de monedas SIN
       // cerrar el detalle (antes se cerraba y al cancelar se aterrizaba en Inicio).
       const _detailEps = series.episodes || [];
@@ -13531,6 +13531,10 @@
           alert('Espera a que terminen de subir las imágenes antes de guardar.');
           return;
         }
+        if (_trailerUploading) {
+          alert('Espera a que termine de subir el tráiler antes de guardar.');
+          return;
+        }
         const snap = await database.ref(_miniEditNode + '/' + seriesId).once('value');
         const old = snap.val() || {};
 
@@ -13593,7 +13597,7 @@
           type:           editTypeEl ? editTypeEl.value : (['movie', 'shortfilm', 'tv'].includes(old.type) ? old.type : 'tv'),
           duration:       editDurEl ? editDurEl.value.trim() : (old.duration || ''),
           trailer:        ((document.getElementById('meditTrailer') || {}).value || '').trim(),
-          publishStatus:  (!hasVideoEp || ((document.getElementById('meditPublishStatus') || {}).value === 'draft')) ? 'draft' : 'published',
+          publishStatus:  (((document.getElementById('meditPublishStatus') || {}).value === 'draft') || (!hasVideoEp && !((document.getElementById('meditTrailer') || {}).value || '').trim())) ? 'draft' : 'published',
           titleEs:        titleEs || old.titleEs || old.spanishTitle || '',
           titleEn:        titleEn || old.titleEn || '',
           spanishTitle:   titleEs || old.spanishTitle || '',
@@ -13827,7 +13831,8 @@
       const mEl = document.getElementById('editorPreviewMeta');
       const img = document.getElementById('editorPreviewImg');
       if (tEl) tEl.textContent = title.trim() || 'Sin título';
-      if (mEl) mEl.textContent = [names[type] || 'Serie', year, genre].filter(Boolean).join(' · ');
+      const _hasTr = !!((document.getElementById('miniTrailerInput') || {}).value || '').trim();
+      if (mEl) mEl.textContent = [names[type] || 'Serie', year, genre, _hasTr ? 'Con tráiler' : ''].filter(Boolean).join(' · ');
       const prev = document.getElementById('miniCoverPreview_orig');
       if (img && prev && prev.style.display !== 'none' && prev.src) img.src = prev.src;
       document.querySelectorAll('#miniTypeSegmented button').forEach(b => b.classList.toggle('active', b.dataset.type === type));
@@ -13861,9 +13866,11 @@
       updateEditorPreview();
     }
 
+    let _trailerUploading = false;
     async function handleTrailerUpload(input, which) {
       const file = input && input.files && input.files[0];
       if (!file) return;
+      _trailerUploading = true;
       const target = document.getElementById(which === 'edit' ? 'meditTrailer' : 'miniTrailerInput');
       const hint = document.getElementById(which === 'edit' ? 'meditTrailerHint' : 'miniTrailerHint');
       if (hint) hint.textContent = 'Subiendo tráiler… 0%';
@@ -13874,6 +13881,7 @@
       } catch (err) {
         if (hint) hint.textContent = 'No se pudo subir el tráiler: ' + err.message;
       } finally {
+        _trailerUploading = false;
         input.value = '';
       }
     }
@@ -14356,9 +14364,11 @@
         return;
       }
       const hasEpisodes = miniUploadData.episodes.some(e => e.videoUrl);
+      const hasTrailer = !!((document.getElementById('miniTrailerInput') || {}).value || '').trim();
       const statusSel = (document.getElementById('miniPublishStatus') || {}).value || 'published';
-      // Ronda 26: sin video no se bloquea; se guarda como borrador.
-      const wantDraft = !!asDraft || !hasEpisodes || statusSel === 'draft';
+      // Ronda 34: con tráiler el título se publica; solo el video espera a su
+      // fecha. Borrador únicamente si no hay video ni tráiler (o si lo eliges).
+      const wantDraft = !!asDraft || statusSel === 'draft' || (!hasEpisodes && !hasTrailer);
       if (!wantDraft && !miniUploadData.coverUrlOrig && !miniUploadData.coverUrl) {
         alert(currentLanguage === 'en' ? 'Please upload the original poster first.' : 'Por favor sube la portada original primero.');
         goToMiniStep(1);
@@ -14380,6 +14390,10 @@
       const uploadingCovers = Object.keys(_miniCoverUploading).filter(k => _miniCoverUploading[k]);
       if (uploadingCovers.length) {
         alert('Espera a que terminen de subir las imágenes antes de publicar.');
+        return;
+      }
+      if (_trailerUploading) {
+        alert('Espera a que termine de subir el tráiler antes de publicar.');
         return;
       }
 
@@ -14492,7 +14506,9 @@
         renderCatalogSections();
         buildFeaturedHero();
         loadAdminSeries();
-        showSettingsMessage(wantDraft ? 'Guardado como borrador. Agrega un video cuando esté listo para publicarlo.' : t('publish_success'));
+        showSettingsMessage(wantDraft
+          ? 'Guardado como borrador. Agrega un tráiler o un video para publicarlo.'
+          : (!hasEpisodes ? 'Publicado con su tráiler. El video se podrá ver en su fecha de estreno.' : t('publish_success')));
       } catch (err) {
         console.error('Error guardando la serie:', err);
         alert('Error al publicar: ' + err.message);
@@ -14587,6 +14603,9 @@
     function showMiniPlayer(miniId, epIdx, startTime) {
       const mini = seriesDatabase[miniId];
       if (!mini) return;
+      // Ronda 34: el video no se reproduce antes de su fecha de estreno,
+      // venga de donde venga el toque (detalle, hero o Continuar Viendo).
+      if (mini.releaseDate && !isMovieAvailable(mini)) { showLockedMessage(mini); return; }
       requirePinForSeries(mini, () => _showMiniPlayerInner(miniId, epIdx, startTime));
     }
 
