@@ -5649,7 +5649,7 @@
     }
 
   </style>
-  <link rel="stylesheet" href="uber-theme.css?v=35">
+  <link rel="stylesheet" href="uber-theme.css?v=36">
 </head>
 <body>
   <div id="google_translate_element" style="display: none;"></div>
@@ -12832,7 +12832,7 @@
           if (messageEl.parentNode) {
             messageEl.parentNode.removeChild(messageEl);
           }
-        }, 3000);
+        }, 5000);
       }
 
 
@@ -14734,6 +14734,10 @@
       // llega un 2.º toque; si llega, el salto sustituye a la pausa.
       // La guarda anti-swipe (_miniSwipeJustFired) se respeta igual que antes.
       // Ronda 52: tocar cualquier zona libre del reproductor muestra los controles.
+      player.addEventListener('pointerdown', (event) => {
+        if (event.target.closest('button, input, select, textarea, .mini-tracks-modal, .mini-next-overlay, .player-eps-overlay, .mini-sub-menu')) return;
+        _showMiniControls();
+      }, { passive: true });
       player.addEventListener('click', (event) => {
         if (event.target.closest('button, input, select, textarea, .mini-tracks-modal, .mini-next-overlay, .player-eps-overlay, .mini-sub-menu')) return;
         _showMiniControls();
@@ -14752,10 +14756,7 @@
             seekMiniRelative(dir);
             _showMiniSeekFlash(dir);
           } else {
-            _miniTapTimer = setTimeout(() => {
-              _miniTapTimer = null;
-              if (!_miniSwipeJustFired) toggleMiniPlay();
-            }, 300);
+            _miniTapTimer = setTimeout(() => { _miniTapTimer = null; }, 300);
           }
         });
       }
@@ -15801,6 +15802,24 @@
       if (vid && vid.duration) { try { vid.currentTime = pct * vid.duration; } catch (err) {} }
       _showMiniControls();
     }
+    // Ronda 54: arrastrar el dedo sobre la barra corre la película
+    (function initMiniProgressDrag() {
+      const bar = document.getElementById('miniProgressBar');
+      if (!bar || bar.dataset.dragReady) return;
+      bar.dataset.dragReady = 'true';
+      let dragging = false;
+      const seekFrom = (clientX) => {
+        const vid = document.getElementById('miniPlayerVideo');
+        const rect = bar.getBoundingClientRect();
+        const pct = Math.max(0, Math.min(1, (clientX - rect.left) / rect.width));
+        if (vid && vid.duration) { try { vid.currentTime = pct * vid.duration; } catch (err) {} }
+        _showMiniControls();
+      };
+      bar.addEventListener('pointerdown', (e) => { dragging = true; try { bar.setPointerCapture(e.pointerId); } catch (err) {} seekFrom(e.clientX); });
+      bar.addEventListener('pointermove', (e) => { if (dragging) seekFrom(e.clientX); });
+      bar.addEventListener('pointerup', () => { dragging = false; });
+      bar.addEventListener('pointercancel', () => { dragging = false; });
+    })();
 
     // Ronda 11: extras del mini-player (se ejecutan una sola vez).
     (function initMiniPlayerExtras() {
