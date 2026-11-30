@@ -5649,7 +5649,7 @@
     }
 
   </style>
-  <link rel="stylesheet" href="uber-theme.css?v=36">
+  <link rel="stylesheet" href="uber-theme.css?v=37">
 </head>
 <body>
   <div id="google_translate_element" style="display: none;"></div>
@@ -7994,6 +7994,8 @@
       hideAllSections();
       showBottomNav();
       setTopBarMode(true);
+      document.querySelectorAll('.bottom-nav button').forEach(b => b.classList.remove('active'));
+      document.getElementById('navSearch') && document.getElementById('navSearch').classList.add('active');
       const searchSection = document.getElementById('searchSection');
       searchSection.classList.add('active');
       searchSection.setAttribute('aria-hidden', 'false');
@@ -8380,7 +8382,7 @@
       const card = document.createElement('div');
       // Ronda 13 P1: películas y cortos en tarjeta apaisada 16:9 (Disney+);
       // series y miniseries siguen verticales 2/3.
-      card.className = 'browse-poster-card' + ((series.type === 'movie' || series.type === 'shortfilm') ? ' browse-poster-card--landscape' : '');
+      card.className = 'browse-poster-card';
       card.setAttribute('role', 'button');
       card.setAttribute('tabindex', '0');
       card.setAttribute('aria-label', series.spanishTitle || series.title || '');
@@ -8389,9 +8391,7 @@
       // Ronda 14 F4: la tarjeta apaisada usa el backdrop 16:9 si existe;
       // si no, recorta el póster como antes. Si el backdrop falla al cargar,
       // se intenta el póster antes de caer al placeholder.
-      const _isLandscapeCard = series.type === 'movie' || series.type === 'shortfilm';
-      const _cardImgSrc = (_isLandscapeCard && series.backdrop)
-        ? series.backdrop : (series.poster || '');
+      const _cardImgSrc = series.poster || series.backdrop || '';
       const img = document.createElement('img');
       img.src = _cardImgSrc;
       img.alt = '';
@@ -8441,20 +8441,19 @@
         return;
       }
       if (noResults) noResults.classList.add('hidden');
-      resultsGrid.appendChild(browseRow('Todo el catálogo', list));
-      const byGenre = {};
+      const _gridTitle = document.createElement('h2');
+      _gridTitle.className = 'browse-row-title';
+      _gridTitle.textContent = 'Todo el catálogo';
+      resultsGrid.appendChild(_gridTitle);
+      const _grid = document.createElement('div');
+      _grid.className = 'search-results-cards';
+      const _seen = new Set();
       list.forEach(item => {
-        const firstGenre = String(item.genre || item.genres || '').split(',').map(g => g.trim()).filter(Boolean)[0];
-        if (!firstGenre) return;
-        (byGenre[firstGenre] = byGenre[firstGenre] || []).push(item);
+        if (_seen.has(item.id)) return;
+        _seen.add(item.id);
+        _grid.appendChild(browsePosterCard(item));
       });
-      Object.keys(byGenre).sort((a, b) => a.localeCompare(b, 'es')).forEach(genre => {
-        if (byGenre[genre].length >= 2) resultsGrid.appendChild(browseRow(genre, byGenre[genre]));
-      });
-      const seriesItems = list.filter(item => item.type === 'tv');
-      if (seriesItems.length >= 2) resultsGrid.appendChild(browseRow('Series', seriesItems));
-      const movies = list.filter(item => item.type === 'movie');
-      if (movies.length >= 2) resultsGrid.appendChild(browseRow('Películas', movies));
+      resultsGrid.appendChild(_grid);
     }
 
     // Funciones para tabs de información
@@ -8911,7 +8910,7 @@
         const title = series.spanishTitle || series.title || '';
         const upcoming = series.releaseDate && !isMovieAvailable(series);
         row.innerHTML = `
-          <div class="history-item-poster"><img src="${escapeAttr(safePosterUrl(series.poster) || ATENIS_POSTER_PLACEHOLDER)}" alt="${escapeAttr(title)}" loading="lazy" onerror="handlePosterError(this)"></div>
+          <div class="history-item-poster"><img src="${escapeAttr(safePosterUrl(series.backdrop || series.poster) || ATENIS_POSTER_PLACEHOLDER)}" alt="${escapeAttr(title)}" loading="lazy" onerror="handlePosterError(this)"></div>
           <div class="history-item-content">
             <h3 class="history-item-title">${escapeHtml(title)}</h3>
             <div class="history-item-time">${upcoming ? ('Disponible el ' + escapeHtml(formatReleaseDate(series.releaseDate))) : 'Ya disponible'}</div>
