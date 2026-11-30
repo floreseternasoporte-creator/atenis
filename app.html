@@ -5652,7 +5652,7 @@
     }
 
   </style>
-  <link rel="stylesheet" href="uber-theme.css?v=40">
+  <link rel="stylesheet" href="uber-theme.css?v=41">
 </head>
 <body>
   <div id="google_translate_element" style="display: none;"></div>
@@ -5664,6 +5664,11 @@
   <div id="homeSection" class="app-container">
 
     <!-- Hero destacado — slider automático desde catalog.js -->
+    <div class="home-access-row">
+      <button type="button" class="home-access-chip active" onclick="showHomeSection()">Para ti</button>
+      <button type="button" class="home-access-chip" onclick="goBrowseType('movie')">Películas</button>
+      <button type="button" class="home-access-chip" onclick="goBrowseType('tv')">Series</button>
+    </div>
     <div id="featuredHero" class="featured-hero">
       <div class="featured-hero-bg" id="featuredHeroBg"></div>
       <div class="featured-hero-overlay"></div>
@@ -7031,9 +7036,6 @@
         <button class="player-option player-opt-eps" onclick="openPlayerEpisodes()">Episodios</button>
         <button class="player-option" onclick="openMiniTracksModal()">Audio y subtítulos</button>
         <button class="player-option player-opt-next" id="playerNextBtn" onclick="nextMiniEpisode()">Siguiente ep.</button>
-        <button class="player-option player-option-icon" id="miniSleepBtn" onclick="toggleMiniSleepMenu()" aria-label="Temporizador de apagado">
-          <i class="fas fa-moon"></i><span class="mini-sleep-badge" id="miniSleepBadge" style="display:none;"></span>
-        </button>
       </div>
     </div>
 
@@ -7046,15 +7048,6 @@
       <div class="player-eps-list" id="playerEpsList"></div>
     </div>
 
-    <!-- Ronda 12: menú del temporizador de apagado (patrón .mini-sub-menu) -->
-    <div class="mini-sub-menu" id="miniSleepMenu">
-      <div class="mini-sleep-menu-title" id="miniSleepMenuTitle">Temporizador</div>
-      <button class="mini-sub-option" data-minutes="15" onclick="setMiniSleepTimer(15)">15 minutos</button>
-      <button class="mini-sub-option" data-minutes="30" onclick="setMiniSleepTimer(30)">30 minutos</button>
-      <button class="mini-sub-option" data-minutes="45" onclick="setMiniSleepTimer(45)">45 minutos</button>
-      <button class="mini-sub-option" data-minutes="60" onclick="setMiniSleepTimer(60)">60 minutos</button>
-      <button class="mini-sub-option" data-minutes="0" onclick="setMiniSleepTimer(0)">Apagado</button>
-    </div>
 
 
   </div>
@@ -7992,6 +7985,11 @@
     }
 
     // Mostrar sección de búsqueda
+    function goBrowseType(type) {
+      showSearchSection();
+      const chip = document.querySelector(`[data-search-type="${type}"]`);
+      if (chip) setSearchTypeFilter(chip, type);
+    }
     function showSearchSection() {
       hideAllSections();
       showBottomNav();
@@ -14743,10 +14741,6 @@
     let _miniSwipeJustFired = false; // Ronda 11: evita que un swipe dispare el tap-pausa
     let _miniTapTimer = null;        // Ronda 12: espera del 2.º toque (doble toque ±10 s)
     let _miniSeekFlashTimer = null;  // Ronda 12: oculta el indicador "+10 s" / "−10 s"
-    let _miniSleepEndAt = 0;         // Ronda 12: timestamp (ms) en que se apaga el vídeo; 0 = apagado
-    let _miniSleepMinutes = 0;       // Ronda 12: duración elegida (15/30/45/60), para marcarla en el menú
-    let _miniSleepTimerId = null;    // Ronda 12: setTimeout del disparo del temporizador
-    let _miniSleepTickId = null;     // Ronda 12: setInterval que refresca la etiqueta de lo que falta
 
     function setupMiniSwipeGestures() {
       const player = document.getElementById('miniPlayer');
@@ -14777,22 +14771,20 @@
       // Ronda 12: doble toque ±10 s — el 1.er toque espera 300 ms por si
       // llega un 2.º toque; si llega, el salto sustituye a la pausa.
       // La guarda anti-swipe (_miniSwipeJustFired) se respeta igual que antes.
-      // Ronda 52: tocar cualquier zona libre del reproductor muestra los controles.
-      player.addEventListener('pointerdown', (event) => {
-        if (event.target.closest('button, input, select, textarea, .mini-tracks-modal, .mini-next-overlay, .player-eps-overlay, .mini-sub-menu')) return;
-        _showMiniControls();
-      }, { passive: true });
+      // Ronda 59: tocar una zona libre alterna los controles (salir/entrar).
       player.addEventListener('click', (event) => {
+        if (event.target === _tapVidRef) return;
         if (event.target.closest('button, input, select, textarea, .mini-tracks-modal, .mini-next-overlay, .player-eps-overlay, .mini-sub-menu')) return;
-        _showMiniControls();
+        _toggleMiniControls();
       });
-      const _tapVid = document.getElementById('miniPlayerVideo');
+      const _tapVidRef = document.getElementById('miniPlayerVideo');
+      const _tapVid = _tapVidRef;
       if (_tapVid && !_tapVid.dataset.tapReady) {
         _tapVid.dataset.tapReady = 'true';
         _tapVid.addEventListener('click', (ev) => {
-          if (_miniSwipeJustFired || !_miniPlayerMini) return;
-          _showMiniControls();
+          if (_miniSwipeJustFired) return;
           if (_miniTapTimer) {
+            _showMiniControls();
             clearTimeout(_miniTapTimer);
             _miniTapTimer = null;
             const rect = _tapVid.getBoundingClientRect();
@@ -14800,6 +14792,7 @@
             seekMiniRelative(dir);
             _showMiniSeekFlash(dir);
           } else {
+            _toggleMiniControls();
             _miniTapTimer = setTimeout(() => { _miniTapTimer = null; }, 300);
           }
         });
@@ -14976,7 +14969,6 @@
       _cancelMiniAutoplay(); // Ronda 14 (F1): sin temporizador colgado al cerrar
       // Ronda 12: salir de PiP, cancelar el temporizador y el tap pendiente.
       _exitMiniPip();
-      _miniSleepEndAt = 0; _miniSleepMinutes = 0; _clearMiniSleepTimers(); updateMiniSleepUI(); closeMiniSleepMenu();
       if (_miniTapTimer) { clearTimeout(_miniTapTimer); _miniTapTimer = null; }
       _closeMiniEpsSheet();
       closeMiniInfoSheet();
@@ -15086,7 +15078,6 @@
       vid.onseeked = () => { const d = document.getElementById('miniDubbedAudio'); if (d && _miniDubActive()) d.currentTime = vid.currentTime; };
       applyMiniSpeed(getMiniSpeed());
       vid.onended = function() {
-        if (_miniSleepEndAt) return;
         let _autoplayOff = false;
         try { _autoplayOff = (readAtenisSettings() || {}).autoplay === false; } catch (e) {}
         if (_miniPlayerEpIdx < eps.length - 1) {
@@ -15112,7 +15103,6 @@
           window._miniNextCountdown = setInterval(function() {
             // Ronda 15 (A2): si se armó el temporizador durante la cuenta
             // atrás, abortarla (el temporizador manda).
-            if (_miniSleepEndAt) { clearInterval(window._miniNextCountdown); window._miniNextCountdown = null; _cancelMiniAutoplay(); return; }
             secs--;
             if (secs <= 0) {
               clearInterval(window._miniNextCountdown);
@@ -15493,6 +15483,11 @@
     }
 
     let _miniControlsTimer = null;
+    function _toggleMiniControls() {
+      const player = document.getElementById('miniPlayer');
+      if (!player) return;
+      player.classList.toggle('controls-hidden');
+    }
     function _showMiniControls() {
       const player = document.getElementById('miniPlayer');
       if (!player) return;
@@ -15728,83 +15723,6 @@
         else vid.webkitSetPresentationMode('picture-in-picture');
       } catch (e) {}
       setTimeout(updateMiniPipBtn, 150);
-    }
-
-    // ── F5: temporizador de apagado ──
-    // Se guarda la hora de fin (timestamp), no un timeout atado al episodio:
-    // al cambiar de episodio _playMiniEp rearma lo que falte.
-    function _miniSleepRemainingMs() {
-      return _miniSleepEndAt ? Math.max(0, _miniSleepEndAt - Date.now()) : 0;
-    }
-    function _clearMiniSleepTimers() {
-      if (_miniSleepTimerId) { clearTimeout(_miniSleepTimerId); _miniSleepTimerId = null; }
-      if (_miniSleepTickId) { clearInterval(_miniSleepTickId); _miniSleepTickId = null; }
-    }
-    function _armMiniSleepTimer() {
-      _clearMiniSleepTimers();
-      if (!_miniSleepEndAt) return;
-      const ms = _miniSleepEndAt - Date.now();
-      if (ms <= 0) { _fireMiniSleepTimer(); return; }
-      _miniSleepTimerId = setTimeout(_fireMiniSleepTimer, ms);
-      _miniSleepTickId = setInterval(updateMiniSleepUI, 20000);
-    }
-    function setMiniSleepTimer(minutes) {
-      minutes = Number(minutes) || 0;
-      if (!minutes) {
-        _miniSleepEndAt = 0;
-        _miniSleepMinutes = 0;
-        _clearMiniSleepTimers();
-      } else {
-        // Ronda 15 (A2): poner el temporizador cancela la cuenta atrás del
-        // autoplay si está corriendo (el tick también aborta, por si acaso).
-        _cancelMiniAutoplay();
-        _miniSleepMinutes = minutes;
-        _miniSleepEndAt = Date.now() + minutes * 60000;
-        _armMiniSleepTimer();
-      }
-      updateMiniSleepUI();
-      closeMiniSleepMenu();
-    }
-    function _fireMiniSleepTimer() {
-      _miniSleepEndAt = 0;
-      _miniSleepMinutes = 0;
-      _clearMiniSleepTimers();
-      _cancelMiniAutoplay(); // Ronda 14 (F1): el apagado cancela el autoplay
-      // Ronda 15 (A7): salir de PiP antes de pausar (si no, el vídeo queda
-      // pausado dentro de la ventana flotante sin forma de reanudarlo).
-      try { _exitMiniPip(); } catch (e) {}
-      const vid = document.getElementById('miniPlayerVideo');
-      if (vid) vid.pause();
-      updateMiniPlayBtn();
-      updateMiniSleepUI();
-      showSettingsMessage('Temporizador: reproducción pausada');
-    }
-    function updateMiniSleepUI() {
-      const ms = _miniSleepRemainingMs();
-      const active = ms > 0;
-      const btn = document.getElementById('miniSleepBtn');
-      if (btn) btn.classList.toggle('sleep-active', active);
-      const badge = document.getElementById('miniSleepBadge');
-      if (badge) {
-        if (active) { badge.style.display = 'flex'; badge.textContent = Math.ceil(ms / 60000) + 'm'; }
-        else badge.style.display = 'none';
-      }
-      const title = document.getElementById('miniSleepMenuTitle');
-      if (title) title.textContent = active ? ('Temporizador · quedan ' + Math.ceil(ms / 60000) + ' min') : 'Temporizador';
-      document.querySelectorAll('#miniSleepMenu .mini-sub-option').forEach(opt => {
-        opt.classList.toggle('active', Number(opt.dataset.minutes || 0) === _miniSleepMinutes);
-      });
-    }
-    function toggleMiniSleepMenu() {
-      const menu = document.getElementById('miniSleepMenu');
-      if (!menu) return;
-      const willOpen = !menu.classList.contains('open');
-      if (willOpen) updateMiniSleepUI();
-      menu.classList.toggle('open', willOpen);
-    }
-    function closeMiniSleepMenu() {
-      const menu = document.getElementById('miniSleepMenu');
-      if (menu) menu.classList.remove('open');
     }
 
     // Atajos de teclado del mini-player (solo cuando está activo).
