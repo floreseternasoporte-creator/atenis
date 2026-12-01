@@ -7,7 +7,14 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <title>Atenis — Planes de suscripción</title>
   <meta name="theme-color" content="#FFFFFF">
-  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="icon" href="atenis-logo.png" type="image/png">
+  <link rel="apple-touch-icon" href="apple-touch-icon.png">
+  <meta property="og:title" content="Atenis">
+  <meta property="og:site_name" content="Atenis">
+  <meta property="og:description" content="Películas y series en Atenis.">
+  <meta property="og:type" content="website">
+  <meta property="og:image" content="https://floreseternasoporte-creator.github.io/netflixcasero/og-image.png">
+  <meta name="twitter:card" content="summary_large_image">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
   <style>
     * {
@@ -42,6 +49,8 @@
       justify-content: space-between;
     }
 
+    .logo { display: inline-flex; align-items: center; gap: 8px; }
+    .logo-img { height: 1.15em; width: auto; display: block; }
     .logo {
       font-size: 22px;
       font-weight: 700;
@@ -591,7 +600,7 @@
 
   <!-- Header -->
   <header class="header">
-    <a href="index.html" class="logo">Atenis</a>
+    <a href="index.html" class="logo"><img class="logo-img" src="atenis-logo.png" alt="">Atenis</a>
     <div class="header-actions">
       <a href="login.html" class="header-btn outline">Iniciar sesión</a>
       <a href="login.html?tab=register" class="header-btn solid">Comenzar gratis</a>
