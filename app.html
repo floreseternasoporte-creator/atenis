@@ -10345,6 +10345,22 @@
       showLiveNotification(checked ? 'Notificaciones de estrenos activadas.' : 'Notificaciones de estrenos desactivadas.');
     }
 
+    // Ronda 69: con «Recordatorios» encendido, una vez por sesión se
+    // recuerda el título que quedó a medias.
+    function _checkContinueReminder() {
+      try {
+        if ((readAtenisSettings() || {}).notifReminders !== true) return;
+        if (sessionStorage.getItem('atenis_continue_reminder')) return;
+        const item = readAtenisHistory().find(h => {
+          const pct = Number(h.progress) || 0;
+          return h && seriesDatabase[h.seriesId] && pct >= 3 && pct < 95;
+        });
+        if (!item) return;
+        sessionStorage.setItem('atenis_continue_reminder', '1');
+        const series = seriesDatabase[item.seriesId];
+        showSettingsMessage('Continúa donde lo dejaste: ' + (series.spanishTitle || series.title || ''));
+      } catch (e) {}
+    }
     function handleRemindersNotif(checked) {
       const settings = readAtenisSettings();
       settings.notifReminders = checked;
@@ -11148,6 +11164,7 @@
       renderFlavorsGrid();
       renderMyListCarousel();
       _checkReleaseNotifications();
+      _checkContinueReminder();
     }
 
     function _parseReleaseDate(releaseDateValue) {
@@ -11694,6 +11711,7 @@
     function playDetailTrailer() {
       const series = _detailSeriesId && seriesDatabase[_detailSeriesId];
       if (!series || !series.trailer) return;
+      if (_wifiGateBlocks()) { showSettingsMessage('Solo WiFi activado: conéctate a WiFi para ver.'); return; }
       _stopDetailTrailer();
       const player = document.getElementById('miniPlayer');
       const vid = document.getElementById('miniPlayerVideo');
@@ -14952,6 +14970,8 @@
     function showMiniPlayer(miniId, epIdx, startTime) {
       const mini = seriesDatabase[miniId];
       if (!mini) return;
+      // Ronda 69: «Solo WiFi» vale venga de donde venga el toque.
+      if (_wifiGateBlocks()) { showSettingsMessage('Solo WiFi activado: conéctate a WiFi para ver.'); return; }
       // Ronda 34: el video no se reproduce antes de su fecha de estreno,
       // venga de donde venga el toque (detalle, hero o Continuar Viendo).
       if (mini.releaseDate && !isMovieAvailable(mini)) { showLockedMessage(mini); return; }
