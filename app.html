@@ -6373,16 +6373,6 @@
               <span class="toggle-slider"></span>
             </label>
           </div>
-          <div class="setting-item">
-            <div class="setting-info">
-              <div class="setting-name">Transmisiones en vivo</div>
-              <div class="setting-description">Avisar al iniciar una transmisión</div>
-            </div>
-            <label class="toggle-switch">
-              <input type="checkbox" id="liveNotifToggle" onchange="handleLiveNotifToggle(this.checked)">
-              <span class="toggle-slider"></span>
-            </label>
-          </div>
         </div>
       </div>
     </div>
@@ -9293,6 +9283,31 @@
         localStorage.setItem(_notifyKey(), JSON.stringify(arr));
       } catch (e) {}
     }
+    // Ronda 68: el aviso se cumple de verdad. Cuando el título ya se puede
+    // ver, se anuncia una sola vez y el aviso se retira de la lista.
+    const _announcedReleases = new Set();
+    function _checkReleaseNotifications() {
+      let arr;
+      try { arr = JSON.parse(localStorage.getItem(_notifyKey()) || '[]'); } catch (e) { return; }
+      if (!Array.isArray(arr) || !arr.length) return;
+      try { if ((readAtenisSettings() || {}).notifNewReleases === false) return; } catch (e) {}
+      arr.slice().forEach(seriesId => {
+        if (_announcedReleases.has(seriesId)) return;
+        const series = seriesDatabase[seriesId];
+        if (!series || !isPublishedTitle(series)) return;
+        const playable = (series.episodes || []).some(ep => ep && ep.videoUrl);
+        if (!playable || !isMovieAvailable(series)) return;
+        _announcedReleases.add(seriesId);
+        setReleaseNotified(seriesId, false);
+        const title = series.spanishTitle || series.title || 'Un título';
+        showSettingsMessage('Ya está disponible: ' + title);
+        try {
+          if ('Notification' in window && Notification.permission === 'granted') {
+            new Notification('Atenis', { body: 'Ya está disponible: ' + title });
+          }
+        } catch (e) {}
+      });
+    }
 
     function readMyListStorage() {
       try {
@@ -9450,7 +9465,7 @@
       historyContent.innerHTML = '';
       historyEmpty.classList.add('hidden');
       
-      setTimeout(() => {
+      {
         const history = readAtenisHistory();
         historyLoading.classList.add('hidden');
         
@@ -9467,7 +9482,7 @@
         historyEmpty.classList.toggle('hidden', rendered > 0);
         const actions = document.getElementById('historyActions');
         if (actions) actions.style.display = rendered > 0 ? '' : 'none';
-      }, 500);
+      }
     }
 
     // Crear item de historial
@@ -10337,36 +10352,14 @@
       showLiveNotification(checked ? 'Recordatorios activados.' : 'Recordatorios desactivados.');
     }
 
-    function handleLiveNotifToggle(checked) {
-      if (checked) {
-        if ('Notification' in window) {
-          Notification.requestPermission().then(permission => {
-            if (permission === 'granted') {
-              isNotificationEnabled = true;
-              try { localStorage.setItem(atenisUserKey('live_notifications_enabled'), 'true'); } catch (e) {}
-              showLiveNotification('Notificaciones en vivo activadas.');
-            } else {
-              document.getElementById('liveNotifToggle').checked = false;
-              showLiveNotification('Permiso denegado. Activa las notificaciones en ajustes del navegador.');
-            }
-          });
-        }
-      } else {
-        isNotificationEnabled = false;
-        localStorage.setItem('live_notifications_enabled', 'false');
-        showLiveNotification('Notificaciones en vivo desactivadas.');
-      }
-    }
 
     // Cargar estados guardados de notificaciones
     function loadNotificationStates() {
       const settings = readAtenisSettings();
       const newRelEl = document.getElementById('newReleasesNotif');
       const remEl = document.getElementById('remindersNotif');
-      const liveEl = document.getElementById('liveNotifToggle');
       if (newRelEl) newRelEl.checked = settings.notifNewReleases || false;
       if (remEl) remEl.checked = settings.notifReminders || false;
-      if (liveEl) liveEl.checked = localStorage.getItem('live_notifications_enabled') === 'true';
     }
 
     // Restablecer ajustes
@@ -11154,6 +11147,7 @@
       renderTrendingNumbered();
       renderFlavorsGrid();
       renderMyListCarousel();
+      _checkReleaseNotifications();
     }
 
     function _parseReleaseDate(releaseDateValue) {
@@ -15784,11 +15778,13 @@
     }
 
     function nextMiniEpisode() {
+      if (_miniTrailerMode) return;
       const eps = (_miniPlayerMini && _miniPlayerMini.episodes) || [];
       if (_miniPlayerEpIdx < eps.length - 1) _playMiniEp(_miniPlayerEpIdx + 1);
     }
 
     function prevMiniEpisode() {
+      if (_miniTrailerMode) return;
       if (_miniPlayerEpIdx > 0) _playMiniEp(_miniPlayerEpIdx - 1);
     }
 
