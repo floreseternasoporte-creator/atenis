@@ -5630,7 +5630,7 @@
     }
 
   </style>
-  <link rel="stylesheet" href="uber-theme.css?v=47">
+  <link rel="stylesheet" href="uber-theme.css?v=48">
 </head>
 <body>
   <div id="google_translate_element" style="display: none;"></div>
@@ -7889,6 +7889,20 @@
       nav.addEventListener('click', () => setTimeout(pin, 60));
       setInterval(pin, 1000);
       pin();
+    })();
+    // Ronda 66: sobre el héroe del inicio el tema va oscuro (sin velo blanco).
+    (function syncThemeColor() {
+      function sync() {
+        if (typeof _setThemeColor !== 'function') return;
+        const detail = document.getElementById('detailView');
+        if (detail && detail.classList.contains('active')) { _setThemeColor('#000000'); return; }
+        const anySection = document.querySelector('.search-section.active, .settings-section.active, .history-section.active');
+        if (anySection) { _setThemeColor('#FFFFFF'); return; }
+        _setThemeColor(window.scrollY < 160 ? '#000000' : '#FFFFFF');
+      }
+      window.addEventListener('scroll', sync, { passive: true });
+      setInterval(sync, 800);
+      sync();
     })();
     // Ronda 60: al bajar se oculta la barra; al subir (o llegar arriba) aparece.
     (function initBottomNavScroll() {
@@ -11420,9 +11434,14 @@
         .map(n => ({ n, name: t('detail_season') + ' ' + n, episodes: map[n] }));
     }
 
+    function _setThemeColor(color) {
+      const meta = document.querySelector('meta[name="theme-color"]');
+      if (meta && meta.getAttribute('content') !== color) meta.setAttribute('content', color);
+    }
     function openDetailView(seriesId) {
       const series = seriesDatabase[seriesId];
       if (!series) return;
+      _setThemeColor('#000000');
       _detailSeriesId = seriesId;
       // Ronda 16: abrir en la temporada donde va el usuario.
       _detailSeasonIdx = 0;
@@ -11824,6 +11843,7 @@
       }
       document.body.classList.remove('detail-open');
       _detailSeriesId = null;
+      _setThemeColor('#FFFFFF');
       showBottomNav();
     }
 

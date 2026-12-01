@@ -3975,3 +3975,7 @@ body.settings-open .bottom-nav { display: flex !important; }
   box-shadow: none !important;
 }
 .home-access-row { padding-top: calc(12px + env(safe-area-inset-top, 0px)) !important; }
+
+
+/* Ronda 66: sin velo blanco en los bordes de scroll */
+.detail-view, .search-section, .settings-section, .history-section { scroll-edge-effect: none; }
