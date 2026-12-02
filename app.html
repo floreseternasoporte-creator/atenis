@@ -11183,6 +11183,7 @@
       renderMyListCarousel();
       _checkReleaseNotifications();
       _checkContinueReminder();
+      _resumePendingUploads();
     }
 
     function _parseReleaseDate(releaseDateValue) {
@@ -11488,13 +11489,14 @@
               usedFlat.add(fi);
               cursor = Math.max(cursor, fi + 1);
               return { ...ep, _flatIdx: fi };
-            })
+            }).filter(ep => ep.videoUrl)
           };
         });
       }
       const eps = series.episodes || [];
       const map = {};
       eps.forEach((ep, flatIdx) => {
+        if (!ep || !ep.videoUrl) return;
         const s = Math.max(1, parseInt(ep.season, 10) || 1);
         if (!map[s]) map[s] = [];
         map[s].push({ ...ep, _flatIdx: flatIdx });
@@ -13514,21 +13516,40 @@
 
       if (prog)  prog.classList.remove('hidden');
       if (label) label.textContent = t('uploading');
-      if (_miniEditEpisodes[idx]) _miniEditEpisodes[idx].uploading = true; // Ronda 15 C1
+      const _epObj = _miniEditEpisodes[idx];
+      if (_epObj) {
+        _epObj.uploading = true; _epObj.uploadPaused = false;
+        if (_epObj.id === undefined || _epObj.id === null || _epObj.id === '') _epObj.id = 'ep-' + Date.now().toString(36) + '-' + idx + '-' + Math.random().toString(36).slice(2, 6);
+      }
+      const _epTitleEl = document.getElementById('meditEpTitle_' + idx);
+      const _epSeasonEl = document.getElementById('meditEpSeason_' + idx);
+      const _epReleaseEl = document.getElementById('meditEpRelease_' + idx);
+      const session = _startUploadSession(file,
+        { key: 'edit:' + _miniEditId + ':' + (_epObj ? _epObj.id : idx), seriesId: _miniEditId, episodeId: _epObj ? _epObj.id : '', node: _miniEditNode },
+        { title: (_epTitleEl && _epTitleEl.value.trim()) || (_epObj && _epObj.title) || '', season: Math.max(1, parseInt(_epSeasonEl ? _epSeasonEl.value : '1', 10) || 1), releaseDate: (_epReleaseEl && _epReleaseEl.value) || '' });
+      if (_epObj) _epObj.uploadSessionId = session.id;
+      _idbPutFile(session.id, file);
+      _markUploadActive(session.id, true);
 
       try {
         const url = await uploadToCloudinary(file, pct => {
           if (fill) fill.style.width = pct + '%';
-        }, true);
+          session.progress = pct; _upsertUploadSession(session);
+        }, true, session);
         _miniEditEpisodes[idx].videoUrl = url;
-        if (_miniEditEpisodes[idx]) { _miniEditEpisodes[idx].uploadError = false; _miniEditEpisodes[idx].uploading = false; } // Ronda 15 C1
+        if (_miniEditEpisodes[idx]) { _miniEditEpisodes[idx].uploadError = false; _miniEditEpisodes[idx].uploading = false; _miniEditEpisodes[idx].uploadPaused = false; }
+        await _applyUploadToCatalog(session, url);
+        _removeUploadSession(session.id);
+        _idbDeleteFile(session.id);
         if (label) label.textContent = '✓ ' + t('upload_done');
         if (area)  area.classList.add('ok');
         if (fill)  fill.style.width = '100%';
       } catch (err) {
-        if (label) label.textContent = t('upload_error') + ': ' + err.message;
-        if (_miniEditEpisodes[idx]) { _miniEditEpisodes[idx].uploadError = true; _miniEditEpisodes[idx].uploading = false; } // Ronda 15 C1
+        if (label) label.textContent = 'Pausado. Toca para continuar';
+        if (_miniEditEpisodes[idx]) { _miniEditEpisodes[idx].uploadError = false; _miniEditEpisodes[idx].uploading = false; _miniEditEpisodes[idx].uploadPaused = true; }
         console.error('Episode video upload error:', err);
+      } finally {
+        _markUploadActive(session.id, false);
       }
     }
 
@@ -13722,12 +13743,9 @@
           alert('No se puede guardar: ' + failedEditEps.length + ' episodio(s) fallaron al subir. Vuelve a subirlos e inténtalo de nuevo.');
           return;
         }
-        // Ronda 15 C1: no guardar mientras un episodio se está subiendo (se perdería).
+        // Ronda 76: guardar ya no cancela la subida; el episodio queda
+        // pendiente y se completa solo al terminar de subir.
         const uploadingEditEps = _miniEditEpisodes.filter(ep => ep && ep.uploading);
-        if (uploadingEditEps.length) {
-          alert('Espera a que terminen de subir los episodios antes de publicar.');
-          return;
-        }
         // Ronda 15 C5: no guardar mientras la portada o el backdrop se están subiendo.
         const uploadingEditCovers = Object.keys(_miniEditCoverUploading).filter(k => _miniEditCoverUploading[k]);
         if (uploadingEditCovers.length) {
@@ -13780,8 +13798,9 @@
           if (!ep.thumbnail) ep.thumbnail = posterOrig;
         });
 
-        // Ronda 31: fuera episodios sin video (quedaban guardados y rompían el reproductor).
-        _miniEditEpisodes = _miniEditEpisodes.filter(ep => ep && ep.videoUrl);
+        // Ronda 31: fuera episodios sin video, salvo los que están subiendo.
+        _miniEditEpisodes = _miniEditEpisodes.filter(ep => ep && (ep.videoUrl || ep.uploadSessionId));
+        _miniEditEpisodes.forEach(ep => { ep.uploadStatus = ep.videoUrl ? '' : 'uploading'; if (ep.videoUrl) ep.uploadSessionId = ''; });
         // Reconstruir seasons desde episodes (igual que al publicar).
         const editSeasonsMap = {};
         _miniEditEpisodes.forEach((ep, flatIdx) => {
@@ -13844,7 +13863,7 @@
         renderCatalogSections();
         buildFeaturedHero();
         loadAdminSeries();
-        showSettingsMessage(t('save_changes') + ' ✓');
+        showSettingsMessage(uploadingEditEps.length ? 'Guardado. La subida sigue en curso.' : t('save_changes') + ' ✓');
       } catch (err) {
         console.error('Error saving edit:', err);
         alert('Error: ' + err.message);
@@ -14439,22 +14458,38 @@
       }
 
       const _epRef = miniUploadData.episodes.find(e => e.id === idx);
-      if (_epRef) _epRef.uploading = true;
+      if (_epRef) { _epRef.uploading = true; _epRef.uploadPaused = false; }
       area.classList.remove('done', 'error');
       area.classList.add('uploading');
       area.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Subiendo... 0%';
       progWrap.style.display = 'block';
       progFill.style.width = '0%';
       if (status) { status.style.display = 'none'; status.textContent = ''; }
+      if (!miniUploadData.draftId) miniUploadData.draftId = 'serie-' + Date.now() + '-' + Math.random().toString(36).slice(2, 7);
+      if (_epRef && !_epRef.savedEpisodeId) _epRef.savedEpisodeId = 'ep-' + Date.now().toString(36) + '-' + idx + '-' + Math.random().toString(36).slice(2, 6);
+      const _epTitleEl = document.getElementById('miniEpTitle' + idx);
+      const _epSeasonEl = document.getElementById('miniEpSeason' + idx);
+      const _epReleaseEl = document.getElementById('miniEpRelease' + idx);
+      const session = _startUploadSession(file,
+        { key: 'create:' + idx, seriesId: miniUploadData.draftId, episodeId: _epRef ? _epRef.savedEpisodeId : '', node: 'catalog' },
+        { title: (_epTitleEl && _epTitleEl.value.trim()) || '', season: Math.max(1, parseInt(_epSeasonEl ? _epSeasonEl.value : '1', 10) || 1), releaseDate: (_epReleaseEl && _epReleaseEl.value) || '' });
+      if (_epRef) _epRef.uploadSessionId = session.id;
+      _idbPutFile(session.id, file);
+      _markUploadActive(session.id, true);
+      _ensureCreateDraftSaved();
 
       try {
         const url = await uploadToCloudinary(file, pct => {
           progFill.style.width = pct + '%';
           area.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Subiendo... ' + pct + '%';
-        }, true);
+          session.progress = pct; _upsertUploadSession(session);
+        }, true, session);
 
         const ep = miniUploadData.episodes.find(e => e.id === idx);
-        if (ep) { ep.videoUrl = url; ep.uploadError = false; ep.uploading = false; }
+        if (ep) { ep.videoUrl = url; ep.uploadError = false; ep.uploading = false; ep.uploadPaused = false; }
+        await _applyUploadToCatalog(session, url);
+        _removeUploadSession(session.id);
+        _idbDeleteFile(session.id);
         const probe = document.createElement('video');
         probe.preload = 'metadata';
         probe.onloadedmetadata = () => updateManualSubtitleDurations(idx, probe.duration);
@@ -14468,12 +14503,14 @@
       } catch (err) {
         area.classList.remove('uploading');
         area.classList.add('error');
-        area.innerHTML = '<i class="fas fa-exclamation-circle"></i> Error al subir';
+        area.innerHTML = '<i class="fas fa-pause-circle"></i> Pausado. Toca para continuar';
         if (status) { status.style.display = 'block'; status.style.color = '#ff4444'; status.textContent = err.message; }
         const epErr = miniUploadData.episodes.find(e => e.id === idx);
-        if (epErr) { epErr.uploadError = true; epErr.uploading = false; }
-        input.value = ''; // Permite re-elegir el MISMO archivo y reintentar.
+        if (epErr) { epErr.uploadError = false; epErr.uploading = false; epErr.uploadPaused = true; }
+        input.value = ''; // Permite re-elegir el MISMO archivo y continuar.
         console.error('Video upload error:', err);
+      } finally {
+        _markUploadActive(session.id, false);
       }
     }
 
@@ -14490,6 +14527,184 @@
     function _awsStorageReady() {
       const aws = _storageConfig.aws || {};
       return _storageConfig.provider === 'aws' && !!aws.presignEndpoint && !!aws.publicBaseUrl;
+    }
+
+    // Ronda 76: sesiones de subida que sobreviven a guardar el borrador,
+    // salir del editor o cerrar la app. El progreso por partes vive en
+    // localStorage y el archivo se intenta guardar en IndexedDB para
+    // reanudar sin volver a elegirlo.
+    const _uploadSessionsKey = 'atenis_upload_sessions';
+    const _activeUploadSessions = new Set();
+    const _resumeAttempted = new Set();
+    function _loadUploadSessions() {
+      try { const v = JSON.parse(localStorage.getItem(_uploadSessionsKey) || '[]'); return Array.isArray(v) ? v : []; } catch (e) { return []; }
+    }
+    function _saveUploadSessions(list) {
+      try { localStorage.setItem(_uploadSessionsKey, JSON.stringify(list)); } catch (e) {}
+    }
+    function _upsertUploadSession(session) {
+      const list = _loadUploadSessions();
+      const i = list.findIndex(x => x.id === session.id);
+      if (i >= 0) list[i] = session; else list.push(session);
+      _saveUploadSessions(list);
+    }
+    function _removeUploadSession(id) {
+      _saveUploadSessions(_loadUploadSessions().filter(x => x.id !== id));
+    }
+    function _fileFingerprint(file) {
+      return [file.name || '', file.size || 0, file.lastModified || 0, file.type || ''].join('|');
+    }
+    function _markUploadActive(id, on) {
+      if (on) _activeUploadSessions.add(id); else _activeUploadSessions.delete(id);
+    }
+    function _startUploadSession(file, target, episodeMeta) {
+      const fp = _fileFingerprint(file);
+      const existing = _loadUploadSessions().find(x => x.fingerprint === fp && x.targetKey === target.key);
+      if (existing) {
+        existing.status = 'uploading';
+        existing.seriesId = target.seriesId || existing.seriesId;
+        existing.episodeId = target.episodeId || existing.episodeId;
+        existing.node = target.node || existing.node;
+        existing.episodeMeta = episodeMeta || existing.episodeMeta;
+        _upsertUploadSession(existing);
+        return existing;
+      }
+      const session = {
+        id: 'up-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 8),
+        fingerprint: fp, fileName: file.name || 'video', size: file.size || 0, type: file.type || '',
+        targetKey: target.key, seriesId: target.seriesId || '', episodeId: target.episodeId || '',
+        node: target.node || 'catalog', episodeMeta: episodeMeta || {},
+        parts: [], progress: 0, status: 'uploading', createdAt: Date.now()
+      };
+      _upsertUploadSession(session);
+      return session;
+    }
+    function _idbOpen() {
+      return new Promise((resolve, reject) => {
+        if (typeof indexedDB === 'undefined') { reject(new Error('sin IndexedDB')); return; }
+        const req = indexedDB.open('atenis-uploads', 1);
+        req.onupgradeneeded = () => { req.result.createObjectStore('files'); };
+        req.onsuccess = () => resolve(req.result);
+        req.onerror = () => reject(req.error);
+      });
+    }
+    async function _idbPutFile(id, file) {
+      try {
+        const db = await _idbOpen();
+        await new Promise((resolve, reject) => {
+          const tx = db.transaction('files', 'readwrite');
+          tx.objectStore('files').put(file, id);
+          tx.oncomplete = resolve; tx.onerror = () => reject(tx.error);
+        });
+        db.close();
+      } catch (e) {}
+    }
+    async function _idbGetFile(id) {
+      try {
+        const db = await _idbOpen();
+        const file = await new Promise((resolve, reject) => {
+          const req = db.transaction('files', 'readonly').objectStore('files').get(id);
+          req.onsuccess = () => resolve(req.result || null);
+          req.onerror = () => reject(req.error);
+        });
+        db.close();
+        return file;
+      } catch (e) { return null; }
+    }
+    async function _idbDeleteFile(id) {
+      try {
+        const db = await _idbOpen();
+        await new Promise((resolve) => {
+          const tx = db.transaction('files', 'readwrite');
+          tx.objectStore('files').delete(id);
+          tx.oncomplete = resolve; tx.onerror = resolve;
+        });
+        db.close();
+      } catch (e) {}
+    }
+    function _rebuildSeasonsFromEpisodes(episodes) {
+      const map = {};
+      (episodes || []).forEach((ep, flatIdx) => {
+        const n = Math.max(1, parseInt(ep.season, 10) || 1);
+        ep.season = n;
+        if (!map[n]) map[n] = [];
+        map[n].push({ ...ep, _flatIdx: flatIdx });
+      });
+      return Object.keys(map).map(Number).sort((a, b) => a - b)
+        .map(n => ({ n, name: `${t('detail_season')} ${n}`, episodes: map[n] }));
+    }
+    async function _applyUploadToCatalog(session, url) {
+      if (!session || !session.seriesId) return;
+      const node = session.node || 'catalog';
+      const snap = await database.ref(node + '/' + session.seriesId).once('value');
+      const data = snap.val();
+      if (!data) return;
+      const eps = Array.isArray(data.episodes) ? data.episodes : [];
+      let ep = eps.find(e => e && (e.id === session.episodeId || e.uploadSessionId === session.id));
+      if (!ep) {
+        const meta = session.episodeMeta || {};
+        ep = { id: session.episodeId, title: meta.title || 'Episodio', season: meta.season || 1, releaseDate: meta.releaseDate || '', thumbnail: data.poster || '', subtitles: {} };
+        eps.push(ep);
+      }
+      ep.videoUrl = url;
+      delete ep.uploadSessionId;
+      delete ep.uploadStatus;
+      const seasons = _rebuildSeasonsFromEpisodes(eps);
+      await database.ref(node + '/' + session.seriesId).update({ episodes: eps, seasons, updatedAt: Date.now() });
+      if (seriesDatabase[session.seriesId]) seriesDatabase[session.seriesId] = { ...seriesDatabase[session.seriesId], episodes: eps, seasons };
+      renderCatalogSections();
+      loadAdminSeries();
+    }
+    async function _runUploadSession(session, file) {
+      if (_activeUploadSessions.has(session.id)) return;
+      _markUploadActive(session.id, true);
+      session.status = 'uploading';
+      _upsertUploadSession(session);
+      try {
+        const url = await uploadToCloudinary(file, pct => { session.progress = pct; _upsertUploadSession(session); }, true, session);
+        await _applyUploadToCatalog(session, url);
+        _removeUploadSession(session.id);
+        _idbDeleteFile(session.id);
+        showSettingsMessage('Subida lista: ' + (session.fileName || 'video'));
+      } catch (err) {
+        session.status = 'paused';
+        session.error = err.message || '';
+        _upsertUploadSession(session);
+      } finally {
+        _markUploadActive(session.id, false);
+      }
+    }
+    async function _resumePendingUploads() {
+      if (!isSeriesAdmin()) return;
+      const sessions = _loadUploadSessions();
+      for (const session of sessions) {
+        if (_activeUploadSessions.has(session.id) || _resumeAttempted.has(session.id)) continue;
+        _resumeAttempted.add(session.id);
+        const file = await _idbGetFile(session.id);
+        if (file && _fileFingerprint(file) === session.fingerprint) {
+          _runUploadSession(session, file);
+        } else {
+          session.status = 'needs-file';
+          _upsertUploadSession(session);
+        }
+      }
+    }
+    function _resumeUploadWithFile(sessionId, file) {
+      if (!file) return;
+      const session = _loadUploadSessions().find(x => x.id === sessionId);
+      if (!session) return;
+      if (_fileFingerprint(file) !== session.fingerprint) {
+        alert('Ese no es el mismo archivo. Elige el video original para continuar donde iba la subida.');
+        return;
+      }
+      _idbPutFile(session.id, file);
+      _runUploadSession(session, file);
+      setTimeout(loadAdminSeries, 600);
+    }
+    function _ensureCreateDraftSaved() {
+      const titleEl = document.getElementById('miniTitleInput');
+      if (!titleEl || !titleEl.value.trim() || saveSeries._saving) return;
+      saveSeries(true, { keepOpen: true, silent: true }).catch(() => {});
     }
 
     async function _uploadToCloudinary(file, onProgress, isVideo) {
@@ -14560,32 +14775,52 @@
       });
     }
 
-    async function _uploadToAwsMultipart(aws, user, file, onProgress) {
-      const created = await _presignPost(aws, user, {
-        action: 'createMultipart',
-        fileName: file.name || 'media',
-        contentType: file.type || 'application/octet-stream',
-        size: file.size || 0,
-        kind: 'video'
-      });
-      const uploadId = created.uploadId;
-      const key = created.key;
-      const publicUrl = created.publicUrl;
-      const partSize = created.partSize || 16 * 1024 * 1024;
-      if (!uploadId || !key || !publicUrl) throw new Error('AWS no preparó la subida por partes.');
+    async function _uploadToAwsMultipart(aws, user, file, onProgress, session) {
+      let uploadId = session && session.uploadId;
+      let key = session && session.key;
+      let partSize = session && session.partSize;
+      let publicUrl = session && session.publicUrl;
+      if (!uploadId || !key || !partSize) {
+        const created = await _presignPost(aws, user, {
+          action: 'createMultipart',
+          fileName: file.name || 'media',
+          contentType: file.type || 'application/octet-stream',
+          size: file.size || 0,
+          kind: 'video'
+        });
+        uploadId = created.uploadId;
+        key = created.key;
+        publicUrl = created.publicUrl;
+        partSize = created.partSize || 16 * 1024 * 1024;
+        if (!uploadId || !key || !publicUrl) throw new Error('AWS no preparó la subida por partes.');
+        if (session) {
+          session.uploadId = uploadId; session.key = key; session.partSize = partSize; session.publicUrl = publicUrl;
+          _upsertUploadSession(session);
+        }
+      }
       const publicBase = String(aws.publicBaseUrl || '').replace(/\/$/, '');
       if (publicBase && !String(publicUrl).startsWith(publicBase + '/')) {
         throw new Error('La URL pública de AWS no coincide con el dominio configurado.');
       }
       const totalParts = Math.ceil(file.size / partSize);
       const parts = new Array(totalParts);
-      const partLoaded = new Array(totalParts).fill(0);
-      let uploaded = 0;
+      ((session && session.parts) || []).forEach(part => {
+        if (part && part.partNumber >= 1 && part.partNumber <= totalParts && part.etag) parts[part.partNumber - 1] = part;
+      });
+      const partBytes = i => Math.min(partSize, file.size - i * partSize);
+      const partLoaded = parts.map((part, i) => part ? partBytes(i) : 0);
+      let uploaded = partLoaded.reduce((a, b) => a + b, 0);
       let nextPart = 0;
-      const report = () => { if (onProgress) onProgress(Math.min(99, Math.round(uploaded / file.size * 100))); };
+      const report = () => {
+        const pct = Math.min(99, Math.round(uploaded / file.size * 100));
+        if (session) { session.progress = pct; }
+        if (onProgress) onProgress(pct);
+      };
+      report();
       async function worker() {
         while (nextPart < totalParts) {
           const i = nextPart++;
+          if (parts[i]) continue;
           const blob = file.slice(i * partSize, Math.min(file.size, (i + 1) * partSize));
           let lastErr = null;
           for (let attempt = 0; attempt < 3; attempt++) {
@@ -14598,8 +14833,9 @@
               });
               uploaded += blob.size - partLoaded[i];
               partLoaded[i] = blob.size;
-              report();
               parts[i] = { partNumber: i + 1, etag };
+              if (session) { session.parts = parts.filter(Boolean); _upsertUploadSession(session); }
+              report();
               lastErr = null;
               break;
             } catch (err) {
@@ -14616,23 +14852,25 @@
         const results = await Promise.allSettled([worker(), worker(), worker()]);
         const failed = results.find(r => r.status === 'rejected');
         if (failed) throw failed.reason;
-        const done = await _presignPost(aws, user, { action: 'completeMultipart', key, uploadId, parts });
+        const done = await _presignPost(aws, user, { action: 'completeMultipart', key, uploadId, parts: parts.filter(Boolean) });
         if (onProgress) onProgress(100);
         return done.publicUrl || publicUrl;
       } catch (err) {
-        try { await _presignPost(aws, user, { action: 'abortMultipart', key, uploadId }); } catch (e) {}
+        // Ronda 76: no abortar. Las partes ya subidas quedan en S3 y la
+        // sesión guardada permite continuar donde iba.
+        if (session) { session.status = 'paused'; session.parts = parts.filter(Boolean); _upsertUploadSession(session); }
         throw err;
       }
     }
 
-    async function _uploadToAwsS3(file, onProgress, isVideo) {
+    async function _uploadToAwsS3(file, onProgress, isVideo, session) {
       const aws = _storageConfig.aws || {};
       const user = (typeof auth !== 'undefined' && auth && auth.currentUser) || currentFirebaseUser;
       if (!user || typeof user.getIdToken !== 'function') {
         throw new Error('Inicia sesión como administrador para subir a AWS.');
       }
-      if (isVideo && file.size > 100 * 1024 * 1024) {
-        return _uploadToAwsMultipart(aws, user, file, onProgress);
+      if (isVideo) {
+        return _uploadToAwsMultipart(aws, user, file, onProgress, session);
       }
       const presign = await _presignPost(aws, user, {
         fileName: file.name || 'media',
@@ -14675,10 +14913,10 @@
       });
     }
 
-    async function uploadMediaFile(file, onProgress, isVideo) {
+    async function uploadMediaFile(file, onProgress, isVideo, session) {
       if (_awsStorageReady()) {
         try {
-          return await _uploadToAwsS3(file, onProgress, isVideo);
+          return await _uploadToAwsS3(file, onProgress, isVideo, session);
         } catch (err) {
           const aws = _storageConfig.aws || {};
           if (!aws.fallbackToCloudinary) throw err;
@@ -14689,13 +14927,13 @@
     }
 
     // Nombre histórico usado por las pantallas de Admin.
-    async function uploadToCloudinary(file, onProgress, isVideo) {
-      return uploadMediaFile(file, onProgress, isVideo);
+    async function uploadToCloudinary(file, onProgress, isVideo, session) {
+      return uploadMediaFile(file, onProgress, isVideo, session);
     }
 
     // ── Publicar una serie en Firebase ────────────────────────────────────────
 
-    async function saveSeries(asDraft) {
+    async function saveSeries(asDraft, opts = {}) {
       if (!isSeriesAdmin()) return;
       const title = document.getElementById('miniTitleInput').value.trim();
       if (!title) {
@@ -14716,13 +14954,15 @@
       }
 
       const failedEps = miniUploadData.episodes.filter(e => e.uploadError);
-      if (failedEps.length) {
+      if (failedEps.length && !wantDraft) {
         alert('No se puede publicar: los episodios ' + failedEps.map(e => e.id).join(', ') + ' fallaron al subir. Vuelve a subirlos e inténtalo de nuevo.');
         return;
       }
-      // Ronda 11: no publicar mientras un episodio se está subiendo (se perdería).
+      // Ronda 76: publicar espera a la subida; guardar borrador no la
+      // cancela: el borrador queda con el episodio pendiente y el
+      // archivo sigue subiendo hasta completar el borrador solo.
       const uploadingEps = miniUploadData.episodes.filter(e => e.uploading);
-      if (uploadingEps.length) {
+      if (uploadingEps.length && !wantDraft) {
         alert('Espera a que terminen de subir los episodios antes de publicar.');
         return;
       }
@@ -14748,7 +14988,8 @@
       }
 
       try {
-        const id = 'serie-' + Date.now() + '-' + Math.random().toString(36).slice(2, 7);
+        const id = miniUploadData.draftId || ('serie-' + Date.now() + '-' + Math.random().toString(36).slice(2, 7));
+        miniUploadData.draftId = id;
         const genre    = document.getElementById('miniGenreInput').value;
         const year     = document.getElementById('miniYearInput').value;
         const descEs   = document.getElementById('miniDescInput').value.trim();
@@ -14772,17 +15013,20 @@
         const durationEl = document.getElementById('miniDurationInput');
         const contentDuration = durationEl ? durationEl.value.trim() : '';
         const episodes = miniUploadData.episodes
-          .filter(e => e.videoUrl)
+          .filter(e => e.videoUrl || e.uploadSessionId)
           .map((e, i) => {
             const titleEl = document.getElementById('miniEpTitle' + e.id);
             const seasonEl = document.getElementById('miniEpSeason' + e.id);
             const seasonNum = Math.max(1, parseInt(seasonEl ? seasonEl.value : '1', 10) || 1);
             const releaseEl = document.getElementById('miniEpRelease' + e.id);
+            if (!e.savedEpisodeId) e.savedEpisodeId = 'ep-' + Date.now().toString(36) + '-' + i + '-' + Math.random().toString(36).slice(2, 6);
             return {
               // Ronda 11: id estable, no posicional (ver saveSeriesEdit).
-              id:        'ep-' + Date.now().toString(36) + '-' + i + '-' + Math.random().toString(36).slice(2, 6),
+              id:        e.savedEpisodeId,
               title:     (titleEl ? titleEl.value.trim() : '') || `${t('ep_label')} ${i + 1}`,
-              videoUrl:  e.videoUrl,
+              videoUrl:  e.videoUrl || '',
+              uploadSessionId: e.videoUrl ? '' : (e.uploadSessionId || ''),
+              uploadStatus: e.videoUrl ? '' : 'uploading',
               thumbnail: posterOrig,
               season:    seasonNum,
               releaseDate: contentType === 'tv' ? ((releaseEl && releaseEl.value) || '') : '',
@@ -14844,14 +15088,16 @@
 
         await database.ref('catalog/' + id).set(seriesData);
 
-        closeSeriesUpload();
+        if (!opts.keepOpen) closeSeriesUpload();
         seriesDatabase[id] = seriesData;
         renderCatalogSections();
         buildFeaturedHero();
         loadAdminSeries();
-        showSettingsMessage(wantDraft
-          ? 'Guardado como borrador. Agrega un tráiler o un video para publicarlo.'
-          : (!hasEpisodes ? 'Publicado con su tráiler. El video se podrá ver en su fecha de estreno.' : t('publish_success')));
+        if (!opts.silent) showSettingsMessage(uploadingEps.length && wantDraft
+          ? 'Borrador guardado. La película sigue subiendo.'
+          : (wantDraft
+            ? 'Guardado como borrador. Agrega un tráiler o un video para publicarlo.'
+            : (!hasEpisodes ? 'Publicado con su tráiler. El video se podrá ver en su fecha de estreno.' : t('publish_success'))));
       } catch (err) {
         console.error('Error guardando la serie:', err);
         alert('Error al publicar: ' + err.message);
@@ -17122,7 +17368,10 @@
           meta.className = 'setting-description';
           const episodeCount = Array.isArray(series.episodes) ? series.episodes.length : 0;
           const legacyMark = series._node === 'miniDramas' ? ' · legado' : '';
-          meta.textContent = `${series.year || '—'} · ${series.genre || 'Sin género'} · ${episodeCount} episodio${episodeCount === 1 ? '' : 's'}${series.publishStatus === 'draft' ? ' · BORRADOR' : ''}${legacyMark}`;
+          const uploadSessions = _loadUploadSessions().filter(x => x.seriesId === series.id);
+          const activeUpload = uploadSessions.find(x => _activeUploadSessions.has(x.id));
+          const uploadMark = activeUpload ? ` · SUBIENDO ${activeUpload.progress || 0}%` : (uploadSessions.length ? ' · SUBIDA PAUSADA' : '');
+          meta.textContent = `${series.year || '—'} · ${series.genre || 'Sin género'} · ${episodeCount} episodio${episodeCount === 1 ? '' : 's'}${series.publishStatus === 'draft' ? ' · BORRADOR' : ''}${uploadMark}${legacyMark}`;
           info.append(title, meta);
 
           const edit = document.createElement('button');
@@ -17132,6 +17381,24 @@
           edit.innerHTML = '<i class="fas fa-pen"></i> Editar';
           edit.addEventListener('click', () => openSeriesEdit(series.id));
           row.append(poster, info, edit);
+          const pausedSession = uploadSessions.find(x => !_activeUploadSessions.has(x.id));
+          if (pausedSession) {
+            const resume = document.createElement('button');
+            resume.className = 'settings-btn secondary';
+            resume.type = 'button';
+            resume.style.cssText = 'width:auto;padding:7px 11px;font-size:12px;white-space:nowrap;';
+            resume.textContent = 'Reanudar';
+            resume.addEventListener('click', () => {
+              const picker = document.createElement('input');
+              picker.type = 'file';
+              picker.accept = 'video/*';
+              picker.style.display = 'none';
+              picker.addEventListener('change', () => { _resumeUploadWithFile(pausedSession.id, picker.files[0]); picker.remove(); });
+              document.body.appendChild(picker);
+              picker.click();
+            });
+            row.appendChild(resume);
+          }
           container.appendChild(row);
         });
       } catch (error) {
