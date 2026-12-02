@@ -5637,7 +5637,7 @@
     }
 
   </style>
-  <link rel="stylesheet" href="uber-theme.css?v=50">
+  <link rel="stylesheet" href="uber-theme.css?v=51">
 </head>
 <body>
   <div id="google_translate_element" style="display: none;"></div>
@@ -8283,6 +8283,7 @@
       img.loading = 'lazy';
       img.onerror = () => handlePosterError(img);
       card.appendChild(img);
+      appendTitleLogo(card, series);
       return card;
     }
 
@@ -8424,6 +8425,7 @@
         } else handlePosterError(img);
       };
       card.appendChild(img);
+      appendTitleLogo(card, series);
       return card;
     }
 
@@ -10881,6 +10883,18 @@
       return Number.isFinite(createdAt) && Date.now() - createdAt <= 1000 * 60 * 60 * 24 * 30;
     }
 
+    function appendTitleLogo(parent, series) {
+      const logoUrl = safePosterUrl(normalizeMediaUrl((series && series.logo) || ''));
+      if (!logoUrl || !parent) return;
+      const logo = document.createElement('img');
+      logo.className = 'card-title-logo';
+      logo.src = logoUrl;
+      logo.alt = '';
+      logo.loading = 'lazy';
+      logo.onerror = () => logo.remove();
+      parent.appendChild(logo);
+    }
+
     function createContentCard(series, opts = {}) {
       const card = document.createElement('div');
       // Ronda 13 P1: en Nuevo Lanzamiento las películas y cortos van en
@@ -10913,6 +10927,7 @@
           <img src="${escapeAttr(safePosterUrl(opts.newRelease ? (series.backdrop || series.poster) : series.poster) || ATENIS_POSTER_PLACEHOLDER)}" alt="${escapeAttr(displayTitle)}" loading="lazy" onerror="handlePosterError(this)">
         </div>
       `;
+      appendTitleLogo(card.querySelector('.card-poster-wrap'), series);
       return card;
     }
 
@@ -11818,6 +11833,7 @@
         t.className = 'detail-similar-card-title';
         t.textContent = item.spanishTitle || item.title || '';
         card.append(img, t);
+        appendTitleLogo(card, item);
         grid.appendChild(card);
       });
       wrap.style.display = '';

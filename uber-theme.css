@@ -4029,3 +4029,31 @@ body.settings-open .bottom-nav { display: flex !important; }
 .auth-back { color: #475467 !important; }
 #authMessage { border-radius: 12px !important; }
 .pwd-strength { background: #EAECF0 !important; }
+
+
+/* Ronda 73: logo del título pequeño sobre las portadas */
+.card-poster-wrap img.card-title-logo,
+.search-result-card img.card-title-logo,
+.browse-poster-card img.card-title-logo,
+.detail-similar-card img.card-title-logo {
+  position: absolute !important;
+  left: 8px !important;
+  bottom: 8px !important;
+  width: auto !important;
+  height: auto !important;
+  max-width: 68% !important;
+  max-height: 22% !important;
+  object-fit: contain !important;
+  object-position: left bottom !important;
+  background: transparent !important;
+  border-radius: 0 !important;
+  aspect-ratio: auto !important;
+  filter: drop-shadow(0 1px 6px rgba(0,0,0,.55)) !important;
+  pointer-events: none !important;
+}
+.nr-card--landscape .card-poster-wrap img.card-title-logo {
+  max-width: 46% !important;
+  max-height: 30% !important;
+}
+.search-result-card { position: relative !important; overflow: hidden !important; border-radius: 8px !important; }
+.detail-similar-card { position: relative !important; }
