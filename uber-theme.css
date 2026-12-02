@@ -3690,11 +3690,11 @@ body.settings-open .bottom-nav { display: flex !important; }
 }
 .player-progress-fill {
   position: absolute; left: 0; top: 50%; height: 3px; transform: translateY(-50%);
-  background: #E50914 !important; border-radius: 3px;
+  background: #FFFFFF !important; border-radius: 3px;
 }
 .player-progress-fill::after {
   content: ''; position: absolute; right: -6px; top: 50%; transform: translateY(-50%);
-  width: 12px; height: 12px; border-radius: 50%; background: #E50914;
+  width: 12px; height: 12px; border-radius: 50%; background: #FFFFFF;
 }
 .player-time-row {
   display: flex; justify-content: space-between;
@@ -3731,7 +3731,7 @@ body.settings-open .bottom-nav { display: flex !important; }
 .player-ep-num { font-size: 16px; font-weight: 700; color: rgba(255,255,255,.65); min-width: 22px; }
 .player-ep-title { flex: 1; font-size: 15px; font-weight: 600; }
 .player-ep-dur { font-size: 12.5px; color: rgba(255,255,255,.55); }
-.player-ep-row.active .player-ep-title { color: #E50914 !important; }
+.player-ep-row.active .player-ep-title { color: #FFFFFF !important; font-weight: 800 !important; }
 .player-ep-empty { color: rgba(255,255,255,.6); padding: 20px 2px; font-size: 14px; }
 .mini-player-title, .mini-player-genre-tag, .mini-player-controls-row,
 .mini-player-side, .mini-player-eps-btn { display: none !important; }

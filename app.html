@@ -1989,7 +1989,7 @@
 
     .continue-progress-fill {
       height: 100%;
-      background: #1D6FF2;
+      background: #FFFFFF;
       border-radius: 2px;
     }
 
@@ -2246,7 +2246,7 @@
 
     ::cue(.loud) {
       font-weight: bold;
-      color: #ff6b6b;
+      color: #FFFFFF;
     }
 
     /* Animaciones suaves para aparición de subtítulos */
@@ -4753,7 +4753,7 @@
       cursor: pointer; flex: 1;
     }
     .mini-ep-sub-upload-btn.done { color: #4CAF50; border-color: #4CAF50; }
-    .mini-ep-sub-upload-btn.error { color: #ff4444; border-color: #ff4444; }
+    .mini-ep-sub-upload-btn.error { color: #B42318; border-color: #B42318; }
     .manual-sub-editor {
       background: rgba(0,0,0,0.22);
       border: 1px solid rgba(255,255,255,0.08);
@@ -4801,9 +4801,9 @@
       margin-top: 5px;
     }
     .manual-sub-remove {
-      background: #241016;
-      border: 1px solid #51202a;
-      color: #ff6b7d;
+      background: #EEF2F7;
+      border: 1px solid #D0D5DD;
+      color: #475467;
       border-radius: 7px;
       min-height: 32px;
       cursor: pointer;
@@ -5299,9 +5299,9 @@
       width: 100%;
       padding: 12px;
       background: none;
-      border: 1px solid #ff4444;
+      border: 1px solid #B42318;
       border-radius: 8px;
-      color: #ff4444;
+      color: #B42318;
       font-size: 14px;
       font-weight: 600;
       cursor: pointer;
@@ -5340,7 +5340,7 @@
     .medit-ep-remove {
       background: none;
       border: none;
-      color: #ff4444;
+      color: #B42318;
       cursor: pointer;
       padding: 4px 6px;
       font-size: 13px;
@@ -5555,7 +5555,7 @@
     .mini-video-upload-area:hover { border-color: #555; color: #565959; }
     .mini-video-upload-area.uploading { border-color: #1D6FF2; color: #1D6FF2; }
     .mini-video-upload-area.done { border-color: #1D6FF2; color: #1D6FF2; }
-    .mini-video-upload-area.error { border-color: #ff4444; color: #ff4444; }
+    .mini-video-upload-area.error { border-color: #B42318; color: #B42318; }
     .mini-video-upload-area i { margin-right: 6px; }
     .mini-ep-video-prog {
       height: 4px;
@@ -5637,7 +5637,7 @@
     }
 
   </style>
-  <link rel="stylesheet" href="uber-theme.css?v=57">
+  <link rel="stylesheet" href="uber-theme.css?v=58">
 </head>
 <body>
   <div id="google_translate_element" style="display: none;"></div>
@@ -14598,7 +14598,7 @@
         area.classList.remove('uploading');
         area.classList.add('error');
         area.innerHTML = '<i class="fas fa-pause-circle"></i> Pausado. Toca para continuar';
-        if (status) { status.style.display = 'block'; status.style.color = '#ff4444'; status.textContent = err.message; }
+        if (status) { status.style.display = 'block'; status.style.color = '#B42318'; status.textContent = err.message; }
         const epErr = miniUploadData.episodes.find(e => e.id === idx);
         if (epErr) { epErr.uploadError = false; epErr.uploading = false; epErr.uploadPaused = true; }
         input.value = ''; // Permite re-elegir el MISMO archivo y continuar.
