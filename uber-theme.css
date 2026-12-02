@@ -4089,3 +4089,13 @@ body.settings-open .bottom-nav { display: flex !important; }
 .history-item-time, .history-item-meta { color: #667085 !important; }
 .upcoming-card { border-color: #EAECF0 !important; border-radius: 12px !important; }
 .search-results-cards .browse-poster-card, .search-result-card img { border-radius: 10px !important; }
+
+
+/* Ronda 79: episodios sin azul, con el estilo del detalle */
+.detail-ep-num { color: #667085 !important; }
+.detail-ep-title { color: #101828 !important; }
+.detail-ep-desc { color: #667085 !important; }
+.detail-episode--scheduled .detail-ep-num { color: #667085 !important; }
+.detail-ep-thumb .ep-lock { color: #FFFFFF !important; background: rgba(16,24,40,.72) !important; border-radius: 6px !important; }
+.detail-ep-progress > div { background: #101828 !important; }
+.player-ep-date { color: rgba(255,255,255,.65) !important; }
