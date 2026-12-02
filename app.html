@@ -5637,7 +5637,7 @@
     }
 
   </style>
-  <link rel="stylesheet" href="uber-theme.css?v=55">
+  <link rel="stylesheet" href="uber-theme.css?v=56">
 </head>
 <body>
   <div id="google_translate_element" style="display: none;"></div>
@@ -5659,7 +5659,7 @@
       <div class="featured-hero-overlay"></div>
       <div class="featured-hero-content" id="featuredHeroContent">
         <div class="featured-hero-badges" id="featuredHeroBadges"></div>
-        <img class="featured-hero-logo" id="featuredHeroLogo" alt="" style="display:none;">
+        <div class="logo-part-row"><img class="featured-hero-logo" id="featuredHeroLogo" alt="" style="display:none;"><span class="part-num" id="featuredHeroPartNum" style="display:none"></span></div>
         <h1 class="featured-hero-title" id="featuredHeroTitle"></h1>
         <p class="featured-hero-desc" id="featuredHeroDesc"></p>
         <div class="featured-hero-actions">
@@ -6677,7 +6677,7 @@
           <img id="editorPreviewImg" alt="">
           <div class="editor-preview-info">
             <div class="editor-preview-kicker">Vista previa</div>
-            <img id="editorPreviewLogo" alt="" style="display:none;max-width:220px;max-height:64px;object-fit:contain;">
+            <div class="logo-part-row"><img id="editorPreviewLogo" alt="" style="display:none;max-width:220px;max-height:64px;object-fit:contain;"><span class="part-num" id="editorPreviewPartNum" style="display:none"></span></div>
             <div class="editor-preview-title" id="editorPreviewTitle">Sin título</div>
             <div class="editor-preview-meta" id="editorPreviewMeta">Serie</div>
           </div>
@@ -6771,6 +6771,11 @@
           <div class="mini-form-group" id="miniDurationGroup" style="display:none;">
             <label data-i18n="duration_label">Duración</label>
             <input type="text" id="miniDurationInput" data-i18n-ph="duration_ph" placeholder="Ej. 1h 45min" maxlength="12">
+          </div>
+          <div class="mini-form-group" id="miniPartGroup" style="display:none;">
+            <label>Parte (opcional)</label>
+            <input type="number" id="miniPartInput" placeholder="Ej. 2" min="1" max="99" inputmode="numeric" oninput="updateEditorPreview()">
+            <div class="mini-field-hint">Si es una segunda parte, el número aparece junto al logo y al nombre.</div>
           </div>
         </div>
         <div class="mini-form-group">
@@ -7069,7 +7074,7 @@
       <div class="detail-hero-gradient"></div>
       <div class="detail-hero-content">
         <div class="detail-type-badge" id="detailTypeBadge">Película</div>
-        <img class="detail-logo" id="detailLogo" alt="" style="display:none;">
+        <div class="logo-part-row"><img class="detail-logo" id="detailLogo" alt="" style="display:none;"><span class="part-num" id="detailPartNum" style="display:none"></span></div>
         <h1 class="detail-title" id="detailTitle">Título</h1>
         <div class="detail-meta" id="detailMeta"></div>
         <div class="detail-rating" id="detailRating">
@@ -7254,6 +7259,11 @@
         <div class="mini-form-group" id="meditDurationGroup" style="display:none;">
           <label data-i18n="duration_label">Duración</label>
           <input type="text" id="meditDuration" data-i18n-ph="duration_ph" placeholder="Ej. 1h 45min" maxlength="12">
+        </div>
+        <div class="mini-form-group" id="meditPartGroup" style="display:none;">
+          <label>Parte (opcional)</label>
+          <input type="number" id="meditPart" placeholder="Ej. 2" min="1" max="99" inputmode="numeric">
+          <div class="mini-field-hint">Si es una segunda parte, el número aparece junto al logo y al nombre.</div>
         </div>
       </div>
       <div class="mini-form-group">
@@ -10503,8 +10513,11 @@
           const _heroLogo = normalizeMediaUrl(item.logo || '');
           const _heroLogoEl = document.getElementById('featuredHeroLogo');
           const _heroTitleEl = document.getElementById('featuredHeroTitle');
-          _heroTitleEl.textContent = getLocalizedMiniTitle(item);
-          if (_heroLogoEl) { _heroLogoEl.onerror = () => { _heroLogoEl.style.display = 'none'; _heroTitleEl.style.display = ''; }; _heroLogoEl.src = _heroLogo; _heroLogoEl.alt = getLocalizedMiniTitle(item); _heroLogoEl.style.display = _heroLogo ? '' : 'none'; }
+          _heroTitleEl.textContent = _titleWithPart(getLocalizedMiniTitle(item), item);
+          const _heroPartEl = document.getElementById('featuredHeroPartNum');
+          const _heroPart = _partNumberOf(item);
+          if (_heroPartEl) { _heroPartEl.textContent = _heroPart ? String(_heroPart) : ''; _heroPartEl.style.display = (_heroLogo && _heroPart) ? '' : 'none'; }
+          if (_heroLogoEl) { _heroLogoEl.onerror = () => { _heroLogoEl.style.display = 'none'; if (_heroPartEl) _heroPartEl.style.display = 'none'; _heroTitleEl.style.display = ''; }; _heroLogoEl.src = _heroLogo; _heroLogoEl.alt = getLocalizedMiniTitle(item); _heroLogoEl.style.display = _heroLogo ? '' : 'none'; }
           _heroTitleEl.style.display = _heroLogo ? 'none' : '';
           const _heroMeta = [item.year, (item.genre || '').split(',')[0].trim(), item.rating].filter(Boolean).join('  ·  ');
           document.getElementById('featuredHeroDesc').textContent  = _heroMeta;
@@ -10881,16 +10894,37 @@
       return Number.isFinite(createdAt) && Date.now() - createdAt <= 1000 * 60 * 60 * 24 * 30;
     }
 
+    function _partNumberOf(series) {
+      const n = parseInt(series && series.partNumber, 10);
+      return Number.isFinite(n) && n >= 1 && n <= 99 ? n : 0;
+    }
+    function _titleWithPart(title, series) {
+      const base = String(title || '').trim();
+      const part = _partNumberOf(series);
+      if (!part || !base) return base;
+      if (new RegExp('(^|\\s)' + part + '$').test(base)) return base;
+      return base + ' ' + part;
+    }
     function appendTitleLogo(parent, series) {
       const logoUrl = safePosterUrl(normalizeMediaUrl((series && series.logo) || ''));
       if (!logoUrl || !parent) return;
+      const wrap = document.createElement('span');
+      wrap.className = 'card-logo-wrap';
       const logo = document.createElement('img');
       logo.className = 'card-title-logo';
       logo.src = logoUrl;
       logo.alt = '';
       logo.loading = 'lazy';
-      logo.onerror = () => logo.remove();
-      parent.appendChild(logo);
+      logo.onerror = () => wrap.remove();
+      wrap.appendChild(logo);
+      const part = _partNumberOf(series);
+      if (part) {
+        const num = document.createElement('span');
+        num.className = 'card-part-num';
+        num.textContent = String(part);
+        wrap.appendChild(num);
+      }
+      parent.appendChild(wrap);
     }
 
     function createContentCard(series, opts = {}) {
@@ -11057,7 +11091,7 @@
         return;
       }
       items.forEach((series, i) => {
-        const displayTitle = series.spanishTitle || series.title;
+        const displayTitle = _titleWithPart(series.spanishTitle || series.title || '', series);
         const item = document.createElement('div');
         item.className = 'tn-item';
         item.setAttribute('role', 'button');
@@ -11544,11 +11578,14 @@
       const badge = document.getElementById('detailTypeBadge');
       if (badge) badge.textContent = getDetailTypeLabel(series);
       const titleEl = document.getElementById('detailTitle');
-      if (titleEl) titleEl.textContent = series.spanishTitle || series.title || '';
+      if (titleEl) titleEl.textContent = _titleWithPart(series.spanishTitle || series.title || '', series);
       const logoEl = document.getElementById('detailLogo');
+      const partEl = document.getElementById('detailPartNum');
       const _logoUrl = normalizeMediaUrl(series.logo || '');
+      const _partNum = _partNumberOf(series);
+      if (partEl) { partEl.textContent = _partNum ? String(_partNum) : ''; partEl.style.display = (_logoUrl && _partNum) ? '' : 'none'; }
       if (logoEl) {
-        logoEl.onerror = () => { logoEl.style.display = 'none'; if (titleEl) titleEl.style.display = ''; };
+        logoEl.onerror = () => { logoEl.style.display = 'none'; if (partEl) partEl.style.display = 'none'; if (titleEl) titleEl.style.display = ''; };
         logoEl.src = _logoUrl;
         logoEl.alt = series.spanishTitle || series.title || '';
         logoEl.style.display = _logoUrl ? '' : 'none';
@@ -13572,6 +13609,8 @@
       const type = typeEl ? typeEl.value : 'series';
       const durGroup = document.getElementById('meditDurationGroup');
       if (durGroup) durGroup.style.display = (type === 'movie' || type === 'shortfilm') ? '' : 'none';
+      const partGroup = document.getElementById('meditPartGroup');
+      if (partGroup) partGroup.style.display = (type === 'movie' || type === 'shortfilm') ? '' : 'none';
       // El campo de temporada por episodio solo aplica a series de TV.
       const isTv = type === 'tv';
       document.querySelectorAll('#meditEpisodesList [data-medit-season]').forEach(el => {
@@ -13609,6 +13648,8 @@
       if (meditType) meditType.value = ['movie', 'shortfilm', 'tv'].includes(m.type) ? m.type : 'tv';
       const meditDur = document.getElementById('meditDuration');
       if (meditDur) meditDur.value = m.duration || '';
+      const meditPart = document.getElementById('meditPart');
+      if (meditPart) meditPart.value = m.partNumber || '';
       const meditTrailer = document.getElementById('meditTrailer');
       if (meditTrailer) meditTrailer.value = m.trailer || '';
       const meditLogo = document.getElementById('meditLogo');
@@ -13843,6 +13884,7 @@
           duration:       editDurEl ? editDurEl.value.trim() : (old.duration || ''),
           trailer:        ((document.getElementById('meditTrailer') || {}).value || '').trim(),
           logo:           ((document.getElementById('meditLogo') || {}).value || '').trim(),
+          partNumber:     ((document.getElementById('meditType') || {}).value === 'tv') ? '' : (parseInt(((document.getElementById('meditPart') || {}).value || ''), 10) || ''),
           publishStatus:  (((document.getElementById('meditPublishStatus') || {}).value === 'draft') || (!hasVideoEp && !((document.getElementById('meditTrailer') || {}).value || '').trim())) ? 'draft' : 'published',
           titleEs:        titleEs || old.titleEs || old.spanishTitle || '',
           titleEn:        titleEn || old.titleEn || '',
@@ -14076,10 +14118,13 @@
       const tEl = document.getElementById('editorPreviewTitle');
       const mEl = document.getElementById('editorPreviewMeta');
       const img = document.getElementById('editorPreviewImg');
-      if (tEl) tEl.textContent = title.trim() || 'Sin título';
+      const _partVal = parseInt(((document.getElementById('miniPartInput') || {}).value || ''), 10) || 0;
+      if (tEl) tEl.textContent = _titleWithPart(title.trim() || 'Sin título', { partNumber: _partVal });
       const _logoVal = ((document.getElementById('miniLogoInput') || {}).value || '').trim();
       const _logoImg = document.getElementById('editorPreviewLogo');
       if (_logoImg) { _logoImg.src = _logoVal; _logoImg.style.display = _logoVal ? '' : 'none'; }
+      const _partImg = document.getElementById('editorPreviewPartNum');
+      if (_partImg) { _partImg.textContent = _partVal ? String(_partVal) : ''; _partImg.style.display = (_logoVal && _partVal) ? '' : 'none'; }
       if (tEl) tEl.style.display = _logoVal ? 'none' : '';
       const _hasTr = !!((document.getElementById('miniTrailerInput') || {}).value || '').trim();
       if (mEl) mEl.textContent = [names[type] || 'Serie', year, genre, _hasTr ? 'Con tráiler' : ''].filter(Boolean).join(' · ');
@@ -14094,6 +14139,8 @@
       const isMovie = type === 'movie' || type === 'shortfilm';
       const durGroup = document.getElementById('miniDurationGroup');
       if (durGroup) durGroup.style.display = isMovie ? '' : 'none';
+      const partGroup = document.getElementById('miniPartGroup');
+      if (partGroup) partGroup.style.display = isMovie ? '' : 'none';
       document.querySelectorAll('.mini-ep-season-label').forEach(el => {
         el.style.display = type === 'tv' ? '' : 'none';
       });
@@ -14222,6 +14269,8 @@
       if (trEl) trEl.value = '';
       const lgEl = document.getElementById('miniLogoInput');
       if (lgEl) lgEl.value = '';
+      const partEl = document.getElementById('miniPartInput');
+      if (partEl) partEl.value = '';
       const lgPrev = document.getElementById('miniLogoPreview');
       if (lgPrev) { lgPrev.src = ''; lgPrev.style.display = 'none'; }
       onMiniTypeChange();
@@ -15195,6 +15244,7 @@
           seasons:        seasons,
           trailer:        ((document.getElementById('miniTrailerInput') || {}).value || '').trim(),
           logo:           ((document.getElementById('miniLogoInput') || {}).value || '').trim(),
+          partNumber:     contentType === 'tv' ? '' : (parseInt(((document.getElementById('miniPartInput') || {}).value || ''), 10) || ''),
           description:    descEs,
           descriptionEs:  descEs,
           descriptionEn:  descEn || descEs,
@@ -17488,7 +17538,7 @@
           info.className = 'setting-info';
           const title = document.createElement('div');
           title.className = 'setting-name';
-          title.textContent = series.spanishTitle || series.title || 'Serie sin título';
+          title.textContent = _titleWithPart(series.spanishTitle || series.title || 'Serie sin título', series);
           const meta = document.createElement('div');
           meta.className = 'setting-description';
           const episodeCount = Array.isArray(series.episodes) ? series.episodes.length : 0;

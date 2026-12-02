@@ -4099,3 +4099,12 @@ body.settings-open .bottom-nav { display: flex !important; }
 .detail-ep-thumb .ep-lock { color: #FFFFFF !important; background: rgba(16,24,40,.72) !important; border-radius: 6px !important; }
 .detail-ep-progress > div { background: #101828 !important; }
 .player-ep-date { color: rgba(255,255,255,.65) !important; }
+
+
+/* Ronda 82: número de parte junto al logo y al nombre */
+.logo-part-row { display: flex !important; align-items: flex-end !important; justify-content: center !important; gap: 10px !important; }
+.logo-part-row .detail-logo, .logo-part-row .featured-hero-logo { margin: 0 !important; }
+.part-num { color: #FFFFFF !important; font-size: 30px !important; font-weight: 800 !important; line-height: 1 !important; text-shadow: 0 2px 14px rgba(0,0,0,.6) !important; }
+.card-logo-wrap { position: absolute !important; left: 8px !important; bottom: 8px !important; display: flex !important; align-items: flex-end !important; gap: 5px !important; max-width: 84% !important; z-index: 3 !important; pointer-events: none !important; }
+.card-logo-wrap img.card-title-logo { position: static !important; max-width: 62% !important; }
+.card-part-num { color: #FFFFFF !important; font-size: 15px !important; font-weight: 800 !important; line-height: 1 !important; text-shadow: 0 1px 6px rgba(0,0,0,.65) !important; }
