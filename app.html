@@ -5637,7 +5637,7 @@
     }
 
   </style>
-  <link rel="stylesheet" href="uber-theme.css?v=51">
+  <link rel="stylesheet" href="uber-theme.css?v=52">
 </head>
 <body>
   <div id="google_translate_element" style="display: none;"></div>
@@ -8413,17 +8413,11 @@
       // Ronda 14 F4: la tarjeta apaisada usa el backdrop 16:9 si existe;
       // si no, recorta el póster como antes. Si el backdrop falla al cargar,
       // se intenta el póster antes de caer al placeholder.
-      const _cardImgSrc = series.poster || series.backdrop || '';
       const img = document.createElement('img');
-      img.src = _cardImgSrc;
+      img.src = safePosterUrl(series.poster) || ATENIS_POSTER_PLACEHOLDER;
       img.alt = '';
       img.loading = 'lazy';
-      img.onerror = () => {
-        if (_cardImgSrc !== (series.poster || '') && series.poster) {
-          img.onerror = () => handlePosterError(img);
-          img.src = series.poster;
-        } else handlePosterError(img);
-      };
+      img.onerror = () => handlePosterError(img);
       card.appendChild(img);
       appendTitleLogo(card, series);
       return card;
@@ -10897,11 +10891,9 @@
 
     function createContentCard(series, opts = {}) {
       const card = document.createElement('div');
-      // Ronda 13 P1: en Nuevo Lanzamiento las películas y cortos van en
-      // tarjeta apaisada 16:9 (Disney+); el resto vertical 2/3. Tendencias
-      // numeradas, carruseles por género y "Quizás te guste" no cambian.
-      const isLandscapeType = series.type === 'movie' || series.type === 'shortfilm';
-      card.className = opts.flavor ? 'flavor-card' : (opts.newRelease ? 'nr-card' + (isLandscapeType ? ' nr-card--landscape' : '') : 'carousel-item');
+      // Ronda 74: Nuevo Lanzamiento muestra siempre la portada vertical
+      // original, igual que el resto de tarjetas de póster.
+      card.className = opts.flavor ? 'flavor-card' : (opts.newRelease ? 'nr-card' : 'carousel-item');
       card.setAttribute('role', 'button');
       card.setAttribute('tabindex', '0');
       card.setAttribute('aria-label', series.spanishTitle || series.title || '');
@@ -10924,7 +10916,7 @@
 
       card.innerHTML = `
         <div class="card-poster-wrap">
-          <img src="${escapeAttr(safePosterUrl(opts.newRelease ? (series.backdrop || series.poster) : series.poster) || ATENIS_POSTER_PLACEHOLDER)}" alt="${escapeAttr(displayTitle)}" loading="lazy" onerror="handlePosterError(this)">
+          <img src="${escapeAttr(safePosterUrl(series.poster) || ATENIS_POSTER_PLACEHOLDER)}" alt="${escapeAttr(displayTitle)}" loading="lazy" onerror="handlePosterError(this)">
         </div>
       `;
       appendTitleLogo(card.querySelector('.card-poster-wrap'), series);
@@ -11013,7 +11005,7 @@
         const tile = document.createElement('button');
         tile.type = 'button';
         tile.className = 'collection-tile';
-        const poster = safePosterUrl(c.best && c.best.poster);
+        const poster = safePosterUrl(c.best && (c.best.backdrop || c.best.poster));
         tile.style.backgroundImage = poster ? `url("${poster.replace(/"/g, '')}")` : 'linear-gradient(135deg,#232F3E,#131921)';
         tile.setAttribute('aria-label', 'Colección ' + c.name);
         tile.innerHTML = `<span class="collection-tile-name">${escapeHtml(c.name)}</span>`;
@@ -11244,7 +11236,7 @@
         const _upTitle = series.spanishTitle || series.title || '';
         calendarItem.innerHTML = `
           <div class="history-item-poster">
-            <img src="${escapeAttr(safePosterUrl(series.poster) || ATENIS_POSTER_PLACEHOLDER)}" alt="${escapeAttr(_upTitle)}" loading="lazy" onerror="handlePosterError(this)">
+            <img src="${escapeAttr(safePosterUrl(series.backdrop || series.poster) || ATENIS_POSTER_PLACEHOLDER)}" alt="${escapeAttr(_upTitle)}" loading="lazy" onerror="handlePosterError(this)">
             ${series.rating ? `<div class="upcoming-rating">Clasificación: ${escapeHtml(series.rating)}</div>` : ''}
           </div>
           <div class="history-item-content">

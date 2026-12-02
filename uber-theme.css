@@ -4057,3 +4057,8 @@ body.settings-open .bottom-nav { display: flex !important; }
 }
 .search-result-card { position: relative !important; overflow: hidden !important; border-radius: 8px !important; }
 .detail-similar-card { position: relative !important; }
+
+
+/* Ronda 74: Nuevo Lanzamiento en portada vertical uniforme */
+.new-release-scroll .nr-card { width: 138px !important; aspect-ratio: auto !important; align-self: auto !important; }
+.new-release-scroll .nr-card .card-poster-wrap { aspect-ratio: 2 / 3 !important; }
