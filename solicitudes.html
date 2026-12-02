@@ -1,0 +1,234 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+<meta name="theme-color" content="#FFFFFF">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<title>Pide una película o serie — Atenis</title>
+<meta name="description" content="Pide las películas y series que quieres ver en Atenis.">
+<meta property="og:title" content="Atenis">
+<meta property="og:site_name" content="Atenis">
+<meta property="og:description" content="Pide las películas y series que quieres ver en Atenis.">
+<meta property="og:type" content="website">
+<meta property="og:image" content="https://floreseternasoporte-creator.github.io/atenis/og-image.png">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Atenis">
+<meta name="twitter:description" content="Pide las películas y series que quieres ver en Atenis.">
+<meta name="twitter:image" content="https://floreseternasoporte-creator.github.io/atenis/og-image.png">
+<link rel="icon" type="image/png" href="atenis-logo.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="stylesheet" href="uber-theme.css?v=58">
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; background: #FFFFFF; color: #101828; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
+  .req-topbar { display: flex; align-items: center; gap: 12px; padding: calc(14px + env(safe-area-inset-top)) 16px 10px; }
+  .req-back { width: 38px; height: 38px; border-radius: 50%; border: 1px solid #EAECF0; background: #FFFFFF; color: #101828; display: flex; align-items: center; justify-content: center; cursor: pointer; flex: 0 0 auto; }
+  .req-back svg { width: 18px; height: 18px; }
+  .req-logo { width: 30px; height: 30px; object-fit: contain; }
+  .req-topbar-title { font-size: 17px; font-weight: 800; color: #101828; }
+  .req-wrap { max-width: 640px; margin: 0 auto; padding: 6px 16px calc(40px + env(safe-area-inset-bottom)); }
+  .req-h1 { font-size: 26px; font-weight: 800; color: #101828; margin: 10px 0 6px; }
+  .req-sub { font-size: 15px; color: #667085; margin: 0 0 20px; line-height: 1.5; }
+  .req-card { border: 1px solid #EAECF0; border-radius: 12px; padding: 16px; margin-bottom: 22px; background: #FFFFFF; }
+  .req-label { display: block; font-size: 13px; font-weight: 600; color: #344054; margin: 0 0 6px; }
+  .req-input, .req-textarea { width: 100%; border: 1px solid #D0D5DD; border-radius: 10px; padding: 12px; font-size: 15px; color: #101828; background: #FFFFFF; font-family: inherit; }
+  .req-input:focus, .req-textarea:focus { border-color: #101828; box-shadow: 0 0 0 3px rgba(16,24,40,.10); outline: none; }
+  .req-textarea { resize: vertical; min-height: 64px; margin-top: 12px; }
+  .req-count { font-size: 12px; color: #98A2B3; text-align: right; margin-top: 4px; }
+  .req-publish { width: 100%; margin-top: 12px; background: #101828; color: #FFFFFF; border: 0; border-radius: 12px; min-height: 50px; font-size: 16px; font-weight: 700; cursor: pointer; }
+  .req-publish:disabled { opacity: .55; }
+  .req-msg { font-size: 14px; margin-top: 10px; display: none; }
+  .req-msg.ok { color: #067647; display: block; }
+  .req-msg.err { color: #B42318; display: block; }
+  .req-login { border: 1px solid #EAECF0; border-radius: 12px; padding: 16px; margin-bottom: 22px; font-size: 15px; color: #475467; }
+  .req-login a { color: #101828; font-weight: 700; }
+  .req-list-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 4px 0 12px; }
+  .req-list-title { font-size: 20px; font-weight: 800; color: #101828; margin: 0; }
+  .req-filter { border: 1px solid #D0D5DD; border-radius: 10px; padding: 9px 12px; font-size: 14px; color: #101828; background: #FFFFFF; width: 170px; font-family: inherit; }
+  .req-item { border: 1px solid #EAECF0; border-radius: 12px; padding: 14px 16px; margin-bottom: 10px; background: #FFFFFF; }
+  .req-item.done { background: #F9FAFB; }
+  .req-item-title { font-size: 16px; font-weight: 700; color: #101828; margin: 0; }
+  .req-item-note { font-size: 14px; color: #475467; margin: 6px 0 0; line-height: 1.5; white-space: pre-wrap; word-break: break-word; }
+  .req-item-meta { font-size: 13px; color: #98A2B3; margin-top: 8px; }
+  .req-badge { display: inline-block; background: #101828; color: #FFFFFF; font-size: 11px; font-weight: 700; border-radius: 6px; padding: 3px 8px; margin-left: 8px; vertical-align: 2px; }
+  .req-actions { display: flex; gap: 8px; margin-top: 12px; flex-wrap: wrap; }
+  .req-support { border: 1px solid #D0D5DD; background: #FFFFFF; color: #101828; border-radius: 999px; padding: 8px 14px; font-size: 14px; font-weight: 700; cursor: pointer; }
+  .req-support.active { background: #101828; color: #FFFFFF; border-color: #101828; }
+  .req-small { border: 1px solid #D0D5DD; background: #FFFFFF; color: #475467; border-radius: 999px; padding: 8px 14px; font-size: 14px; font-weight: 600; cursor: pointer; }
+  .req-empty { font-size: 15px; color: #667085; padding: 18px 0; }
+  .req-loading { font-size: 15px; color: #667085; padding: 18px 0; }
+</style>
+</head>
+<body>
+  <div class="req-topbar">
+    <button class="req-back" type="button" onclick="window.location.href='app.html'" aria-label="Volver a Atenis">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>
+    </button>
+    <img class="req-logo" src="atenis-logo.png" alt="">
+    <div class="req-topbar-title">Atenis</div>
+  </div>
+
+  <main class="req-wrap">
+    <h1 class="req-h1">Pide una película o serie</h1>
+    <p class="req-sub">Escribe el nombre de la película o serie que quieres ver en Atenis. Las más pedidas aparecen primero.</p>
+
+    <div class="req-login" id="reqLogin" style="display:none;">
+      Para publicar una solicitud necesitas tu cuenta. <a href="login.html">Inicia sesión</a> y vuelve aquí.
+    </div>
+
+    <section class="req-card" id="reqFormCard" style="display:none;">
+      <label class="req-label" for="reqTitle">Nombre de la película o serie</label>
+      <input class="req-input" id="reqTitle" type="text" maxlength="120" placeholder="Ej. Dune: Parte dos" autocomplete="off">
+      <textarea class="req-textarea" id="reqNote" maxlength="280" placeholder="Algo más que quieras decir (opcional)"></textarea>
+      <div class="req-count"><span id="reqNoteCount">0</span>/280</div>
+      <button class="req-publish" id="reqPublish" type="button">Publicar solicitud</button>
+      <div class="req-msg" id="reqMsg" role="status"></div>
+    </section>
+
+    <div class="req-list-head">
+      <h2 class="req-list-title">Solicitudes</h2>
+      <input class="req-filter" id="reqFilter" type="search" placeholder="Buscar" aria-label="Buscar solicitudes">
+    </div>
+    <div id="reqList"><div class="req-loading">Cargando solicitudes…</div></div>
+  </main>
+
+<script src="aws-adapter.js?v=3"></script>
+<script>
+(function () {
+  var API = (window.ATENIS_AWS && window.ATENIS_AWS.apiUrl) || 'https://3w5vw15n0h.execute-api.us-east-1.amazonaws.com';
+  var ADMIN_EMAILS = ['zam.contact@yahoo.com', 'darelvega20@gmail.com'];
+  var user = null;
+  var requests = [];
+
+  function el(id) { return document.getElementById(id); }
+  function esc(s) {
+    return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  }
+  function claimsOf(u) {
+    try {
+      var s = JSON.parse(localStorage.getItem('atenis_cognito_session') || 'null');
+      var part = String((s && s.idToken) || '').split('.')[1] || '';
+      var b = part.replace(/-/g, '+').replace(/_/g, '/');
+      while (b.length % 4) b += '=';
+      return JSON.parse(atob(b));
+    } catch (e) { return {}; }
+  }
+  function isAdmin() {
+    var email = String((user && user.email) || claimsOf().email || '').toLowerCase();
+    return ADMIN_EMAILS.indexOf(email) >= 0;
+  }
+  function api(method, body) {
+    return user.getIdToken().then(function (token) {
+      return fetch(API + '/me/requests', {
+        method: method,
+        headers: { 'Authorization': 'Bearer ' + token, 'Content-Type': 'application/json' },
+        body: body ? JSON.stringify(body) : undefined
+      });
+    }).then(function (r) {
+      return r.json().catch(function () { return {}; }).then(function (data) {
+        if (!r.ok) throw new Error(data.error || 'No se pudo completar la acción');
+        return data;
+      });
+    });
+  }
+  function fmtDate(ts) {
+    try {
+      return new Date(ts).toLocaleDateString('es', { day: 'numeric', month: 'short', year: 'numeric' });
+    } catch (e) { return ''; }
+  }
+  function render() {
+    var q = (el('reqFilter').value || '').trim().toLowerCase();
+    var list = requests.filter(function (r) {
+      return !q || String(r.title || '').toLowerCase().indexOf(q) >= 0;
+    });
+    if (!list.length) {
+      el('reqList').innerHTML = '<div class="req-empty">' + (requests.length ? 'Ninguna solicitud coincide con tu búsqueda.' : 'Todavía no hay solicitudes. Publica la primera.') + '</div>';
+      return;
+    }
+    el('reqList').innerHTML = list.map(function (r) {
+      var supporters = r.supporters || [];
+      var mine = user && supporters.indexOf(user.uid) >= 0;
+      var own = user && r.authorUid === user.uid;
+      var done = r.status === 'done';
+      var html = '<article class="req-item' + (done ? ' done' : '') + '">';
+      html += '<h3 class="req-item-title">' + esc(r.title) + (done ? '<span class="req-badge">Ya está en Atenis</span>' : '') + '</h3>';
+      if (r.note) html += '<p class="req-item-note">' + esc(r.note) + '</p>';
+      html += '<div class="req-item-meta">' + esc(r.authorName || 'Usuario de Atenis') + ' · ' + esc(fmtDate(r.createdAt)) + '</div>';
+      html += '<div class="req-actions">';
+      html += '<button class="req-support' + (mine ? ' active' : '') + '" type="button" data-support="' + esc(r.id) + '">Apoyar · ' + supporters.length + '</button>';
+      if (own || isAdmin()) html += '<button class="req-small" type="button" data-delete="' + esc(r.id) + '">Borrar</button>';
+      if (isAdmin()) html += '<button class="req-small" type="button" data-status="' + esc(r.id) + '">' + (done ? 'Reabrir' : 'Marcar como agregada') + '</button>';
+      html += '</div></article>';
+      return html;
+    }).join('');
+    Array.prototype.forEach.call(el('reqList').querySelectorAll('[data-support]'), function (b) {
+      b.addEventListener('click', function () { act({ action: 'support', id: b.getAttribute('data-support') }); });
+    });
+    Array.prototype.forEach.call(el('reqList').querySelectorAll('[data-delete]'), function (b) {
+      b.addEventListener('click', function () { act({ action: 'delete', id: b.getAttribute('data-delete') }); });
+    });
+    Array.prototype.forEach.call(el('reqList').querySelectorAll('[data-status]'), function (b) {
+      b.addEventListener('click', function () {
+        var r = requests.filter(function (x) { return x.id === b.getAttribute('data-status'); })[0];
+        act({ action: 'status', id: b.getAttribute('data-status'), status: r && r.status === 'done' ? 'open' : 'done' });
+      });
+    });
+  }
+  function load() {
+    return api('GET').then(function (data) {
+      requests = Array.isArray(data) ? data : [];
+      render();
+    }).catch(function (err) {
+      el('reqList').innerHTML = '<div class="req-empty">No se pudieron cargar las solicitudes. ' + esc(err.message) + '</div>';
+    });
+  }
+  function act(body) {
+    return api('PUT', body).then(load).catch(function (err) { showMsg(err.message, false); });
+  }
+  function showMsg(text, ok) {
+    var m = el('reqMsg');
+    m.textContent = text;
+    m.className = 'req-msg ' + (ok ? 'ok' : 'err');
+  }
+  el('reqNote').addEventListener('input', function () { el('reqNoteCount').textContent = String(el('reqNote').value.length); });
+  el('reqFilter').addEventListener('input', render);
+  el('reqPublish').addEventListener('click', function () {
+    var title = el('reqTitle').value.trim();
+    if (!title) { showMsg('Escribe el nombre de la película o serie.', false); return; }
+    el('reqPublish').disabled = true;
+    api('PUT', { action: 'create', title: title, note: el('reqNote').value.trim() }).then(function (res) {
+      el('reqTitle').value = '';
+      el('reqNote').value = '';
+      el('reqNoteCount').textContent = '0';
+      showMsg(res && res.merged ? 'Esa ya estaba pedida: sumaste tu apoyo.' : 'Solicitud publicada. Gracias.', true);
+      return load();
+    }).catch(function (err) {
+      showMsg(err.message, false);
+    }).then(function () { el('reqPublish').disabled = false; });
+  });
+
+  var params = new URLSearchParams(window.location.search);
+  var pre = params.get('titulo');
+  if (pre) el('reqTitle').value = pre.slice(0, 120);
+
+  firebase.auth().onAuthStateChanged(function (u) {
+    user = u;
+    if (!u) {
+      el('reqLogin').style.display = '';
+      el('reqFormCard').style.display = 'none';
+      el('reqList').innerHTML = '<div class="req-empty">Inicia sesión para ver y publicar solicitudes.</div>';
+      return;
+    }
+    el('reqLogin').style.display = 'none';
+    el('reqFormCard').style.display = '';
+    load();
+  });
+})();
+</script>
+</body>
+</html>

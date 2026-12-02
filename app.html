@@ -5944,6 +5944,7 @@
         <i class="fas fa-search"></i>
         <h3>Sin resultados</h3>
         <p>Intenta con otro título o género.</p>
+        <button type="button" onclick="goRequestTitle()" style="margin-top:14px;background:#101828;color:#FFFFFF;border:0;border-radius:12px;padding:12px 20px;font-size:15px;font-weight:700;cursor:pointer;">Pedir este título</button>
       </div>
     </div>
 
@@ -6043,6 +6044,11 @@
         <div class="settings-nav-row" onclick="openSettingsSub('ayuda')">
           <div class="settings-nav-icon" style="background:#1a1e2a"><i class="fas fa-question-circle" style="color:#a0b4ff"></i></div>
           <span class="settings-nav-label">Ayuda y Soporte</span>
+          <i class="fas fa-chevron-right settings-nav-arrow"></i>
+        </div>
+        <div class="settings-nav-row" onclick="window.location.href='solicitudes.html'">
+          <div class="settings-nav-icon" style="background:#EEF2F7"><i class="fas fa-comment-dots" style="color:#344054"></i></div>
+          <span class="settings-nav-label">Pedir una película o serie</span>
           <i class="fas fa-chevron-right settings-nav-arrow"></i>
         </div>
         <div class="settings-nav-heading" id="adminNavHeading" style="display:none;">Administración</div>
@@ -8239,6 +8245,11 @@
       const q = document.getElementById('searchSectionInput')?.value.trim() || '';
       if (q) performSearchFromSection();
     }
+    function goRequestTitle() {
+      const q = ((document.getElementById('searchSectionInput') || {}).value || '').trim();
+      window.location.href = 'solicitudes.html' + (q ? ('?titulo=' + encodeURIComponent(q)) : '');
+    }
+
     function clearSearchInput() {
       const input = document.getElementById('searchSectionInput');
       if (input) { input.value = ''; input.focus(); }
