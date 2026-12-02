@@ -13512,6 +13512,11 @@
         input.value = '';
         return;
       }
+      if (!(file.size > 0)) {
+        if (_editLabel0) _editLabel0.textContent = 'El archivo está vacío';
+        input.value = '';
+        return;
+      }
       if (file.size > 20 * 1024 * 1024 * 1024) {
         if (_editLabel0) _editLabel0.textContent = 'Video demasiado grande (máx 20 GB)';
         input.value = '';
@@ -13541,8 +13546,9 @@
 
       try {
         const url = await uploadToCloudinary(file, pct => {
-          if (fill) fill.style.width = pct + '%';
-          session.progress = pct; _upsertUploadSession(session);
+          const safePct = _safeUploadPct(pct);
+          if (fill) fill.style.width = safePct + '%';
+          session.progress = safePct; _upsertUploadSession(session);
         }, true, session);
         _miniEditEpisodes[idx].videoUrl = url;
         if (_miniEditEpisodes[idx]) { _miniEditEpisodes[idx].uploadError = false; _miniEditEpisodes[idx].uploading = false; _miniEditEpisodes[idx].uploadPaused = false; }
@@ -14115,7 +14121,7 @@
       const prev = document.getElementById(which === 'edit' ? 'meditLogoPreview' : 'miniLogoPreview');
       if (hint) hint.textContent = 'Subiendo logo… 0%';
       try {
-        const url = await uploadMediaFile(file, (pct) => { if (hint) hint.textContent = 'Subiendo logo… ' + Math.round(pct) + '%'; }, false);
+        const url = await uploadMediaFile(file, (pct) => { if (hint) hint.textContent = 'Subiendo logo… ' + _safeUploadPct(pct) + '%'; }, false);
         if (target) target.value = url;
         if (prev) { prev.src = url; prev.style.display = ''; }
         if (hint) hint.textContent = 'Logo subido. Aparece en el detalle en vez del título.';
@@ -14136,7 +14142,7 @@
       const hint = document.getElementById(which === 'edit' ? 'meditTrailerHint' : 'miniTrailerHint');
       if (hint) hint.textContent = 'Subiendo tráiler… 0%';
       try {
-        const url = await uploadMediaFile(file, (pct) => { if (hint) hint.textContent = 'Subiendo tráiler… ' + Math.round(pct) + '%'; }, true);
+        const url = await uploadMediaFile(file, (pct) => { if (hint) hint.textContent = 'Subiendo tráiler… ' + _safeUploadPct(pct) + '%'; }, true);
         if (target) target.value = url;
         if (hint) hint.textContent = 'Tráiler subido. Se reproduce solo, sin sonido, en el detalle.';
       } catch (err) {
@@ -14459,6 +14465,11 @@
         area.innerHTML = '<i class="fas fa-exclamation-circle"></i> El archivo debe ser un video';
         return;
       }
+      if (!(file.size > 0)) {
+        area.classList.add('error');
+        area.innerHTML = '<i class="fas fa-exclamation-circle"></i> El archivo está vacío';
+        return;
+      }
       if (file.size > MAX_GB * 1024 * 1024 * 1024) {
         area.classList.add('error');
         area.innerHTML = '<i class="fas fa-exclamation-circle"></i> Video demasiado grande (máx ' + MAX_GB + ' GB)';
@@ -14488,9 +14499,10 @@
 
       try {
         const url = await uploadToCloudinary(file, pct => {
-          progFill.style.width = pct + '%';
-          area.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Subiendo... ' + pct + '%';
-          session.progress = pct; _upsertUploadSession(session);
+          const safePct = _safeUploadPct(pct);
+          progFill.style.width = safePct + '%';
+          area.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Subiendo... ' + safePct + '%';
+          session.progress = safePct; _upsertUploadSession(session);
         }, true, session);
 
         const ep = miniUploadData.episodes.find(e => e.id === idx);
@@ -14542,6 +14554,11 @@
     // localStorage y el archivo se intenta guardar en IndexedDB para
     // reanudar sin volver a elegirlo.
     const _uploadSessionsKey = 'atenis_upload_sessions';
+    function _safeUploadPct(value) {
+      const n = Number(value);
+      if (!Number.isFinite(n)) return 0;
+      return Math.max(0, Math.min(100, Math.round(n)));
+    }
     const _activeUploadSessions = new Set();
     const _resumeAttempted = new Set();
     function _loadUploadSessions() {
@@ -14669,7 +14686,7 @@
       session.status = 'uploading';
       _upsertUploadSession(session);
       try {
-        const url = await uploadToCloudinary(file, pct => { session.progress = pct; _upsertUploadSession(session); }, true, session);
+        const url = await uploadToCloudinary(file, pct => { session.progress = _safeUploadPct(pct); _upsertUploadSession(session); }, true, session);
         await _applyUploadToCatalog(session, url);
         _removeUploadSession(session.id);
         _idbDeleteFile(session.id);
@@ -14724,8 +14741,8 @@
       return new Promise((resolve, reject) => {
         const xhr = new XMLHttpRequest();
         xhr.upload.onprogress = e => {
-          if (e.lengthComputable && onProgress) {
-            onProgress(Math.round(e.loaded / e.total * 100));
+          if (e.lengthComputable && e.total > 0 && onProgress) {
+            onProgress(_safeUploadPct(e.loaded / e.total * 100));
           }
         };
         xhr.onload = () => {
@@ -14784,11 +14801,13 @@
     }
 
     async function _uploadToAwsMultipart(aws, user, file, onProgress, session) {
+      if (!file || !(file.size > 0)) throw new Error('El archivo está vacío.');
       let uploadId = session && session.uploadId;
       let key = session && session.key;
-      let partSize = session && session.partSize;
+      let partSize = Number(session && session.partSize);
       let publicUrl = session && session.publicUrl;
-      if (!uploadId || !key || !partSize) {
+      if (!uploadId || !key || !(partSize > 0)) {
+        if (session) { session.parts = []; }
         const created = await _presignPost(aws, user, {
           action: 'createMultipart',
           fileName: file.name || 'media',
@@ -14799,7 +14818,7 @@
         uploadId = created.uploadId;
         key = created.key;
         publicUrl = created.publicUrl;
-        partSize = created.partSize || 16 * 1024 * 1024;
+        partSize = Number(created.partSize) > 0 ? Number(created.partSize) : 16 * 1024 * 1024;
         if (!uploadId || !key || !publicUrl) throw new Error('AWS no preparó la subida por partes.');
         if (session) {
           session.uploadId = uploadId; session.key = key; session.partSize = partSize; session.publicUrl = publicUrl;
@@ -14815,12 +14834,14 @@
       ((session && session.parts) || []).forEach(part => {
         if (part && part.partNumber >= 1 && part.partNumber <= totalParts && part.etag) parts[part.partNumber - 1] = part;
       });
-      const partBytes = i => Math.min(partSize, file.size - i * partSize);
-      const partLoaded = parts.map((part, i) => part ? partBytes(i) : 0);
+      const partBytes = i => Math.max(0, Math.min(partSize, file.size - i * partSize));
+      // Ronda 80: arreglo DENSO. Con map sobre un arreglo disperso, las
+      // partes nuevas quedaban undefined y el progreso salía NaN%.
+      const partLoaded = Array.from({ length: totalParts }, (_, i) => parts[i] ? partBytes(i) : 0);
       let uploaded = partLoaded.reduce((a, b) => a + b, 0);
       let nextPart = 0;
       const report = () => {
-        const pct = Math.min(99, Math.round(uploaded / file.size * 100));
+        const pct = Math.min(99, _safeUploadPct(uploaded / file.size * 100));
         if (session) { session.progress = pct; }
         if (onProgress) onProgress(pct);
       };
@@ -14835,8 +14856,9 @@
             try {
               const signed = await _presignPost(aws, user, { action: 'signPart', key, uploadId, partNumber: i + 1 });
               const etag = await _putPartToS3(signed.uploadUrl, blob, loaded => {
-                uploaded += loaded - partLoaded[i];
-                partLoaded[i] = loaded;
+                const safeLoaded = Math.max(0, Math.min(blob.size, Number(loaded) || 0));
+                uploaded += safeLoaded - partLoaded[i];
+                partLoaded[i] = safeLoaded;
                 report();
               });
               uploaded += blob.size - partLoaded[i];
@@ -14897,7 +14919,7 @@
       return new Promise((resolve, reject) => {
         const xhr = new XMLHttpRequest();
         xhr.upload.onprogress = e => {
-          if (e.lengthComputable && onProgress) onProgress(Math.round(e.loaded / e.total * 100));
+          if (e.lengthComputable && e.total > 0 && onProgress) onProgress(_safeUploadPct(e.loaded / e.total * 100));
         };
         xhr.onload = () => {
           if (xhr.status >= 200 && xhr.status < 300) resolve(presign.publicUrl);
@@ -17378,7 +17400,7 @@
           const legacyMark = series._node === 'miniDramas' ? ' · legado' : '';
           const uploadSessions = _loadUploadSessions().filter(x => x.seriesId === series.id);
           const activeUpload = uploadSessions.find(x => _activeUploadSessions.has(x.id));
-          const uploadMark = activeUpload ? ` · SUBIENDO ${activeUpload.progress || 0}%` : (uploadSessions.length ? ' · SUBIDA PAUSADA' : '');
+          const uploadMark = activeUpload ? ` · SUBIENDO ${_safeUploadPct(activeUpload.progress)}%` : (uploadSessions.length ? ' · SUBIDA PAUSADA' : '');
           const typeMark = (series.type === 'movie' || series.type === 'shortfilm')
             ? (series.duration || getContentTypeLabel(series))
             : `${episodeCount} episodio${episodeCount === 1 ? '' : 's'}`;
