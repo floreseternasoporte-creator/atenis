@@ -5637,7 +5637,7 @@
     }
 
   </style>
-  <link rel="stylesheet" href="uber-theme.css?v=52">
+  <link rel="stylesheet" href="uber-theme.css?v=53">
 </head>
 <body>
   <div id="google_translate_element" style="display: none;"></div>
@@ -9298,8 +9298,8 @@
         if (_announcedReleases.has(seriesId)) return;
         const series = seriesDatabase[seriesId];
         if (!series || !isPublishedTitle(series)) return;
-        const playable = (series.episodes || []).some(ep => ep && ep.videoUrl);
-        if (!playable || !isMovieAvailable(series)) return;
+        const playable = (series.episodes || []).some(ep => isEpisodePlayable(series, ep));
+        if (!playable) return;
         _announcedReleases.add(seriesId);
         setReleaseNotified(seriesId, false);
         const title = series.spanishTitle || series.title || 'Un título';
@@ -9849,16 +9849,20 @@
     function _resumeTargetFor(series, item) {
       const eps = (series && series.episodes) || [];
       if (!eps.length) return { epIdx: 0, startTime: 0, hasProgress: false };
-      if (!item) return { epIdx: 0, startTime: 0, hasProgress: false };
+      const firstPlayable = firstPlayableEpisodeIdx(series);
+      if (firstPlayable < 0) return { epIdx: 0, startTime: 0, hasProgress: false };
+      if (!item) return { epIdx: firstPlayable, startTime: 0, hasProgress: false };
       const savedEp = Number.isInteger(item.episodeIdx) ? item.episodeIdx : 0;
       let epIdx = Math.max(0, Math.min(savedEp, eps.length - 1));
+      if (!isEpisodePlayable(series, eps[epIdx])) return { epIdx: firstPlayable, startTime: 0, hasProgress: false };
       const t = Number(item.currentTimeSec) || 0;
       const d = Number(item.durationSec) || 0;
       const pct = Number(item.progress) || 0;
       const finishedEp = pct >= 95 || (d > 0 && t >= d - 10);
       if (finishedEp) {
-        if (epIdx < eps.length - 1) return { epIdx: epIdx + 1, startTime: 0, hasProgress: true };
-        return { epIdx: 0, startTime: 0, hasProgress: false };
+        const nextIdx = nextPlayableEpisodeIdx(series, epIdx);
+        if (nextIdx >= 0) return { epIdx: nextIdx, startTime: 0, hasProgress: true };
+        return { epIdx: firstPlayable, startTime: 0, hasProgress: false };
       }
       const hasProgress = pct >= 3 || t > 5;
       return { epIdx, startTime: (t > 5 ? t : 0), hasProgress };
@@ -9902,7 +9906,7 @@
           if (pct > 99) {
             const s2 = seriesDatabase[item.seriesId];
             const eps2 = (s2 && s2.episodes) || [];
-            return eps2.length > 1 && (Number(item.episodeIdx) || 0) < eps2.length - 1;
+            return eps2.length > 1 && nextPlayableEpisodeIdx(s2, Number(item.episodeIdx) || 0) >= 0;
           }
           return false;
         })
@@ -11215,8 +11219,12 @@
       if (!calendarContent || !calendarEmpty) return;
 
       const upcomingItems = Object.values(seriesDatabase)
-        .filter(series => isPublishedTitle(series) && series.releaseDate && !isMovieAvailable(series))
-        .sort((a, b) => new Date(a.releaseDate) - new Date(b.releaseDate));
+        .filter(series => isPublishedTitle(series) && ((series.releaseDate && !isMovieAvailable(series)) || nextScheduledEpisode(series)))
+        .sort((a, b) => {
+          const da = (a.releaseDate && !isMovieAvailable(a)) ? _parseReleaseDate(a.releaseDate) : (nextScheduledEpisode(a) || {}).date;
+          const db = (b.releaseDate && !isMovieAvailable(b)) ? _parseReleaseDate(b.releaseDate) : (nextScheduledEpisode(b) || {}).date;
+          return (da || 0) - (db || 0);
+        });
 
       calendarContent.innerHTML = '';
 
@@ -11229,7 +11237,8 @@
 
       const myList = readMyListStorage();
       upcomingItems.forEach(series => {
-        const releaseDate = formatReleaseDate(series.releaseDate);
+        const _sched = (series.releaseDate && !isMovieAvailable(series)) ? null : nextScheduledEpisode(series);
+        const releaseDate = formatReleaseDate(_sched ? _sched.ep.releaseDate : series.releaseDate);
         const calendarItem = document.createElement('div');
         const alreadyNotified = myList.some(item => item.id === series.id);
         calendarItem.className = 'history-item upcoming-card';
@@ -11241,7 +11250,7 @@
           </div>
           <div class="history-item-content">
             <h3 class="history-item-title">${escapeHtml(_upTitle)}</h3>
-            <div class="history-item-time">Disponible el ${escapeHtml(releaseDate)}</div>
+            <div class="history-item-time">${_sched ? ('Episodio ' + (_sched.idx + 1) + ' · ') : ''}Disponible el ${escapeHtml(releaseDate)}</div>
             <p class="upcoming-description">${escapeHtml(series.descriptionEs || series.description || '')}</p>
             <button class="upcoming-notify-btn ${alreadyNotified ? 'notified' : ''}">
               <i class="fas ${alreadyNotified ? 'fa-check' : 'fa-bell'}"></i>
@@ -11363,6 +11372,48 @@
       const m = String(series.releaseDate).match(/^(\d{4})-(\d{2})-(\d{2})/);
       if (m) return new Date() >= new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
       return new Date() >= new Date(series.releaseDate);
+    }
+    // Ronda 75: programación por episodio. Sin fecha, el episodio está
+    // disponible; con fecha futura, se desbloquea ese día a medianoche local.
+    function isEpisodeAvailable(ep) {
+      if (!ep || !ep.releaseDate) return true;
+      const d = _parseReleaseDate(ep.releaseDate);
+      return !d || new Date() >= d;
+    }
+    function isEpisodePlayable(series, ep) {
+      return !!(series && ep && ep.videoUrl && isMovieAvailable(series) && isEpisodeAvailable(ep));
+    }
+    function firstPlayableEpisodeIdx(series) {
+      const eps = (series && series.episodes) || [];
+      return eps.findIndex(ep => isEpisodePlayable(series, ep));
+    }
+    function nextPlayableEpisodeIdx(series, fromIdx) {
+      const eps = (series && series.episodes) || [];
+      for (let i = (Number(fromIdx) || 0) + 1; i < eps.length; i++) {
+        if (isEpisodePlayable(series, eps[i])) return i;
+      }
+      return -1;
+    }
+    function prevPlayableEpisodeIdx(series, fromIdx) {
+      const eps = (series && series.episodes) || [];
+      for (let i = (Number(fromIdx) || 0) - 1; i >= 0; i--) {
+        if (isEpisodePlayable(series, eps[i])) return i;
+      }
+      return -1;
+    }
+    function nextScheduledEpisode(series) {
+      const eps = (series && series.episodes) || [];
+      let best = null;
+      eps.forEach((ep, idx) => {
+        if (!ep || !ep.videoUrl || isEpisodeAvailable(ep)) return;
+        const d = _parseReleaseDate(ep.releaseDate);
+        if (!d) return;
+        if (!best || d < best.date) best = { ep, idx, date: d };
+      });
+      return best;
+    }
+    function showEpisodeLockedMessage(ep) {
+      showSettingsMessage('Disponible el ' + formatReleaseDate(ep && ep.releaseDate));
     }
     function isMovieLive() { return false; }
     function updateReleaseIndicators() { }
@@ -11500,6 +11551,7 @@
       if (series.year) metaParts.push(`<span>${escapeHtml(series.year)}</span>`);
       if ((series.type === 'movie' || series.type === 'shortfilm') && series.duration) metaParts.push(`<span>${escapeHtml(series.duration)}</span>`);
       if (series.releaseDate && !isMovieAvailable(series)) metaParts.push(`<span>Disponible el ${escapeHtml(formatReleaseDate(series.releaseDate))}</span>`);
+      else { const _sched = nextScheduledEpisode(series); if (_sched) metaParts.push(`<span>Nuevo episodio el ${escapeHtml(formatReleaseDate(_sched.ep.releaseDate))}</span>`); }
       if (series.type === 'tv') {
         const seasons = getDetailSeasons(series);
         const totalEps = seasons.reduce((a, s) => a + s.episodes.length, 0);
@@ -11904,6 +11956,17 @@
         }
         return;
       }
+      if (firstPlayableEpisodeIdx(series) < 0) {
+        const _sched = nextScheduledEpisode(series);
+        label.textContent = _sched ? ('Disponible el ' + formatReleaseDate(_sched.ep.releaseDate)) : 'Próximamente';
+        if (playBtn) playBtn.classList.add('detail-play-locked');
+        if (notifyBtn) {
+          notifyBtn.style.display = '';
+          const inList3 = isReleaseNotified(_detailSeriesId);
+          notifyBtn.innerHTML = inList3 ? '<i class="fas fa-check"></i><span>Aviso puesto</span>' : '<i class="fas fa-bell"></i><span>Avísame</span>';
+        }
+        return;
+      }
       const history = readDetailHistory();
       const item = history.find(h => h.seriesId === _detailSeriesId);
       const target = _resumeTargetFor(series, item);
@@ -11928,20 +11991,18 @@
       const target = _resumeTargetFor(series, item);
       const eps = series.episodes || [];
       if (!eps.length) { showSettingsMessage(t('no_episodes')); return; }
+      if (firstPlayableEpisodeIdx(series) < 0) {
+        const _sched = nextScheduledEpisode(series);
+        if (_sched) showEpisodeLockedMessage(_sched.ep); else showSettingsMessage(t('no_episodes'));
+        return;
+      }
       _detailStack = [];
       closeDetailView();
       if (target.hasProgress) {
         resumeSeriesFromHistory(seriesId);
         return;
       }
-      if (series.type === 'tv') {
-        const seasons = getDetailSeasons(series);
-        const firstEp = seasons.length && seasons[0].episodes.length ? seasons[0].episodes[0] : null;
-        const flatIdx = firstEp && Number.isInteger(firstEp._flatIdx) ? firstEp._flatIdx : 0;
-        showMiniPlayer(seriesId, flatIdx);
-      } else {
-        showMiniPlayer(seriesId, 0);
-      }
+      showMiniPlayer(seriesId, target.epIdx);
     }
 
     function playDetailEpisode(flatIdx) {
@@ -11954,6 +12015,7 @@
       // cerrar el detalle (antes se cerraba y al cancelar se aterrizaba en Inicio).
       const _detailEps = series.episodes || [];
       const _detailEp = _detailEps[flatIdx] || null;
+      if (_detailEp && !isEpisodeAvailable(_detailEp)) { showEpisodeLockedMessage(_detailEp); return; }
       if (_detailEp && isMiniEpisodeLocked(series, flatIdx, _detailEp)) {
         _coinUnlockFromDetail = true;
         openCoinUnlockModal(id, flatIdx);
@@ -12012,10 +12074,11 @@
       const hItem = history.find(h => h.seriesId === _detailSeriesId);
       seasons[_detailSeasonIdx].episodes.forEach((ep, i) => {
         const flatIdx = Number.isInteger(ep._flatIdx) ? ep._flatIdx : i;
-        const locked = isMiniEpisodeLocked(series, flatIdx, ep);
+        const scheduled = !isEpisodeAvailable(ep);
+        const locked = scheduled || isMiniEpisodeLocked(series, flatIdx, ep);
         const btn = document.createElement('button');
         btn.type = 'button';
-        btn.className = 'detail-episode';
+        btn.className = 'detail-episode' + (scheduled ? ' detail-episode--scheduled' : '');
         const epNum = i + 1;
         const epTitle = ep.title || (t('ep_label') + ' ' + epNum);
         let progHtml = '';
@@ -12031,7 +12094,7 @@
             (locked ? `<div class="ep-lock"><i class="fas fa-lock"></i></div>` : `<div class="ep-play"><i class="fas fa-play"></i></div>`) +
           `</div>` +
           `<div class="detail-ep-info">` +
-            `<div class="detail-ep-num">${t('ep_label').toUpperCase()} ${epNum}${_dur ? ' · ' + escapeHtml(_dur) : ''}${_seen ? ' · Visto' : ''}</div>` +
+            `<div class="detail-ep-num">${t('ep_label').toUpperCase()} ${epNum}${_dur ? ' · ' + escapeHtml(_dur) : ''}${_seen ? ' · Visto' : ''}${scheduled ? ' · Disponible el ' + escapeHtml(formatReleaseDate(ep.releaseDate)) : ''}</div>` +
             `<div class="detail-ep-title"></div>` +
             progHtml +
           `</div>`;
@@ -13395,6 +13458,9 @@
                 <i class="fas fa-trash"></i>
               </button>
             </div>
+            <label class="mini-ep-release-label" data-medit-release>Estreno (opcional)
+              <input class="mini-ep-release-input" id="meditEpRelease_${i}" type="date" value="${escapeAttr(String(ep.releaseDate || '').slice(0, 10))}">
+            </label>
             <div class="medit-video-area ${hasVideo ? 'ok' : ''}" onclick="document.getElementById('meditEpFile_${i}').click()">
               <i class="fas ${hasVideo ? 'fa-check-circle' : 'fa-video'}"></i>
               <span id="meditEpLabel_${i}">${hasVideo ? '✓ ' + t('upload_done') : t('tap_upload') + ' video'}</span>
@@ -13474,6 +13540,9 @@
       // El campo de temporada por episodio solo aplica a series de TV.
       const isTv = type === 'tv';
       document.querySelectorAll('#meditEpisodesList [data-medit-season]').forEach(el => {
+        el.style.display = isTv ? '' : 'none';
+      });
+      document.querySelectorAll('#meditEpisodesList [data-medit-release]').forEach(el => {
         el.style.display = isTv ? '' : 'none';
       });
     }
@@ -13700,6 +13769,9 @@
           if (titleEl) ep.title = titleEl.value.trim() || (t('ep_label') + ' ' + (i + 1));
           const seasonEl = document.getElementById('meditEpSeason_' + i);
           ep.season = Math.max(1, parseInt(seasonEl ? seasonEl.value : '1', 10) || 1);
+          const releaseEl = document.getElementById('meditEpRelease_' + i);
+          const _editTypeNow = (document.getElementById('meditType') || {}).value;
+          ep.releaseDate = _editTypeNow === 'tv' ? ((releaseEl && releaseEl.value) || '') : '';
           // Ronda 11: ids estables; antes se renumeraba (ep.id = i + 1) y los
           // desbloqueos pagados apuntaban al episodio equivocado.
           if (ep.id === undefined || ep.id === null || ep.id === '') ep.id = 'ep-' + Date.now().toString(36) + '-' + i + '-' + Math.random().toString(36).slice(2, 6);
@@ -13986,6 +14058,9 @@
       document.querySelectorAll('.mini-ep-season-label').forEach(el => {
         el.style.display = type === 'tv' ? '' : 'none';
       });
+      document.querySelectorAll('.mini-ep-release-label').forEach(el => {
+        el.style.display = type === 'tv' ? '' : 'none';
+      });
       // Ronda 24: cada tipo se edita como lo que es, no todo como miniserie.
       const names = { tv: 'Serie', movie: 'Película', shortfilm: 'Cortometraje' };
       const titleLabel = document.getElementById('miniTitleLabel');
@@ -14244,6 +14319,9 @@
                    min="1" max="99" value="1">
           </label>
         </div>
+        <label class="mini-ep-release-label">Estreno (opcional)
+          <input class="mini-ep-release-input" id="miniEpRelease${idx}" type="date">
+        </label>
         <label class="mini-video-upload-area" id="miniEpVideoArea${idx}" for="miniEpVideoFile${idx}">
           <i class="fas fa-video"></i> ${t('tap_upload')} video
         </label>
@@ -14265,6 +14343,8 @@
       const curType = (document.getElementById('miniTypeInput') || {}).value || 'mini';
       const seasonLabel = row.querySelector('.mini-ep-season-label');
       if (seasonLabel) seasonLabel.style.display = curType === 'tv' ? '' : 'none';
+      const releaseLabel = row.querySelector('.mini-ep-release-label');
+      if (releaseLabel) releaseLabel.style.display = curType === 'tv' ? '' : 'none';
     }
 
     function addManualSubtitleCue(idx, lang, cue = {}) {
@@ -14697,6 +14777,7 @@
             const titleEl = document.getElementById('miniEpTitle' + e.id);
             const seasonEl = document.getElementById('miniEpSeason' + e.id);
             const seasonNum = Math.max(1, parseInt(seasonEl ? seasonEl.value : '1', 10) || 1);
+            const releaseEl = document.getElementById('miniEpRelease' + e.id);
             return {
               // Ronda 11: id estable, no posicional (ver saveSeriesEdit).
               id:        'ep-' + Date.now().toString(36) + '-' + i + '-' + Math.random().toString(36).slice(2, 6),
@@ -14704,6 +14785,7 @@
               videoUrl:  e.videoUrl,
               thumbnail: posterOrig,
               season:    seasonNum,
+              releaseDate: contentType === 'tv' ? ((releaseEl && releaseEl.value) || '') : '',
               subtitles: Object.assign({}, e.subtitles || {}, collectManualSubtitles(e.id))
             };
           });
@@ -14990,6 +15072,8 @@
       // Ronda 34: el video no se reproduce antes de su fecha de estreno,
       // venga de donde venga el toque (detalle, hero o Continuar Viendo).
       if (mini.releaseDate && !isMovieAvailable(mini)) { showLockedMessage(mini); return; }
+      const _gateEp = (mini.episodes || [])[epIdx || 0];
+      if (_gateEp && !isEpisodeAvailable(_gateEp)) { showEpisodeLockedMessage(_gateEp); return; }
       requirePinForSeries(mini, () => _showMiniPlayerInner(miniId, epIdx, startTime));
     }
 
@@ -15171,6 +15255,7 @@
       const eps = _miniPlayerMini.episodes || [];
       if (idx < 0 || idx >= eps.length) return;
 
+      if (!isEpisodeAvailable(eps[idx])) { showEpisodeLockedMessage(eps[idx]); return; }
       if (isMiniEpisodeLocked(_miniPlayerMini, idx, eps[idx])) {
         openCoinUnlockModal(_miniPlayerMini.id, idx);
         // Conservar el punto de reanudación para después del desbloqueo
@@ -15187,7 +15272,7 @@
       document.getElementById('miniPlayerEpLabel').textContent =
         total > 1 ? ('Episodio ' + (idx + 1) + ' de ' + total) : '';
       const _playerNextBtnEl = document.getElementById('playerNextBtn');
-      if (_playerNextBtnEl) _playerNextBtnEl.style.display = (idx < total - 1) ? '' : 'none';
+      if (_playerNextBtnEl) _playerNextBtnEl.style.display = (nextPlayableEpisodeIdx(_miniPlayerMini, idx) >= 0) ? '' : 'none';
       const _playerEpsBtnEl = document.getElementById('playerEpsBtn');
       if (_playerEpsBtnEl) _playerEpsBtnEl.style.display = total > 1 ? '' : 'none';
 
@@ -15266,8 +15351,8 @@
       vid.onended = function() {
         let _autoplayOff = false;
         try { _autoplayOff = (readAtenisSettings() || {}).autoplay === false; } catch (e) {}
-        if (_miniPlayerEpIdx < eps.length - 1) {
-          const nextIdx = _miniPlayerEpIdx + 1;
+        const nextIdx = nextPlayableEpisodeIdx(_miniPlayerMini, _miniPlayerEpIdx);
+        if (nextIdx >= 0) {
           if (isMiniEpisodeLocked(_miniPlayerMini, nextIdx, eps[nextIdx])) {
             openCoinUnlockModal(_miniPlayerMini.id, nextIdx);
             return;
@@ -15814,13 +15899,14 @@
 
     function nextMiniEpisode() {
       if (_miniTrailerMode) return;
-      const eps = (_miniPlayerMini && _miniPlayerMini.episodes) || [];
-      if (_miniPlayerEpIdx < eps.length - 1) _playMiniEp(_miniPlayerEpIdx + 1);
+      const nextIdx = nextPlayableEpisodeIdx(_miniPlayerMini, _miniPlayerEpIdx);
+      if (nextIdx >= 0) _playMiniEp(nextIdx);
     }
 
     function prevMiniEpisode() {
       if (_miniTrailerMode) return;
-      if (_miniPlayerEpIdx > 0) _playMiniEp(_miniPlayerEpIdx - 1);
+      const prevIdx = prevPlayableEpisodeIdx(_miniPlayerMini, _miniPlayerEpIdx);
+      if (prevIdx >= 0) _playMiniEp(prevIdx);
     }
 
     const MINI_SPEEDS = [0.5, 0.75, 1, 1.25, 1.5, 1.75, 2];
@@ -16091,11 +16177,12 @@
       list.innerHTML = eps.map((ep, i) => {
         const title = (ep && ep.title) ? ep.title : ('Episodio ' + (i + 1));
         const dur = (ep && ep.duration) ? String(ep.duration) : '';
+        const scheduled = !isEpisodeAvailable(ep);
         const active = i === _miniPlayerEpIdx ? ' active' : '';
-        return '<button class="player-ep-row' + active + '" onclick="_playMiniEp(' + i + '); closePlayerEpisodes();">' +
+        return '<button class="player-ep-row' + active + (scheduled ? ' player-ep-row--scheduled' : '') + '" onclick="_playMiniEp(' + i + '); if (_miniPlayerEpIdx === ' + i + ') closePlayerEpisodes();">' +
           '<span class="player-ep-num">' + (i + 1) + '</span>' +
-          '<span class="player-ep-title">' + title + '</span>' +
-          (dur ? '<span class="player-ep-dur">' + dur + '</span>' : '') + '</button>';
+          '<span class="player-ep-title">' + escapeHtml(title) + '</span>' +
+          (scheduled ? '<span class="player-ep-date">Disponible el ' + escapeHtml(formatReleaseDate(ep.releaseDate)) + '</span>' : (dur ? '<span class="player-ep-dur">' + escapeHtml(dur) + '</span>' : '')) + '</button>';
       }).join('') || '<div class="player-ep-empty">Sin episodios</div>';
       ov.style.display = 'flex';
     }

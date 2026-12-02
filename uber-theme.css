@@ -4062,3 +4062,12 @@ body.settings-open .bottom-nav { display: flex !important; }
 /* Ronda 74: Nuevo Lanzamiento en portada vertical uniforme */
 .new-release-scroll .nr-card { width: 138px !important; aspect-ratio: auto !important; align-self: auto !important; }
 .new-release-scroll .nr-card .card-poster-wrap { aspect-ratio: 2 / 3 !important; }
+
+
+/* Ronda 75: programación de episodios */
+.mini-ep-release-label { display: flex !important; align-items: center !important; gap: 8px !important; font-size: 12px !important; color: #aaa !important; margin: 8px 0 2px !important; }
+.mini-ep-release-input { background: #1a1a1a !important; border: 1px solid #333 !important; color: #fff !important; border-radius: 8px !important; padding: 8px !important; font-size: 13px !important; color-scheme: dark !important; }
+.detail-episode--scheduled .detail-ep-thumb { opacity: .65 !important; }
+.detail-episode--scheduled .detail-ep-num { color: #1D6FF2 !important; }
+.player-ep-row--scheduled { opacity: .75 !important; }
+.player-ep-date { font-size: 12px !important; color: #9ec5ff !important; white-space: nowrap !important; }
