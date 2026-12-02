@@ -2674,10 +2674,10 @@
     .settings-profile-card, .settings-nav-row, .settings-sub-group { background:#FFFFFF !important; border:1px solid #D5D9D9 !important; }
     .settings-section, .settings-sub, .settings-sub-topbar { background:#FFFFFF !important; }
     .settings-nav-icon { background:rgba(29,111,242,0.08) !important; }
-    .settings-nav-icon i, .settings-sub-back i, .settings-nav-arrow { color:#1D6FF2 !important; }
+    .settings-nav-icon i, .settings-sub-back i, .settings-nav-arrow { color:#344054 !important; }
     .setting-name, .settings-nav-label, .settings-sub-topbar-title { color:#101828 !important; }
     .setting-description, .settings-nav-value, .settings-profile-email, .settings-profile-plan { color:#565959 !important; }
-    .setting-name[style*="color"], .settings-sub i[style*="color"] { color:#1D6FF2 !important; }
+    .setting-name[style*="color"], .settings-sub i[style*="color"] { color:#344054 !important; }
 
     .hidden {
       display: none;
@@ -5637,7 +5637,7 @@
     }
 
   </style>
-  <link rel="stylesheet" href="uber-theme.css?v=56">
+  <link rel="stylesheet" href="uber-theme.css?v=57">
 </head>
 <body>
   <div id="google_translate_element" style="display: none;"></div>
@@ -5992,7 +5992,7 @@
       <div class="settings-nav-list">
         <div class="settings-nav-heading">Tu cuenta</div>
         <div class="settings-nav-row" onclick="openSettingsSub('cuenta')">
-          <div class="settings-nav-icon" style="background:#1a2540"><i class="fas fa-user-circle" style="color:#1D6FF2"></i></div>
+          <div class="settings-nav-icon" style="background:#EEF2F7"><i class="fas fa-user-circle" style="color:#1D6FF2"></i></div>
           <span class="settings-nav-label">Cuenta</span>
           <span class="settings-nav-value" id="settingsNavNameVal"></span>
           <i class="fas fa-chevron-right settings-nav-arrow"></i>
@@ -6052,7 +6052,7 @@
           <i class="fas fa-chevron-right settings-nav-arrow"></i>
         </div>
         <div class="settings-nav-row" id="adminSubsNavRow" style="display:none;" onclick="openSettingsSub('subtitulos')">
-          <div class="settings-nav-icon" style="background:#1a2530"><i class="fas fa-closed-captioning" style="color:#1D6FF2"></i></div>
+          <div class="settings-nav-icon" style="background:#EEF2F7"><i class="fas fa-closed-captioning" style="color:#1D6FF2"></i></div>
           <span class="settings-nav-label">Admin — Subtítulos</span>
           <i class="fas fa-chevron-right settings-nav-arrow"></i>
         </div>
@@ -12694,7 +12694,7 @@
 
         countdownEl.innerHTML = `
           <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 14px;">
-            <span style="font-size: 10px; font-weight: 700; color: #1D6FF2; text-transform: uppercase; letter-spacing: 1.5px;">Estreno</span>
+            <span style="font-size: 10px; font-weight: 700; color: #667085; text-transform: uppercase; letter-spacing: 1.5px;">Estreno</span>
             <span style="font-size: 10px; color: #333333;">·</span>
             <span style="font-size: 10px; color: #555555;">${formatReleaseDate(series.releaseDate)}</span>
           </div>
@@ -14593,7 +14593,7 @@
         area.classList.add('done');
         area.innerHTML = '<i class="fas fa-check-circle"></i> Video listo';
         progFill.style.width = '100%';
-        if (status) { status.style.display = 'block'; status.style.color = '#1D6FF2'; status.textContent = file.name; }
+        if (status) { status.style.display = 'block'; status.style.color = '#101828'; status.textContent = file.name; }
       } catch (err) {
         area.classList.remove('uploading');
         area.classList.add('error');

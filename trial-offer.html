@@ -59,8 +59,8 @@
     }
 
     .offer-badge {
-      background: #FF9900;
-      color: #0F1111;
+      background: #101828;
+      color: #FFFFFF;
       padding: 12px 28px;
       border-radius: 8px;
       font-size: 16px;
@@ -118,7 +118,7 @@
     }
 
     .benefits li i {
-      color: #007185;
+      color: #344054;
       font-size: 24px;
     }
 
@@ -221,8 +221,8 @@
       font-size: 18px;
       font-weight: 700;
       cursor: pointer;
-      background: #FFD814;
-      color: #0F1111;
+      background: #101828;
+      color: #FFFFFF;
       margin-top: 40px;
     }
 
@@ -239,7 +239,7 @@
       gap: 10px;
     }
 
-    .security-note i { color: #007185; }
+    .security-note i { color: #344054; }
 
     .terms {
       margin-top: 40px;
@@ -277,7 +277,7 @@
       background: #000;
       border-radius: 16px;
       overflow: hidden;
-      border: 3px solid #FF9900;
+      border: 3px solid #101828;
     }
 
     #videoPreview { width: 100%; display: block; }
@@ -289,7 +289,7 @@
       transform: translate(-50%, -50%);
       width: 85%;
       height: 200px;
-      border: 3px solid #FF9900;
+      border: 3px solid #101828;
       border-radius: 15px;
       box-shadow: 0 0 0 9999px rgba(25,25,25,0.5);
       pointer-events: none;
@@ -301,7 +301,7 @@
       left: 0;
       right: 0;
       height: 2px;
-      background: linear-gradient(90deg, transparent, #FF9900, transparent);
+      background: linear-gradient(90deg, transparent, #101828, transparent);
       animation: scan 2s linear infinite;
     }
 
@@ -326,7 +326,7 @@
       cursor: pointer;
     }
 
-    .scanner-btn.capture { background: #FFD814; color: #0F1111; }
+    .scanner-btn.capture { background: #101828; color: #FFFFFF; }
     .scanner-btn.cancel { background: #F0F2F2; color: #0F1111; }
 
     .scanner-instructions {
@@ -353,7 +353,7 @@
       display: inline-block;
       font-size: 72px;
       font-weight: 700;
-      color: #FF9900;
+      color: #101828;
       margin-bottom: 15px;
     }
 
@@ -370,7 +370,7 @@
       .container { padding: 100px 20px 40px; }
     }
   </style>
-  <link rel="stylesheet" href="uber-theme.css?v=56">
+  <link rel="stylesheet" href="uber-theme.css?v=57">
 </head>
 <body>
   <header class="header">
@@ -608,7 +608,7 @@
         try { localStorage.setItem('atenis_trial_used_' + currentUser.uid, '1'); } catch (e) {}
 
         activateBtn.innerHTML = '<i class="fas fa-check-circle"></i> ¡Activado!';
-        activateBtn.style.background = '#FFD814';
+        activateBtn.style.background = '#101828'; activateBtn.style.color = '#FFFFFF';
         activateBtn.style.color = '#0F1111';
 
         setTimeout(() => {

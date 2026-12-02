@@ -4108,3 +4108,65 @@ body.settings-open .bottom-nav { display: flex !important; }
 .card-logo-wrap { position: absolute !important; left: 8px !important; bottom: 8px !important; display: flex !important; align-items: flex-end !important; gap: 5px !important; max-width: 84% !important; z-index: 3 !important; pointer-events: none !important; }
 .card-logo-wrap img.card-title-logo { position: static !important; max-width: 62% !important; }
 .card-part-num { color: #FFFFFF !important; font-size: 15px !important; font-weight: 800 !important; line-height: 1 !important; text-shadow: 0 1px 6px rgba(0,0,0,.65) !important; }
+
+
+/* Ronda 83: el estilo del detalle en Perfil, Buscar, Novedades y el editor */
+.settings-nav-icon { background: #EEF2F7 !important; }
+.settings-nav-icon i { color: #344054 !important; }
+.section-see-all { color: #344054 !important; }
+.cuenta-link { color: #101828 !important; font-weight: 700 !important; }
+.detail-tabs button.active { border-bottom-color: #101828 !important; }
+.search-input:focus, .search-bar input:focus, .search-section input:focus {
+  border-color: #101828 !important; box-shadow: 0 0 0 3px rgba(16,24,40,.10) !important; outline: none !important;
+}
+.mini-upload-modal, .mini-edit-modal { background: #FFFFFF !important; }
+.mini-upload-container, .mini-edit-container { background: #FFFFFF !important; color: #101828 !important; }
+.mini-upload-header, .mini-edit-header {
+  background: #FFFFFF !important; backdrop-filter: none !important;
+  border-bottom: 1px solid #EAECF0 !important; color: #101828 !important;
+}
+.mini-upload-header h2, .mini-edit-header h2 { color: #101828 !important; }
+.mini-upload-header button, .mini-edit-header button { color: #101828 !important; }
+.mini-step-dot { background: #EEF2F7 !important; color: #667085 !important; }
+.mini-step-dot.active { background: #101828 !important; color: #FFFFFF !important; }
+.mini-step-dot.done { background: #D0D5DD !important; color: #344054 !important; }
+.mini-step-line { background: #EAECF0 !important; }
+.mini-form-group label { color: #344054 !important; font-size: 13px !important; font-weight: 600 !important; letter-spacing: 0 !important; text-transform: none !important; }
+.mini-form-group input, .mini-form-group select, .mini-form-group textarea {
+  background: #FFFFFF !important; border: 1px solid #D0D5DD !important; color: #101828 !important;
+}
+.mini-form-group input:focus, .mini-form-group select:focus, .mini-form-group textarea:focus {
+  border-color: #101828 !important; box-shadow: 0 0 0 3px rgba(16,24,40,.10) !important;
+}
+.mini-edit-section-label { color: #667085 !important; }
+.mini-field-hint { color: #667085 !important; }
+.mini-cover-picker { background: #F9FAFB !important; border: 1px dashed #D0D5DD !important; }
+.mini-cover-placeholder { color: #667085 !important; }
+.mini-cover-lang-label { color: #101828 !important; }
+.mini-upload-next-btn, .mini-publish-btn, .mini-publish-header-btn, .mini-edit-save-btn {
+  background: #101828 !important; color: #FFFFFF !important;
+}
+.mini-back-step-btn, .mini-add-episode-btn {
+  background: #FFFFFF !important; color: #101828 !important; border: 1px solid #D0D5DD !important;
+}
+.mini-add-episode-btn:hover { border-color: #101828 !important; color: #101828 !important; }
+.mini-lang-check { color: #101828 !important; }
+.mini-lang-check input[type="checkbox"] { accent-color: #101828 !important; }
+.mini-sub-option.active { color: #101828 !important; }
+.editor-segmented { background: #EEF2F7 !important; border: 1px solid #EAECF0 !important; }
+.editor-segmented button { color: #475467 !important; }
+.editor-segmented button.active { background: #101828 !important; color: #FFFFFF !important; }
+.editor-preview { background: #F9FAFB !important; border: 1px solid #EAECF0 !important; }
+.editor-preview-kicker { color: #667085 !important; }
+.editor-preview-title { color: #101828 !important; }
+.editor-preview-meta { color: #667085 !important; }
+.medit-ep-row, .mini-ep-row { background: #FFFFFF !important; border: 1px solid #EAECF0 !important; }
+.medit-ep-num, .mini-ep-num { color: #101828 !important; }
+.medit-ep-title-input, .mini-ep-title-input { background: #FFFFFF !important; border: 1px solid #D0D5DD !important; color: #101828 !important; }
+.medit-ep-title-input:focus, .mini-ep-title-input:focus { border-color: #101828 !important; }
+.medit-ep-remove, .mini-ep-remove { background: #EEF2F7 !important; color: #475467 !important; }
+.medit-ep-add-btn { background: #FFFFFF !important; color: #101828 !important; border: 1px solid #D0D5DD !important; }
+.mini-video-upload-area, .medit-video-area { background: #F9FAFB !important; border: 1px dashed #D0D5DD !important; color: #475467 !important; }
+.mini-video-upload-area.uploading, .mini-video-upload-area.done, .medit-video-area.ok { border-color: #101828 !important; color: #101828 !important; }
+.mini-video-upload-area:hover, .medit-video-area:hover { border-color: #98A2B3 !important; color: #344054 !important; }
+.mini-upload-progress-fill, .mini-cover-progress-fill, .medit-progress-fill, .mini-progress-fill { background: #101828 !important; }

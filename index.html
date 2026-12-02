@@ -94,7 +94,7 @@
       gap: 8px;
       background: rgba(255,153,0,0.08);
       border: 1px solid rgba(255,153,0,0.3);
-      color: #FF9900;
+      color: #101828;
       font-size: 12px;
       font-weight: 600;
       letter-spacing: 0.08em;
@@ -114,7 +114,7 @@
     }
 
     .hero-title span {
-      color: #FF9900;
+      color: #101828;
     }
 
     .hero-description {
@@ -133,8 +133,8 @@
     }
 
     .btn-primary {
-      background: #FFD814;
-      color: #0F1111;
+      background: #101828;
+      color: #FFFFFF;
       border: none;
       padding: 16px 32px;
       min-height: 48px;
@@ -261,7 +261,7 @@
       align-items: center;
       justify-content: center;
       flex-shrink: 0;
-      color: #007185;
+      color: #344054;
       font-size: 16px;
     }
 
@@ -341,16 +341,16 @@
       background-color: #050505;
     }
     .slide:nth-child(1) .slide-bg {
-      background: #131921;
+      background: #101828;
     }
     .slide:nth-child(2) .slide-bg {
-      background: #131921;
+      background: #101828;
     }
     .slide:nth-child(3) .slide-bg {
-      background: #131921;
+      background: #101828;
     }
     .slide:nth-child(4) .slide-bg {
-      background: #131921;
+      background: #101828;
     }
     /* Cuando el slide-bg tiene una imagen de póster */
     .slide-bg.has-poster {
@@ -429,8 +429,8 @@
     }
 
     .badge-top {
-      background: #FF9900;
-      color: #0F1111;
+      background: #101828;
+      color: #FFFFFF;
       font-size: 11px;
       font-weight: 800;
       padding: 3px 8px;
@@ -537,7 +537,7 @@
     .slide-play-btn {
       width: 48px;
       height: 48px;
-      background: #FFD814;
+      background: #101828;
       border: none;
       border-radius: 50%;
       display: flex;
@@ -605,7 +605,7 @@
     }
 
     .slider-dot.active {
-      background: #FF9900;
+      background: #101828;
       width: 22px;
       border-radius: 4px;
     }
@@ -633,7 +633,7 @@
 
     .slider-arrow:hover {
       background: rgba(255,153,0,0.35);
-      border-color: #FF9900;
+      border-color: #101828;
     }
 
     .slider-arrow-prev { left: 16px; }
@@ -645,7 +645,7 @@
       bottom: 0;
       left: 0;
       height: 2px;
-      background: #FF9900;
+      background: #101828;
       z-index: 10;
       transition: width 0.1s linear;
     }
@@ -661,7 +661,7 @@
     .section-divider-line {
       width: 3px;
       height: 20px;
-      background: #FF9900;
+      background: #101828;
       border-radius: 2px;
       flex-shrink: 0;
     }
@@ -716,7 +716,7 @@
       }
     }
   </style>
-  <link rel="stylesheet" href="uber-theme.css?v=56">
+  <link rel="stylesheet" href="uber-theme.css?v=57">
 </head>
 <body>
 
@@ -805,12 +805,12 @@
     // ═══════════════════════════════════════════════════════════
 
     const SLIDE_GRADIENTS = [
-      '#131921',
-      '#131921',
-      '#131921',
-      '#131921',
-      '#131921',
-      '#131921',
+      '#101828',
+      '#101828',
+      '#101828',
+      '#101828',
+      '#101828',
+      '#101828',
     ];
 
     function _isAvailable(item) {
@@ -822,11 +822,11 @@
       if (item.isLocked && !_isAvailable(item))
         return { text: 'ESTRENO', color: '#ff6b00' };
       const map = {
-        'movie':     { text: 'PELÍCULA',     color: '#FF9900' },
-        'series':    { text: 'SERIE',         color: '#FF9900' },
-        'shortfilm': { text: 'CORTOMETRAJE',  color: '#FF9900' },
+        'movie':     { text: 'PELÍCULA',     color: '#101828' },
+        'series':    { text: 'SERIE',         color: '#101828' },
+        'shortfilm': { text: 'CORTOMETRAJE',  color: '#101828' },
       };
-      return map[item.type] || { text: 'ORIGINAL', color: '#FF9900' };
+      return map[item.type] || { text: 'ORIGINAL', color: '#101828' };
     }
 
     function _typeLabel(type) {
@@ -837,13 +837,13 @@
     // disponible (index.html es estático y no consulta Firebase).
     function _buildFallbackSlides(slider, dotsEl, arrowPrev) {
       const promos = [
-        { badge: 'CATÁLOGO', color: '#FF9900', title: 'Películas y series',
+        { badge: 'CATÁLOGO', color: '#101828', title: 'Películas y series',
           desc: 'Todo el catálogo de Atenis en un solo lugar.',
           tag: 'Atenis' },
-        { badge: 'TRÁILER', color: '#FF9900', title: 'Mira el avance',
+        { badge: 'TRÁILER', color: '#101828', title: 'Mira el avance',
           desc: 'Reproduce el tráiler antes de ver el título completo.',
           tag: 'Avance' },
-        { badge: 'PERFILES', color: '#FF9900', title: 'Continúa donde ibas',
+        { badge: 'PERFILES', color: '#101828', title: 'Continúa donde ibas',
           desc: 'Tu progreso se guarda en cada perfil.',
           tag: 'Mi Lista' },
       ];
