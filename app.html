@@ -486,23 +486,23 @@
     }
     .tn-badge {
       display: inline-block;
-      font-size: 9px;
-      font-weight: 800;
-      padding: 2px 6px;
-      border-radius: 3px;
-      margin-top: 4px;
+      font-size: 10px;
+      font-weight: 700;
+      padding: 3px 8px;
+      border-radius: 6px;
+      margin-top: 5px;
       text-transform: uppercase;
-      letter-spacing: 0.04em;
+      letter-spacing: 0.06em;
     }
     .tn-badge.original {
-      background: rgba(29,111,242,0.18);
-      color: #7A4A00;
-      border: 1px solid rgba(29,111,242,0.4);
+      background: #EEF2F7;
+      color: #344054;
+      border: 1px solid #DCE1E5;
     }
     .tn-badge.new-ep {
-      background: rgba(233,30,140,0.18);
-      color: #C2185B;
-      border: 1px solid rgba(233,30,140,0.3);
+      background: #101828;
+      color: #FFFFFF;
+      border: 1px solid #101828;
     }
 
     /* ── Grid "Quizás te guste" ── */
@@ -11065,9 +11065,17 @@
         item.setAttribute('aria-label', displayTitle || '');
         item.onclick = () => showSeriesDetail(series.id);
         item.onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); showSeriesDetail(series.id); } };
-        // Ronda 16: sin sello ORIGINAL inventado; badge real o tipo.
-        const badgeLabel = isNewReleaseItem(series) ? 'Nuevo episodio' : getContentTypeLabel(series);
-        const badgeClass = isNewReleaseItem(series) ? 'new-ep' : 'original';
+        // Ronda 77: insignia real por tipo. «Nuevo episodio» solo si un
+        // episodio de la serie se estrenó hace 7 días o menos; una
+        // película reciente dice «Nuevo», nunca episodios.
+        const _now = Date.now();
+        const _recentEp = series.type === 'tv' && (series.episodes || []).some(ep => {
+          if (!ep || !ep.videoUrl || !ep.releaseDate) return false;
+          const d = _parseReleaseDate(ep.releaseDate);
+          return d && d.getTime() <= _now && (_now - d.getTime()) <= 7 * 24 * 60 * 60 * 1000;
+        });
+        const badgeLabel = _recentEp ? 'Nuevo episodio' : (isNewReleaseItem(series) ? 'Nuevo' : getContentTypeLabel(series));
+        const badgeClass = (_recentEp || isNewReleaseItem(series)) ? 'new-ep' : 'original';
         item.innerHTML = `
           <div class="tn-rank">${i + 1}</div>
           <div class="tn-poster"><img src="${escapeAttr(safePosterUrl(series.poster) || ATENIS_POSTER_PLACEHOLDER)}" alt="${escapeAttr(displayTitle || '')}" loading="lazy" onerror="handlePosterError(this)"></div>
@@ -17371,7 +17379,10 @@
           const uploadSessions = _loadUploadSessions().filter(x => x.seriesId === series.id);
           const activeUpload = uploadSessions.find(x => _activeUploadSessions.has(x.id));
           const uploadMark = activeUpload ? ` · SUBIENDO ${activeUpload.progress || 0}%` : (uploadSessions.length ? ' · SUBIDA PAUSADA' : '');
-          meta.textContent = `${series.year || '—'} · ${series.genre || 'Sin género'} · ${episodeCount} episodio${episodeCount === 1 ? '' : 's'}${series.publishStatus === 'draft' ? ' · BORRADOR' : ''}${uploadMark}${legacyMark}`;
+          const typeMark = (series.type === 'movie' || series.type === 'shortfilm')
+            ? (series.duration || getContentTypeLabel(series))
+            : `${episodeCount} episodio${episodeCount === 1 ? '' : 's'}`;
+          meta.textContent = `${series.year || '—'} · ${series.genre || 'Sin género'} · ${typeMark}${series.publishStatus === 'draft' ? ' · BORRADOR' : ''}${uploadMark}${legacyMark}`;
           info.append(title, meta);
 
           const edit = document.createElement('button');
