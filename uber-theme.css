@@ -4071,3 +4071,21 @@ body.settings-open .bottom-nav { display: flex !important; }
 .detail-episode--scheduled .detail-ep-num { color: #1D6FF2 !important; }
 .player-ep-row--scheduled { opacity: .75 !important; }
 .player-ep-date { font-size: 12px !important; color: #9ec5ff !important; white-space: nowrap !important; }
+
+
+/* Ronda 78: estilo del detalle en inicio y demás secciones */
+.section-title { font-size: 20px !important; font-weight: 800 !important; color: #101828 !important; letter-spacing: -.02em !important; }
+.section-see-all { color: #1D6FF2 !important; font-size: 13px !important; font-weight: 600 !important; }
+.carousel-item, .nr-card, .flavor-card { border: 0 !important; border-radius: 10px !important; box-shadow: none !important; background: transparent !important; }
+.continue-item { border-radius: 10px !important; box-shadow: none !important; }
+.collection-tile { border-radius: 10px !important; }
+.tn-item { border-color: #EAECF0 !important; }
+.tn-rank { color: #98A2B3 !important; font-weight: 800 !important; }
+.tn-title { color: #101828 !important; font-size: 15px !important; font-weight: 700 !important; }
+.tn-genre { color: #667085 !important; font-size: 13px !important; }
+.tn-poster { border-radius: 10px !important; }
+.history-item { border: 1px solid #EAECF0 !important; border-radius: 12px !important; box-shadow: none !important; }
+.history-item-title { font-size: 15px !important; font-weight: 700 !important; }
+.history-item-time, .history-item-meta { color: #667085 !important; }
+.upcoming-card { border-color: #EAECF0 !important; border-radius: 12px !important; }
+.search-results-cards .browse-poster-card, .search-result-card img { border-radius: 10px !important; }
