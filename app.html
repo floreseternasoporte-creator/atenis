@@ -13507,18 +13507,11 @@
       if (!file) return;
       // Ronda 11: validar tipo y tamaño antes de subir (como las portadas).
       const _editLabel0 = document.getElementById('meditEpLabel_' + idx);
-      if (file.type && !file.type.startsWith('video/')) {
-        if (_editLabel0) _editLabel0.textContent = 'El archivo debe ser un video';
-        input.value = '';
-        return;
-      }
-      if (!(file.size > 0)) {
-        if (_editLabel0) _editLabel0.textContent = 'El archivo está vacío';
-        input.value = '';
-        return;
-      }
-      if (file.size > 20 * 1024 * 1024 * 1024) {
-        if (_editLabel0) _editLabel0.textContent = 'Video demasiado grande (máx 20 GB)';
+      const _epObjEarly = _miniEditEpisodes[idx];
+      if (_epObjEarly && _epObjEarly.uploading) return;
+      const _videoError = _validateVideoFile(file);
+      if (_videoError) {
+        if (_editLabel0) _editLabel0.textContent = _videoError;
         input.value = '';
         return;
       }
@@ -13544,26 +13537,33 @@
       _idbPutFile(session.id, file);
       _markUploadActive(session.id, true);
 
+      const _editSeriesAtStart = _miniEditId;
       try {
         const url = await uploadToCloudinary(file, pct => {
           const safePct = _safeUploadPct(pct);
           if (fill) fill.style.width = safePct + '%';
-          session.progress = safePct; _upsertUploadSession(session);
+          if (label) label.textContent = 'Subiendo... ' + safePct + '%';
+          session.progress = safePct; _persistUploadProgress(session);
         }, true, session);
-        _miniEditEpisodes[idx].videoUrl = url;
-        if (_miniEditEpisodes[idx]) { _miniEditEpisodes[idx].uploadError = false; _miniEditEpisodes[idx].uploading = false; _miniEditEpisodes[idx].uploadPaused = false; }
+        // Ronda 81: solo tocar el episodio si el editor sigue en el
+        // mismo título; si se cerró y se abrió otro, la sesión ya
+        // aplicó el video al título correcto.
+        if (_epObj) { _epObj.videoUrl = url; _epObj.uploadError = false; _epObj.uploading = false; _epObj.uploadPaused = false; }
         await _applyUploadToCatalog(session, url);
         _removeUploadSession(session.id);
         _idbDeleteFile(session.id);
-        if (label) label.textContent = '✓ ' + t('upload_done');
-        if (area)  area.classList.add('ok');
-        if (fill)  fill.style.width = '100%';
+        if (_miniEditId === _editSeriesAtStart) {
+          if (label) label.textContent = '✓ ' + t('upload_done');
+          if (area)  area.classList.add('ok');
+          if (fill)  fill.style.width = '100%';
+        }
       } catch (err) {
-        if (label) label.textContent = 'Pausado. Toca para continuar';
-        if (_miniEditEpisodes[idx]) { _miniEditEpisodes[idx].uploadError = false; _miniEditEpisodes[idx].uploading = false; _miniEditEpisodes[idx].uploadPaused = true; }
+        if (_miniEditId === _editSeriesAtStart && label) label.textContent = 'Pausado. Toca para continuar';
+        if (_epObj) { _epObj.uploadError = false; _epObj.uploading = false; _epObj.uploadPaused = true; }
         console.error('Episode video upload error:', err);
       } finally {
         _markUploadActive(session.id, false);
+        input.value = '';
       }
     }
 
@@ -13686,16 +13686,14 @@
     async function handleMiniEditCover(input, type) {
       const file = input.files[0];
       if (!file) return;
-      if (!file.type || !file.type.startsWith('image/')) {
-        alert('El archivo debe ser una imagen (JPG o PNG).');
+      if (_miniEditCoverUploading[type]) return;
+      const _imgError = _validateImageFile(file, 10);
+      if (_imgError) {
+        alert(_imgError + '.');
         input.value = '';
         return;
       }
-      if (file.size > 10 * 1024 * 1024) {
-        alert('La portada es demasiado grande (máximo 10 MB).');
-        input.value = '';
-        return;
-      }
+      const _coverGen = (_miniEditCoverGen[type] = (_miniEditCoverGen[type] || 0) + 1);
       const msg = document.getElementById('meditCoverMsg');
       if (msg) msg.textContent = t('uploading');
       _miniEditCoverUploading[type] = true; // Ronda 15 C5
@@ -13714,6 +13712,7 @@
       try {
         const url = await uploadToCloudinary(file, () => {});
         _miniEditCoverUploading[type] = false; // Ronda 15 C5
+        if (_miniEditCoverGen[type] !== _coverGen) return;
         _miniEditPosters[type] = url;
         if (type === 'backdrop') {
           _miniEditBackdropRemoved = false;
@@ -13724,12 +13723,15 @@
       } catch (err) {
         _miniEditCoverUploading[type] = false; // Ronda 15 C5
         if (msg) msg.textContent = t('upload_error') + ': ' + err.message;
+      } finally {
+        input.value = '';
       }
     }
 
     // Ronda 14 F4: quitar el backdrop en el formulario de edición. No
     // borra nada en Firebase hasta que se pulse "Guardar cambios".
     function removeMeditBackdrop() {
+      _miniEditCoverGen.backdrop = (_miniEditCoverGen.backdrop || 0) + 1;
       _miniEditBackdropRemoved = true;
       _miniEditPosters.backdrop = null;
       const input = document.getElementById('meditCoverBackdrop');
@@ -13768,6 +13770,10 @@
         }
         if (_trailerUploading) {
           alert('Espera a que termine de subir el tráiler antes de guardar.');
+          return;
+        }
+        if (_logoUploading) {
+          alert('Espera a que termine de subir el logo antes de guardar.');
           return;
         }
         const snap = await database.ref(_miniEditNode + '/' + seriesId).once('value');
@@ -14113,9 +14119,18 @@
       updateEditorPreview();
     }
 
+    let _logoUploading = false;
     async function handleLogoUpload(input, which) {
       const file = input && input.files && input.files[0];
-      if (!file) return;
+      if (!file || _logoUploading) return;
+      const _logoError = _validateImageFile(file, 25);
+      const _logoHint0 = document.getElementById(which === 'edit' ? 'meditLogoHint' : 'miniLogoHint');
+      if (_logoError || !['image/png', 'image/webp'].includes(String(file.type || '').toLowerCase())) {
+        if (_logoHint0) _logoHint0.textContent = 'El logo debe ser PNG o WebP con fondo transparente.';
+        input.value = '';
+        return;
+      }
+      _logoUploading = true;
       const target = document.getElementById(which === 'edit' ? 'meditLogo' : 'miniLogoInput');
       const hint = document.getElementById(which === 'edit' ? 'meditLogoHint' : 'miniLogoHint');
       const prev = document.getElementById(which === 'edit' ? 'meditLogoPreview' : 'miniLogoPreview');
@@ -14129,6 +14144,7 @@
       } catch (err) {
         if (hint) hint.textContent = 'No se pudo subir el logo: ' + err.message;
       } finally {
+        _logoUploading = false;
         input.value = '';
       }
     }
@@ -14136,7 +14152,14 @@
     let _trailerUploading = false;
     async function handleTrailerUpload(input, which) {
       const file = input && input.files && input.files[0];
-      if (!file) return;
+      if (!file || _trailerUploading) return;
+      const _trailerError = _validateVideoFile(file);
+      const _trailerHint0 = document.getElementById(which === 'edit' ? 'meditTrailerHint' : 'miniTrailerHint');
+      if (_trailerError) {
+        if (_trailerHint0) _trailerHint0.textContent = _trailerError + '.';
+        input.value = '';
+        return;
+      }
       _trailerUploading = true;
       const target = document.getElementById(which === 'edit' ? 'meditTrailer' : 'miniTrailerInput');
       const hint = document.getElementById(which === 'edit' ? 'meditTrailerHint' : 'miniTrailerHint');
@@ -14207,6 +14230,16 @@
     }
 
     function closeSeriesUpload() {
+      const uploadingNow = (miniUploadData.episodes || []).some(e => e && e.uploading);
+      if (uploadingNow) {
+        const titleEl = document.getElementById('miniTitleInput');
+        if (!titleEl || !titleEl.value.trim()) {
+          alert('Escribe un título antes de salir para que la película se guarde como borrador mientras sube.');
+          goToMiniStep(2);
+          return;
+        }
+        _ensureCreateDraftSaved();
+      }
       document.getElementById('miniUploadModal').classList.remove('active');
     }
 
@@ -14226,16 +14259,14 @@
     async function handleMiniCoverUpload(input, coverType) {
       const file = input.files[0];
       if (!file) return;
-      if (!file.type || !file.type.startsWith('image/')) {
-        alert('El archivo debe ser una imagen (JPG o PNG).');
+      if (_miniCoverUploading[coverType]) return;
+      const _imgError = _validateImageFile(file, 10);
+      if (_imgError) {
+        alert(_imgError + '.');
         input.value = '';
         return;
       }
-      if (file.size > 10 * 1024 * 1024) {
-        alert('La portada es demasiado grande (máximo 10 MB).');
-        input.value = '';
-        return;
-      }
+      const _coverGen = (_miniCoverGen[coverType] = (_miniCoverGen[coverType] || 0) + 1);
 
       // Show local preview
       const reader = new FileReader();
@@ -14256,8 +14287,9 @@
 
       try {
         const url = await uploadToCloudinary(file, pct => {
-          if (progFill) progFill.style.width = pct + '%';
+          if (progFill) progFill.style.width = _safeUploadPct(pct) + '%';
         });
+        if (_miniCoverGen[coverType] !== _coverGen) { _miniCoverUploading[coverType] = false; return; }
         if (coverType === 'orig') { miniUploadData.coverUrlOrig = url; miniUploadData.coverUrl = url; }
         else if (coverType === 'es') miniUploadData.coverUrlEs = url;
         else if (coverType === 'en') miniUploadData.coverUrlEn = url;
@@ -14273,12 +14305,15 @@
         _miniCoverUploading[coverType] = false; // Ronda 15 C5
         if (progText) progText.textContent = t('upload_error') + ': ' + err.message;
         console.error('Cover upload error:', err);
+      } finally {
+        input.value = '';
       }
     }
 
     // Ronda 14 F4: quitar la imagen apaisada del formulario de creación
     // (no toca la portada ni lo ya publicado).
     function removeMiniBackdrop() {
+      _miniCoverGen.backdrop = (_miniCoverGen.backdrop || 0) + 1;
       miniUploadData.backdropUrl = null;
       const input = document.getElementById('miniCoverInputBackdrop');
       if (input) input.value = '';
@@ -14458,25 +14493,15 @@
       const progFill = document.getElementById('miniEpProgFill' + idx);
       const status   = document.getElementById('miniEpStatus' + idx);
 
-      const MAX_GB = 20;
-      // Ronda 11: validar tipo antes de subir.
-      if (file.type && !file.type.startsWith('video/')) {
-        area.classList.add('error');
-        area.innerHTML = '<i class="fas fa-exclamation-circle"></i> El archivo debe ser un video';
-        return;
-      }
-      if (!(file.size > 0)) {
-        area.classList.add('error');
-        area.innerHTML = '<i class="fas fa-exclamation-circle"></i> El archivo está vacío';
-        return;
-      }
-      if (file.size > MAX_GB * 1024 * 1024 * 1024) {
-        area.classList.add('error');
-        area.innerHTML = '<i class="fas fa-exclamation-circle"></i> Video demasiado grande (máx ' + MAX_GB + ' GB)';
-        return;
-      }
-
       const _epRef = miniUploadData.episodes.find(e => e.id === idx);
+      if (_epRef && _epRef.uploading) return;
+      const _videoError = _validateVideoFile(file);
+      if (_videoError) {
+        area.classList.add('error');
+        area.innerHTML = '<i class="fas fa-exclamation-circle"></i> ' + _videoError;
+        input.value = '';
+        return;
+      }
       if (_epRef) { _epRef.uploading = true; _epRef.uploadPaused = false; }
       area.classList.remove('done', 'error');
       area.classList.add('uploading');
@@ -14502,7 +14527,7 @@
           const safePct = _safeUploadPct(pct);
           progFill.style.width = safePct + '%';
           area.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Subiendo... ' + safePct + '%';
-          session.progress = safePct; _upsertUploadSession(session);
+          session.progress = safePct; _persistUploadProgress(session);
         }, true, session);
 
         const ep = miniUploadData.episodes.find(e => e.id === idx);
@@ -14553,11 +14578,47 @@
     // salir del editor o cerrar la app. El progreso por partes vive en
     // localStorage y el archivo se intenta guardar en IndexedDB para
     // reanudar sin volver a elegirlo.
+    const _miniCoverGen = {};
+    const _miniEditCoverGen = {};
     const _uploadSessionsKey = 'atenis_upload_sessions';
     function _safeUploadPct(value) {
       const n = Number(value);
       if (!Number.isFinite(n)) return 0;
       return Math.max(0, Math.min(100, Math.round(n)));
+    }
+    // Ronda 81: formatos que AWS acepta de verdad. El tipo se deduce de
+    // la extensión cuando el teléfono no lo declara.
+    function _videoContentType(file) {
+      const byExt = { mp4: 'video/mp4', m4v: 'video/x-m4v', mov: 'video/quicktime', webm: 'video/webm' };
+      const type = String((file && file.type) || '').toLowerCase();
+      if (Object.values(byExt).includes(type)) return type;
+      const ext = String((file && file.name) || '').toLowerCase().split('.').pop();
+      return byExt[ext] || '';
+    }
+    function _validateVideoFile(file) {
+      if (!file || !(file.size > 0)) return 'El archivo está vacío';
+      if (file.size > 20 * 1024 * 1024 * 1024) return 'Video demasiado grande (máx 20 GB)';
+      if (!_videoContentType(file)) return 'Formato no compatible. Usa MP4, MOV, M4V o WebM';
+      return '';
+    }
+    function _validateImageFile(file, maxMb) {
+      if (!file || !(file.size > 0)) return 'El archivo está vacío';
+      if (!['image/jpeg', 'image/png', 'image/webp', 'image/gif'].includes(String(file.type || '').toLowerCase())) return 'El archivo debe ser una imagen JPG, PNG o WebP';
+      if (file.size > (maxMb || 10) * 1024 * 1024) return 'La imagen es demasiado grande (máximo ' + (maxMb || 10) + ' MB)';
+      return '';
+    }
+    let _lastUploadPersistAt = 0;
+    let _lastAdminUploadRefreshAt = 0;
+    function _persistUploadProgress(session) {
+      const now = Date.now();
+      if (now - _lastUploadPersistAt < 1000) return;
+      _lastUploadPersistAt = now;
+      _upsertUploadSession(session);
+      const adminList = document.getElementById('adminSeriesList');
+      if (adminList && adminList.offsetParent !== null && now - _lastAdminUploadRefreshAt > 2500) {
+        _lastAdminUploadRefreshAt = now;
+        loadAdminSeries();
+      }
     }
     const _activeUploadSessions = new Set();
     const _resumeAttempted = new Set();
@@ -14663,7 +14724,7 @@
       const node = session.node || 'catalog';
       const snap = await database.ref(node + '/' + session.seriesId).once('value');
       const data = snap.val();
-      if (!data) return;
+      if (!data) return false;
       const eps = Array.isArray(data.episodes) ? data.episodes : [];
       let ep = eps.find(e => e && (e.id === session.episodeId || e.uploadSessionId === session.id));
       if (!ep) {
@@ -14679,6 +14740,7 @@
       if (seriesDatabase[session.seriesId]) seriesDatabase[session.seriesId] = { ...seriesDatabase[session.seriesId], episodes: eps, seasons };
       renderCatalogSections();
       loadAdminSeries();
+      return true;
     }
     async function _runUploadSession(session, file) {
       if (_activeUploadSessions.has(session.id)) return;
@@ -14686,8 +14748,9 @@
       session.status = 'uploading';
       _upsertUploadSession(session);
       try {
-        const url = await uploadToCloudinary(file, pct => { session.progress = _safeUploadPct(pct); _upsertUploadSession(session); }, true, session);
-        await _applyUploadToCatalog(session, url);
+        const url = await uploadToCloudinary(file, pct => { session.progress = _safeUploadPct(pct); _persistUploadProgress(session); }, true, session);
+        const applied = await _applyUploadToCatalog(session, url);
+        if (applied === false) throw new Error('El borrador de esta subida ya no existe.');
         _removeUploadSession(session.id);
         _idbDeleteFile(session.id);
         showSettingsMessage('Subida lista: ' + (session.fileName || 'video'));
@@ -14703,6 +14766,11 @@
       if (!isSeriesAdmin()) return;
       const sessions = _loadUploadSessions();
       for (const session of sessions) {
+        if (session.seriesId && Object.keys(seriesDatabase).length && !seriesDatabase[session.seriesId]) {
+          _removeUploadSession(session.id);
+          _idbDeleteFile(session.id);
+          continue;
+        }
         if (_activeUploadSessions.has(session.id) || _resumeAttempted.has(session.id)) continue;
         _resumeAttempted.add(session.id);
         const file = await _idbGetFile(session.id);
@@ -14811,7 +14879,7 @@
         const created = await _presignPost(aws, user, {
           action: 'createMultipart',
           fileName: file.name || 'media',
-          contentType: file.type || 'application/octet-stream',
+          contentType: _videoContentType(file) || 'video/mp4',
           size: file.size || 0,
           kind: 'video'
         });
@@ -14882,7 +14950,16 @@
         const results = await Promise.allSettled([worker(), worker(), worker()]);
         const failed = results.find(r => r.status === 'rejected');
         if (failed) throw failed.reason;
-        const done = await _presignPost(aws, user, { action: 'completeMultipart', key, uploadId, parts: parts.filter(Boolean) });
+        let done;
+        try {
+          done = await _presignPost(aws, user, { action: 'completeMultipart', key, uploadId, parts: parts.filter(Boolean) });
+        } catch (completeErr) {
+          // Si la respuesta se perdió tras completar, S3 ya no conoce
+          // la subida: con todas las partes presentes el archivo existe.
+          const allParts = parts.filter(Boolean).length === totalParts;
+          if (!allParts || !/does not exist|NoSuchUpload|no existe/i.test(completeErr.message || '')) throw completeErr;
+          done = {};
+        }
         if (onProgress) onProgress(100);
         return done.publicUrl || publicUrl;
       } catch (err) {
@@ -14902,6 +14979,8 @@
       if (isVideo) {
         return _uploadToAwsMultipart(aws, user, file, onProgress, session);
       }
+      let lastErr = null;
+      for (let attempt = 0; attempt < 2; attempt++) {
       const presign = await _presignPost(aws, user, {
         fileName: file.name || 'media',
         contentType: file.type || 'application/octet-stream',
@@ -14916,7 +14995,8 @@
         throw new Error('La URL pública de AWS no coincide con el dominio configurado.');
       }
 
-      return new Promise((resolve, reject) => {
+      try {
+        return await new Promise((resolve, reject) => {
         const xhr = new XMLHttpRequest();
         xhr.upload.onprogress = e => {
           if (e.lengthComputable && e.total > 0 && onProgress) onProgress(_safeUploadPct(e.loaded / e.total * 100));
@@ -14940,7 +15020,13 @@
           if (!presign.headers || !presign.headers['Content-Type']) xhr.setRequestHeader('Content-Type', file.type || 'application/octet-stream');
           xhr.send(file);
         }
-      });
+        });
+      } catch (err) {
+        lastErr = err;
+        if (attempt === 0) await new Promise(r => setTimeout(r, 1200));
+      }
+      }
+      throw lastErr || new Error('Error al subir a S3');
     }
 
     async function uploadMediaFile(file, onProgress, isVideo, session) {
@@ -14999,11 +15085,20 @@
       // Ronda 15 C5: no publicar mientras la portada o el backdrop se están subiendo.
       const uploadingCovers = Object.keys(_miniCoverUploading).filter(k => _miniCoverUploading[k]);
       if (uploadingCovers.length) {
-        alert('Espera a que terminen de subir las imágenes antes de publicar.');
+        if (!opts.silent) alert('Espera a que terminen de subir las imágenes antes de guardar.');
         return;
       }
       if (_trailerUploading) {
-        alert('Espera a que termine de subir el tráiler antes de publicar.');
+        if (!opts.silent) alert('Espera a que termine de subir el tráiler antes de guardar.');
+        return;
+      }
+      if (_logoUploading) {
+        if (!opts.silent) alert('Espera a que termine de subir el logo antes de guardar.');
+        return;
+      }
+      const pausedEps = miniUploadData.episodes.filter(e => e.uploadSessionId && !e.videoUrl && !e.uploading);
+      if (pausedEps.length && !wantDraft) {
+        alert('Hay una subida pausada. Continúala o guarda como borrador.');
         return;
       }
 
@@ -15112,7 +15207,7 @@
           publishStatus:  wantDraft ? 'draft' : 'published',
           titleFont,
           episodes,
-          createdAt:      Date.now(),
+          createdAt:      (seriesDatabase[id] && seriesDatabase[id].createdAt) || Date.now(),
           createdBy:      currentFirebaseUser ? currentFirebaseUser.email : ''
         };
 
