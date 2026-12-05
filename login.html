@@ -395,6 +395,25 @@ body { background: #05080F !important; }
 .auth-switch { color: #B6C2D2 !important; }
 .auth-back { color: #B6C2D2 !important; }
 .pwd-strength { background: #2A3A4F !important; }
+/* R92: secciones organizadas como la referencia */
+.auth-logo { margin-bottom: 26px !important; }
+.auth-logo-img { height: 36px !important; }
+.auth-back { width: 44px; height: 44px; border-radius: 50%; background: #FFFFFF !important; color: #101828 !important; display: inline-flex; align-items: center; justify-content: center; font-size: 0 !important; padding: 0 !important; margin: 0 0 26px !important; border: none !important; }
+.auth-back svg { width: 20px !important; height: 20px !important; }
+.auth-title { font-size: 28px !important; line-height: 1.2 !important; margin: 0 0 10px !important; }
+.auth-sub { font-size: 16px !important; line-height: 1.5 !important; margin: 0 0 28px !important; }
+.form-group { margin-bottom: 16px !important; }
+.form-label { display: none !important; }
+.form-input-icon { display: none !important; }
+.form-input { height: 56px; padding: 0 48px 0 16px !important; background: #1B2534 !important; border: 1px solid transparent !important; border-radius: 8px !important; font-size: 16px !important; }
+.form-input:focus { border-color: #FFFFFF !important; box-shadow: none !important; }
+.form-input-toggle { top: 50% !important; transform: translateY(-50%) !important; right: 8px !important; width: 40px; height: 40px; display: flex !important; align-items: center; justify-content: center; padding: 0 !important; }
+.form-input-toggle svg { width: 20px !important; height: 20px !important; }
+.pwd-strength { margin-top: 8px !important; }
+.auth-btn { height: 56px; border-radius: 999px !important; font-size: 16px !important; margin-top: 10px !important; }
+.welcome-btn { border-radius: 999px !important; }
+.forgot-row { margin: 4px 0 18px !important; }
+.auth-switch { margin-top: 22px !important; text-align: center !important; }
   </style>
 </head>
 <body>
@@ -440,7 +459,7 @@ body { background: #05080F !important; }
               <span class="form-input-icon">
                 <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/><polyline points="22,6 12,13 2,6"/></svg>
               </span>
-              <input type="email" class="form-input" id="loginEmail" placeholder="tu@email.com" autocomplete="email" required>
+              <input type="email" class="form-input" id="loginEmail" placeholder="Correo electrónico" autocomplete="email" required>
             </div>
           </div>
 
@@ -450,7 +469,7 @@ body { background: #05080F !important; }
               <span class="form-input-icon">
                 <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
               </span>
-              <input type="password" class="form-input" id="loginPassword" placeholder="••••••••" autocomplete="current-password" required>
+              <input type="password" class="form-input" id="loginPassword" placeholder="Contraseña" autocomplete="current-password" required>
               <button type="button" class="form-input-toggle" onclick="togglePwd('loginPassword',this)" aria-label="Mostrar contraseña">
                 <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
               </button>
@@ -492,7 +511,7 @@ body { background: #05080F !important; }
               <span class="form-input-icon">
                 <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
               </span>
-              <input type="text" class="form-input" id="registerName" placeholder="Tu nombre" autocomplete="name" required>
+              <input type="text" class="form-input" id="registerName" placeholder="Nombre completo" autocomplete="name" required>
             </div>
           </div>
 
@@ -502,7 +521,7 @@ body { background: #05080F !important; }
               <span class="form-input-icon">
                 <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/><polyline points="22,6 12,13 2,6"/></svg>
               </span>
-              <input type="email" class="form-input" id="registerEmail" placeholder="tu@email.com" autocomplete="email" required>
+              <input type="email" class="form-input" id="registerEmail" placeholder="Correo electrónico" autocomplete="email" required>
             </div>
           </div>
 
@@ -512,7 +531,7 @@ body { background: #05080F !important; }
               <span class="form-input-icon">
                 <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
               </span>
-              <input type="password" class="form-input" id="registerPassword" placeholder="8+ caracteres, con número"
+              <input type="password" class="form-input" id="registerPassword" placeholder="Contraseña (8+ caracteres, con número)"
                      autocomplete="new-password" required oninput="checkPwdStrength(this.value)">
               <button type="button" class="form-input-toggle" onclick="togglePwd('registerPassword',this)" aria-label="Mostrar contraseña">
                 <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
@@ -527,7 +546,7 @@ body { background: #05080F !important; }
               <span class="form-input-icon">
                 <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
               </span>
-              <input type="password" class="form-input" id="confirmPassword" placeholder="Repite contraseña"
+              <input type="password" class="form-input" id="confirmPassword" placeholder="Confirmar contraseña"
                      autocomplete="new-password" required>
               <button type="button" class="form-input-toggle" onclick="togglePwd('confirmPassword',this)" aria-label="Mostrar contraseña">
                 <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
@@ -539,7 +558,7 @@ body { background: #05080F !important; }
             <div class="form-group">
               <label class="form-label" for="confirmCode">Código de confirmación</label>
               <div class="form-input-wrap">
-                <input type="text" class="form-input" id="confirmCode" placeholder="123456" autocomplete="one-time-code" inputmode="numeric">
+                <input type="text" class="form-input" id="confirmCode" placeholder="Código de verificación" autocomplete="one-time-code" inputmode="numeric">
               </div>
             </div>
             <button type="button" class="auth-btn" id="confirmBtn" onclick="handleConfirmRegister()">
@@ -576,7 +595,7 @@ body { background: #05080F !important; }
               <span class="form-input-icon">
                 <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/><polyline points="22,6 12,13 2,6"/></svg>
               </span>
-              <input type="email" class="form-input" id="forgotEmail" placeholder="tu@email.com" autocomplete="email" required>
+              <input type="email" class="form-input" id="forgotEmail" placeholder="Correo electrónico" autocomplete="email" required>
             </div>
           </div>
           <button type="submit" class="auth-btn" id="forgotBtn">
@@ -593,13 +612,13 @@ body { background: #05080F !important; }
           <div class="form-group" style="text-align:left;margin-top:20px;">
             <label class="form-label" for="resetCode">Código</label>
             <div class="form-input-wrap">
-              <input type="text" class="form-input" id="resetCode" placeholder="123456" autocomplete="one-time-code" inputmode="numeric">
+              <input type="text" class="form-input" id="resetCode" placeholder="Código de verificación" autocomplete="one-time-code" inputmode="numeric">
             </div>
           </div>
           <div class="form-group" style="text-align:left;">
             <label class="form-label" for="resetPassword">Nueva contraseña</label>
             <div class="form-input-wrap">
-              <input type="password" class="form-input" id="resetPassword" placeholder="••••••••" autocomplete="new-password">
+              <input type="password" class="form-input" id="resetPassword" placeholder="Nueva contraseña" autocomplete="new-password">
             </div>
           </div>
           <button type="button" class="auth-btn" id="resetBtn" onclick="handleConfirmForgot()">
