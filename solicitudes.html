@@ -79,6 +79,8 @@
       Para publicar una solicitud necesitas tu cuenta. <a href="login.html">Inicia sesión</a> y vuelve aquí.
     </div>
 
+    <div class="req-login" id="reqPlanMsg" style="display:none;"></div>
+
     <section class="req-card" id="reqFormCard" style="display:none;">
       <label class="req-label" for="reqTitle">Nombre de la película o serie</label>
       <input class="req-input" id="reqTitle" type="text" maxlength="120" placeholder="Ej. Dune: Parte dos" autocomplete="off">
@@ -102,7 +104,7 @@
   var ADMIN_EMAILS = ['zam.contact@yahoo.com', 'darelvega20@gmail.com'];
   var user = null;
   var requests = [];
-  var canRequest = true;
+  var canRequest = false;
 
   function el(id) { return document.getElementById(id); }
   function esc(s) {
@@ -137,6 +139,29 @@
       });
     });
   }
+  function trialEndMs(sub) {
+    var TRIAL_MS = 120 * 24 * 60 * 60 * 1000;
+    var start = Number(sub && sub.startDate);
+    if (isFinite(start) && start > 0) return start + TRIAL_MS;
+    var end = Number(sub && sub.trialEndDate);
+    return isFinite(end) ? end : 0;
+  }
+  function isSubscriptionValid(sub) {
+    if (!sub || typeof sub !== 'object') return false;
+    if (sub.status === 'active') {
+      var end = Number(sub.currentPeriodEnd);
+      if (isFinite(end) && end > 0) {
+        if (end < 1e12) end *= 1000;
+        return Date.now() < end;
+      }
+      return true;
+    }
+    if (sub.status === 'trial') {
+      var trialEnd = trialEndMs(sub);
+      return isFinite(trialEnd) && trialEnd > 0 && Date.now() < trialEnd;
+    }
+    return false;
+  }
   function fmtDate(ts) {
     try {
       return new Date(ts).toLocaleDateString('es', { day: 'numeric', month: 'short', year: 'numeric' });
@@ -161,7 +186,7 @@
       if (r.note) html += '<p class="req-item-note">' + esc(r.note) + '</p>';
       html += '<div class="req-item-meta">' + esc(r.authorName || 'Usuario de Atenis') + ' · ' + esc(fmtDate(r.createdAt)) + '</div>';
       html += '<div class="req-actions">';
-      html += '<button class="req-support' + (mine ? ' active' : '') + '" type="button" data-support="' + esc(r.id) + '">Apoyar · ' + supporters.length + '</button>';
+      html += '<button class="req-support' + (mine ? ' active' : '') + '" type="button" data-support="' + esc(r.id) + '"' + (canRequest ? '' : ' disabled') + '>Apoyar · ' + supporters.length + '</button>';
       if (own || isAdmin()) html += '<button class="req-small" type="button" data-delete="' + esc(r.id) + '">Borrar</button>';
       if (isAdmin()) html += '<button class="req-small" type="button" data-status="' + esc(r.id) + '">' + (done ? 'Reabrir' : 'Marcar como agregada') + '</button>';
       html += '</div></article>';
@@ -192,18 +217,42 @@
     if (!canRequest && (body.action === 'create' || body.action === 'support')) { showMsg('Pedir películas está en el plan Estándar y Premium.', false); return; }
     return api('PUT', body).then(load).catch(function (err) { showMsg(err.message, false); });
   }
+  function showPlanMsg(text) {
+    var m = el('reqPlanMsg');
+    if (!m) return;
+    m.textContent = text || '';
+    m.style.display = text ? '' : 'none';
+  }
   function checkPlan() {
-    if (isAdmin()) { canRequest = true; return; }
+    if (isAdmin()) {
+      canRequest = true;
+      el('reqFormCard').style.display = '';
+      showPlanMsg('');
+      return;
+    }
     user.getIdToken().then(function (token) {
       return fetch(API + '/me/subscription', { headers: { 'Authorization': 'Bearer ' + token } });
-    }).then(function (r) { return r.json().catch(function () { return {}; }); }).then(function (sub) {
-      var plan = sub && sub.plan;
-      canRequest = !(sub && sub.status === 'active' && plan === 'basic');
-      if (!canRequest) {
-        el('reqFormCard').style.display = 'none';
-        showMsg('Pedir películas está en el plan Estándar y Premium.', false);
+    }).then(function (r) {
+      if (!r.ok) throw new Error('No se pudo verificar tu plan.');
+      return r.json().catch(function () { return {}; });
+    }).then(function (sub) {
+      var valid = isSubscriptionValid(sub);
+      canRequest = valid && (sub.status === 'trial' || sub.plan === 'premium' || sub.plan === 'family');
+      el('reqFormCard').style.display = canRequest ? '' : 'none';
+      if (canRequest) {
+        showPlanMsg('');
+      } else if (valid) {
+        showPlanMsg('Pedir películas está en el plan Estándar y Premium.');
+      } else {
+        showPlanMsg('Tu suscripción no está activa. Elige un plan para pedir películas.');
       }
-    }).catch(function () { /* sin lectura del plan no se bloquea */ });
+      render();
+    }).catch(function () {
+      canRequest = false;
+      el('reqFormCard').style.display = 'none';
+      showPlanMsg('No se pudo verificar tu plan. Revisa tu conexión e inténtalo de nuevo.');
+      render();
+    });
   }
   function showMsg(text, ok) {
     var m = el('reqMsg');
@@ -213,6 +262,7 @@
   el('reqNote').addEventListener('input', function () { el('reqNoteCount').textContent = String(el('reqNote').value.length); });
   el('reqFilter').addEventListener('input', render);
   el('reqPublish').addEventListener('click', function () {
+    if (!canRequest) { showPlanMsg('Pedir películas está en el plan Estándar y Premium.'); return; }
     var title = el('reqTitle').value.trim();
     if (!title) { showMsg('Escribe el nombre de la película o serie.', false); return; }
     el('reqPublish').disabled = true;
@@ -240,7 +290,7 @@
       return;
     }
     el('reqLogin').style.display = 'none';
-    el('reqFormCard').style.display = '';
+    el('reqFormCard').style.display = 'none';
     checkPlan();
     load();
   });
