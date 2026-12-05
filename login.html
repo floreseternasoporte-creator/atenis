@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, viewport-fit=cover">
   <title>Atenis — Acceso</title>
-  <meta name="theme-color" content="#FFFFFF">
+  <meta name="theme-color" content="#05080F">
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
   <meta http-equiv="Pragma" content="no-cache">
   <link rel="icon" href="atenis-logo.png" type="image/png">
@@ -333,7 +333,7 @@
       .auth-title { font-size: 22px; }
     }
   </style>
-  <link rel="stylesheet" href="uber-theme.css?v=58">
+  <link rel="stylesheet" href="uber-theme.css?v=59">
   <style>
 /* Ronda 72: acceso moderno estilo Disney+, textos siempre visibles */
 .auth-root { justify-content: flex-start !important; padding-top: calc(56px + env(safe-area-inset-top)) !important; }
@@ -360,13 +360,45 @@
 .auth-back { color: #475467 !important; }
 #authMessage { border-radius: 12px !important; }
 .pwd-strength { background: #EAECF0 !important; }
+/* R87: bienvenida con fondo de películas + secciones separadas */
+body { background: #05080F !important; }
+.auth-bg { background: url('login-bg.jpg') center / cover no-repeat !important; opacity: 1 !important; }
+.auth-bg::after { content: ''; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(5,8,15,.42) 0%, rgba(5,8,15,.72) 55%, rgba(5,8,15,.94) 100%); }
+.auth-bg-grid { display: none !important; }
+.auth-root { min-height: 100dvh; display: flex; flex-direction: column; }
+.auth-logo { color: #FFFFFF !important; }
+.auth-root.welcome-on .auth-card { display: none !important; }
+.auth-root:not(.welcome-on) #viewWelcome { display: none !important; }
+#viewWelcome { margin-top: auto; padding: 24px 22px calc(26px + env(safe-area-inset-bottom)); max-width: 460px; width: 100%; margin-left: auto; margin-right: auto; box-sizing: border-box; }
+.welcome-title { color: #FFFFFF; font-size: 34px; font-weight: 800; line-height: 1.16; letter-spacing: -0.02em; margin: 0 0 18px; }
+.welcome-check { display: flex; align-items: center; gap: 10px; color: #FFFFFF; font-size: 16px; margin: 0 0 12px; }
+.welcome-check svg { width: 20px; height: 20px; stroke: #1D6FF2; flex: none; }
+.welcome-btn { display: block; width: 100%; min-height: 54px; border-radius: 10px; font-size: 15px; font-weight: 800; letter-spacing: .08em; cursor: pointer; margin-top: 14px; }
+.welcome-btn-primary { background: #FFFFFF; color: #101828; border: none; }
+.welcome-btn-secondary { background: transparent; color: #FFFFFF; border: 1px solid rgba(255,255,255,.55); }
+.welcome-note { color: #B6C2D2; font-size: 13px; text-align: center; margin: 16px 0 0; }
+.auth-card { background: rgba(8,12,20,.94) !important; border: 1px solid rgba(255,255,255,.08) !important; }
+.auth-title { color: #FFFFFF !important; }
+.auth-sub { color: #B6C2D2 !important; }
+.form-label { color: #FFFFFF !important; }
+.form-input { background: #16202E !important; border-color: #2A3A4F !important; color: #FFFFFF !important; }
+.form-input::placeholder { color: #7C8DA6 !important; }
+.form-input:focus { border-color: #FFFFFF !important; box-shadow: 0 0 0 4px rgba(255,255,255,.12) !important; }
+.form-input-toggle { color: #B6C2D2 !important; }
+.auth-btn { background: #FFFFFF !important; color: #101828 !important; }
+.auth-btn:hover { background: #E8EEF6 !important; }
+.auth-btn .btn-spinner { border-color: rgba(16,24,40,.3) !important; border-top-color: #101828 !important; }
+.auth-link, .auth-switch button { color: #FFFFFF !important; }
+.auth-switch { color: #B6C2D2 !important; }
+.auth-back { color: #B6C2D2 !important; }
+.pwd-strength { background: #2A3A4F !important; }
   </style>
 </head>
 <body>
   <div class="auth-bg"></div>
   <div class="auth-bg-grid"></div>
 
-  <div class="auth-root">
+  <div class="auth-root welcome-on" id="authRoot">
 
     <!-- Logo -->
     <div class="auth-logo">
@@ -374,19 +406,28 @@
       Atenis
     </div>
 
+
+    <!-- Bienvenida -->
+    <div id="viewWelcome">
+      <h1 class="welcome-title">Películas y series para ver donde quieras</h1>
+      <p class="welcome-check"><svg viewBox="0 0 24 24" fill="none" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>Continúa donde ibas</p>
+      <p class="welcome-check"><svg viewBox="0 0 24 24" fill="none" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>Perfiles para cada quien</p>
+      <button type="button" class="welcome-btn welcome-btn-primary" onclick="showView('viewLogin')">INICIAR SESIÓN</button>
+      <button type="button" class="welcome-btn welcome-btn-secondary" onclick="showView('viewRegister')">CREAR CUENTA</button>
+      <p class="welcome-note">Prueba gratuita de 4 meses para cuentas nuevas</p>
+    </div>
+
     <!-- Card -->
     <div class="auth-card">
       <div id="authMessage" role="alert" aria-live="polite"></div>
 
-      <!-- Main view: login + register tabs -->
-      <div class="auth-view active" id="viewMain">
-        <div class="auth-tabs">
-          <button class="auth-tab active" id="tabLogin" onclick="switchTab('login')">Iniciar sesión</button>
-          <button class="auth-tab" id="tabRegister" onclick="switchTab('register')">Registrarse</button>
-        </div>
-
-        <!-- LOGIN -->
-        <form id="loginForm" class="auth-view active" onsubmit="handleLogin(event)">
+      <!-- Iniciar sesión -->
+      <div class="auth-view" id="viewLogin">
+        <button type="button" class="auth-back" onclick="showView('viewWelcome')">
+          <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/></svg>
+          Volver
+        </button>
+        <form id="loginForm" onsubmit="handleLogin(event)">
           <h2 class="auth-title">Bienvenido</h2>
           <p class="auth-sub">Inicia sesión para continuar.</p>
 
@@ -430,8 +471,15 @@
           </div>
         </form>
 
-        <!-- REGISTER -->
-        <form id="registerForm" class="auth-view" onsubmit="handleRegister(event)">
+      </div>
+
+      <!-- Crear cuenta -->
+      <div class="auth-view" id="viewRegister">
+        <button type="button" class="auth-back" onclick="showView('viewWelcome')">
+          <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/></svg>
+          Volver
+        </button>
+        <form id="registerForm" onsubmit="handleRegister(event)">
           <h2 class="auth-title">Crear cuenta</h2>
           <p class="auth-sub">Crea tu cuenta para ver películas y series.</p>
 
@@ -590,8 +638,11 @@
     auth.onAuthStateChanged(user => { if (user && !_registering) checkUserSubscription(user); });
 
     function showView(id) {
+      if (id === 'viewMain') id = 'viewWelcome';
       document.querySelectorAll('.auth-view[id^="view"]').forEach(v => v.classList.remove('active'));
-      document.getElementById(id).classList.add('active');
+      const el = document.getElementById(id);
+      if (el && el.classList.contains('auth-view')) el.classList.add('active');
+      document.getElementById('authRoot').classList.toggle('welcome-on', id === 'viewWelcome');
       if (id === 'viewForgot') {
         const forgotForm = document.querySelector('#viewForgot form');
         if (forgotForm) forgotForm.style.display = '';
@@ -602,12 +653,7 @@
     }
 
     function switchTab(tab) {
-      document.querySelectorAll('.auth-tab').forEach(t => t.classList.remove('active'));
-      document.getElementById(tab === 'login' ? 'tabLogin' : 'tabRegister').classList.add('active');
-      document.getElementById('loginForm').classList.remove('active');
-      document.getElementById('registerForm').classList.remove('active');
-      document.getElementById(tab === 'login' ? 'loginForm' : 'registerForm').classList.add('active');
-      hideMessage();
+      showView(tab === 'login' ? 'viewLogin' : 'viewRegister');
     }
 
     const ICON_ERR = '<svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>';
