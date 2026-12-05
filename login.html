@@ -414,6 +414,19 @@ body { background: #05080F !important; }
 .welcome-btn { border-radius: 999px !important; }
 .forgot-row { margin: 4px 0 18px !important; }
 .auth-switch { margin-top: 22px !important; text-align: center !important; }
+/* R94: acceso por pasos, flecha arriba y botones abajo */
+.auth-root { position: relative; }
+.auth-back { position: absolute !important; top: calc(12px + env(safe-area-inset-top)) !important; left: 16px !important; margin: 0 !important; z-index: 3; }
+.auth-root:not(.welcome-on) { padding-top: calc(72px + env(safe-area-inset-top)) !important; }
+.auth-logo { align-self: center !important; }
+.auth-card { flex: 1; display: flex; flex-direction: column; width: 100%; }
+.auth-view.active { display: flex !important; flex-direction: column; flex: 1; }
+.auth-view form { display: flex; flex-direction: column; flex: 1; }
+.auth-step { display: none; flex-direction: column; flex: 1; }
+.auth-step.active { display: flex; }
+.step-actions { margin-top: auto; padding-bottom: calc(8px + env(safe-area-inset-bottom)); }
+.step-actions .auth-btn { margin-top: 0 !important; }
+
   </style>
 </head>
 <body>
@@ -445,15 +458,15 @@ body { background: #05080F !important; }
 
       <!-- Iniciar sesión -->
       <div class="auth-view" id="viewLogin">
-        <button type="button" class="auth-back" onclick="showView('viewWelcome')">
+        <button type="button" class="auth-back" onclick="authBack('viewLogin')" aria-label="Volver">
           <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/></svg>
           Volver
         </button>
-        <form id="loginForm" onsubmit="handleLogin(event)">
-          <h2 class="auth-title">Bienvenido</h2>
-          <p class="auth-sub">Inicia sesión para continuar.</p>
-
-          <div class="form-group">
+        <form id="loginForm" onsubmit="return authSubmitGuard(event,'viewLogin')">
+          <div class="auth-step active" data-step="1">
+            <h2 class="auth-title">Escribe tu correo para continuar</h2>
+            <p class="auth-sub">Inicia sesión en Atenis. Si no tienes cuenta, podrás crearla.</p>
+            <div class="form-group">
             <label class="form-label" for="loginEmail">Correo electrónico</label>
             <div class="form-input-wrap">
               <span class="form-input-icon">
@@ -462,8 +475,18 @@ body { background: #05080F !important; }
               <input type="email" class="form-input" id="loginEmail" placeholder="Correo electrónico" autocomplete="email" required>
             </div>
           </div>
-
-          <div class="form-group">
+            <div class="step-actions">
+              <button type="button" class="auth-btn" onclick="authGoStep('viewLogin',2)"><span class="btn-text">Continuar</span></button>
+              <div class="auth-switch">
+            ¿No tienes cuenta?
+            <button type="button" onclick="switchTab('register')">Crear cuenta</button>
+          </div>
+            </div>
+          </div>
+          <div class="auth-step" data-step="2">
+            <h2 class="auth-title">Escribe tu contraseña</h2>
+            <p class="auth-sub" id="loginEmailEcho"></p>
+            <div class="form-group">
             <label class="form-label" for="loginPassword">Contraseña</label>
             <div class="form-input-wrap">
               <span class="form-input-icon">
@@ -475,21 +498,17 @@ body { background: #05080F !important; }
               </button>
             </div>
           </div>
-
-          <div class="forgot-row">
+            <div class="forgot-row">
             <button type="button" class="auth-link" onclick="showView('viewForgot')">¿Olvidaste tu contraseña?</button>
             <span style="color:#D5D9D9;"> · </span>
             <button type="button" class="auth-link" onclick="resendVerificationEmail()">Reenviar verificación</button>
           </div>
-
-          <button type="submit" class="auth-btn" id="loginBtn">
+            <div class="step-actions">
+              <button type="submit" class="auth-btn" id="loginBtn">
             <span class="btn-spinner"></span>
             <span class="btn-text">Iniciar sesión</span>
           </button>
-
-          <div class="auth-switch">
-            ¿No tienes cuenta?
-            <button type="button" onclick="switchTab('register')">Crear cuenta</button>
+            </div>
           </div>
         </form>
 
@@ -497,25 +516,15 @@ body { background: #05080F !important; }
 
       <!-- Crear cuenta -->
       <div class="auth-view" id="viewRegister">
-        <button type="button" class="auth-back" onclick="showView('viewWelcome')">
+        <button type="button" class="auth-back" onclick="authBack('viewRegister')" aria-label="Volver">
           <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/></svg>
           Volver
         </button>
-        <form id="registerForm" onsubmit="handleRegister(event)">
-          <h2 class="auth-title">Crear cuenta</h2>
-          <p class="auth-sub">Crea tu cuenta para ver películas y series.</p>
-
-          <div class="form-group">
-            <label class="form-label" for="registerName">Nombre completo</label>
-            <div class="form-input-wrap">
-              <span class="form-input-icon">
-                <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
-              </span>
-              <input type="text" class="form-input" id="registerName" placeholder="Nombre completo" autocomplete="name" required>
-            </div>
-          </div>
-
-          <div class="form-group">
+        <form id="registerForm" onsubmit="return authSubmitGuard(event,'viewRegister')">
+          <div class="auth-step active" data-step="1">
+            <h2 class="auth-title">Escribe tu correo para continuar</h2>
+            <p class="auth-sub">Crea tu cuenta para ver películas y series.</p>
+            <div class="form-group">
             <label class="form-label" for="registerEmail">Correo electrónico</label>
             <div class="form-input-wrap">
               <span class="form-input-icon">
@@ -524,8 +533,18 @@ body { background: #05080F !important; }
               <input type="email" class="form-input" id="registerEmail" placeholder="Correo electrónico" autocomplete="email" required>
             </div>
           </div>
-
-          <div class="form-group">
+            <div class="step-actions">
+              <button type="button" class="auth-btn" onclick="authGoStep('viewRegister',2)"><span class="btn-text">Continuar</span></button>
+              <div class="auth-switch">
+            ¿Ya tienes cuenta?
+            <button type="button" onclick="switchTab('login')">Iniciar sesión</button>
+          </div>
+            </div>
+          </div>
+          <div class="auth-step" data-step="2">
+            <h2 class="auth-title">Crea tu contraseña</h2>
+            <p class="auth-sub">Usa 8 o más caracteres, con un número.</p>
+            <div class="form-group">
             <label class="form-label" for="registerPassword">Contraseña</label>
             <div class="form-input-wrap">
               <span class="form-input-icon">
@@ -538,9 +557,7 @@ body { background: #05080F !important; }
               </button>
             </div>
             <div class="pwd-strength"><div class="pwd-strength-fill" id="pwdStrengthFill"></div></div>
-          </div>
-
-          <div class="form-group">
+            <div class="form-group">
             <label class="form-label" for="confirmPassword">Confirmar contraseña</label>
             <div class="form-input-wrap">
               <span class="form-input-icon">
@@ -553,7 +570,29 @@ body { background: #05080F !important; }
               </button>
             </div>
           </div>
-
+            <div class="step-actions">
+              <button type="button" class="auth-btn" onclick="authGoStep('viewRegister',3)"><span class="btn-text">Continuar</span></button>
+            </div>
+          </div>
+          <div class="auth-step" data-step="3">
+            <h2 class="auth-title">¿Cómo te llamas?</h2>
+            <p class="auth-sub">Así aparecerá tu nombre en Atenis.</p>
+            <div class="form-group">
+            <label class="form-label" for="registerName">Nombre completo</label>
+            <div class="form-input-wrap">
+              <span class="form-input-icon">
+                <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+              </span>
+              <input type="text" class="form-input" id="registerName" placeholder="Nombre completo" autocomplete="name" required>
+            </div>
+          </div>
+            <div class="step-actions">
+              <button type="submit" class="auth-btn" id="registerBtn">
+            <span class="btn-spinner"></span>
+            <span class="btn-text">Crear cuenta</span>
+          </button>
+            </div>
+          </div>
           <div id="confirmStep" style="display:none;margin-top:16px;">
             <div class="form-group">
               <label class="form-label" for="confirmCode">Código de confirmación</label>
@@ -659,12 +698,60 @@ body { background: #05080F !important; }
     let _registering = false;
     auth.onAuthStateChanged(user => { if (user && !_registering) checkUserSubscription(user); });
 
+
+    // R94: pasos del acceso
+    function authCurrentStep(viewId) {
+      const el = document.querySelector('#' + viewId + ' .auth-step.active');
+      return el ? parseInt(el.dataset.step, 10) : 1;
+    }
+    function authSetStep(viewId, n) {
+      document.querySelectorAll('#' + viewId + ' .auth-step').forEach(st => st.classList.toggle('active', parseInt(st.dataset.step, 10) === n));
+      if (viewId === 'viewLogin' && n === 2) {
+        const echo = document.getElementById('loginEmailEcho');
+        if (echo) echo.textContent = document.getElementById('loginEmail').value.trim();
+      }
+      hideMessage();
+    }
+    function authValidateStep(viewId, n) {
+      const emailOk = v => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v);
+      if (viewId === 'viewLogin' && n === 1) {
+        if (!emailOk(document.getElementById('loginEmail').value.trim())) { showMessage('Escribe un correo válido.', 'error'); return false; }
+      }
+      if (viewId === 'viewRegister' && n === 1) {
+        if (!emailOk(document.getElementById('registerEmail').value.trim())) { showMessage('Escribe un correo válido.', 'error'); return false; }
+      }
+      if (viewId === 'viewRegister' && n === 2) {
+        const p = document.getElementById('registerPassword').value;
+        const c = document.getElementById('confirmPassword').value;
+        if (p.length < 8 || !/\d/.test(p)) { showMessage('La contraseña debe tener 8 o más caracteres, con un número.', 'error'); return false; }
+        if (p !== c) { showMessage('Las contraseñas no coinciden.', 'error'); return false; }
+      }
+      return true;
+    }
+    function authGoStep(viewId, n) {
+      const cur = authCurrentStep(viewId);
+      if (n > cur && !authValidateStep(viewId, cur)) return;
+      authSetStep(viewId, n);
+    }
+    function authBack(viewId) {
+      const cur = authCurrentStep(viewId);
+      if (cur > 1) authSetStep(viewId, cur - 1);
+      else showView('viewWelcome');
+    }
+    function authSubmitGuard(event, viewId) {
+      const steps = document.querySelectorAll('#' + viewId + ' .auth-step');
+      const cur = authCurrentStep(viewId);
+      if (cur < steps.length) { event.preventDefault(); authGoStep(viewId, cur + 1); return false; }
+      if (viewId === 'viewLogin') return handleLogin(event);
+      return handleRegister(event);
+    }
     function showView(id) {
       if (id === 'viewMain') id = 'viewWelcome';
       document.querySelectorAll('.auth-view[id^="view"]').forEach(v => v.classList.remove('active'));
       const el = document.getElementById(id);
       if (el && el.classList.contains('auth-view')) el.classList.add('active');
       document.getElementById('authRoot').classList.toggle('welcome-on', id === 'viewWelcome');
+      if (id === 'viewLogin' || id === 'viewRegister') authSetStep(id, 1);
       if (id === 'viewForgot') {
         const forgotForm = document.querySelector('#viewForgot form');
         if (forgotForm) forgotForm.style.display = '';
