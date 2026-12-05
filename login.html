@@ -351,6 +351,19 @@
 .form-input::placeholder { color: #98A2B3 !important; }
 .form-input:focus { border-color: #101828 !important; border-width: 1px !important; box-shadow: 0 0 0 4px rgba(16,24,40,.10) !important; }
 .form-input-toggle { color: #667085 !important; }
+/* R102: fondo de bienvenida como carrusel de carteles */
+.auth-root.welcome-on { background: #05080F !important; overflow: hidden; }
+.welcome-posters { display: none; }
+.auth-root.welcome-on .welcome-posters { display: flex; position: absolute; inset: 0; gap: 10px; padding: 10px; overflow: hidden; }
+.wp-col { flex: 1; display: flex; flex-direction: column; gap: 10px; }
+.wp-col img { width: 100%; aspect-ratio: 2 / 3; object-fit: cover; border-radius: 10px; opacity: .62; }
+.wp-col-a { animation: wpScroll 46s linear infinite; }
+.wp-col-b { margin-top: -120px; animation: wpScroll 58s linear infinite; }
+.wp-col-c { margin-top: -60px; animation: wpScroll 52s linear infinite; }
+@keyframes wpScroll { from { transform: translateY(0); } to { transform: translateY(-50%); } }
+.wp-shade { position: absolute; inset: 0; background: linear-gradient(180deg, rgba(5,8,15,.55) 0%, rgba(5,8,15,.62) 55%, rgba(5,8,15,.88) 100%); }
+#viewWelcome { position: relative; z-index: 2; }
+.auth-root.welcome-on .auth-logo { position: relative; z-index: 2; }
 .auth-btn { background: #101828 !important; color: #fff !important; border-radius: 12px !important; min-height: 52px !important; font-size: 16px !important; font-weight: 700 !important; box-shadow: none !important; }
 .auth-btn:hover { background: #1859C4 !important; }
 .auth-btn .btn-spinner { border-color: rgba(255,255,255,.35) !important; border-top-color: #fff !important; }
@@ -443,6 +456,19 @@ html, body { overflow-y: auto !important; }
 .form-input:focus { border-color: #FFFFFF !important; box-shadow: 0 0 0 1000px #FFFFFF inset, 0 0 0 4px rgba(255,255,255,.25) !important; }
 .auth-root input:-webkit-autofill, .auth-root input:-webkit-autofill:focus { -webkit-text-fill-color: #101828 !important; -webkit-box-shadow: 0 0 0 1000px #FFFFFF inset !important; box-shadow: 0 0 0 1000px #FFFFFF inset !important; caret-color: #101828 !important; }
 .form-input-toggle { color: #667085 !important; }
+/* R102: fondo de bienvenida como carrusel de carteles */
+.auth-root.welcome-on { background: #05080F !important; overflow: hidden; }
+.welcome-posters { display: none; }
+.auth-root.welcome-on .welcome-posters { display: flex; position: absolute; inset: 0; gap: 10px; padding: 10px; overflow: hidden; }
+.wp-col { flex: 1; display: flex; flex-direction: column; gap: 10px; }
+.wp-col img { width: 100%; aspect-ratio: 2 / 3; object-fit: cover; border-radius: 10px; opacity: .62; }
+.wp-col-a { animation: wpScroll 46s linear infinite; }
+.wp-col-b { margin-top: -120px; animation: wpScroll 58s linear infinite; }
+.wp-col-c { margin-top: -60px; animation: wpScroll 52s linear infinite; }
+@keyframes wpScroll { from { transform: translateY(0); } to { transform: translateY(-50%); } }
+.wp-shade { position: absolute; inset: 0; background: linear-gradient(180deg, rgba(5,8,15,.55) 0%, rgba(5,8,15,.62) 55%, rgba(5,8,15,.88) 100%); }
+#viewWelcome { position: relative; z-index: 2; }
+.auth-root.welcome-on .auth-logo { position: relative; z-index: 2; }
 
   </style>
 </head>
@@ -451,6 +477,12 @@ html, body { overflow-y: auto !important; }
   <div class="auth-bg-grid"></div>
 
   <div class="auth-root welcome-on" id="authRoot">
+    <div class="welcome-posters" aria-hidden="true">
+      <div class="wp-col wp-col-a"><img src="login-poster-1.jpg" alt=""><img src="login-poster-3.jpg" alt=""><img src="login-poster-2.jpg" alt=""><img src="login-poster-4.jpg" alt=""><img src="login-poster-1.jpg" alt=""><img src="login-poster-3.jpg" alt=""><img src="login-poster-2.jpg" alt=""><img src="login-poster-4.jpg" alt=""></div>
+      <div class="wp-col wp-col-b"><img src="login-poster-2.jpg" alt=""><img src="login-poster-4.jpg" alt=""><img src="login-poster-1.jpg" alt=""><img src="login-poster-3.jpg" alt=""><img src="login-poster-2.jpg" alt=""><img src="login-poster-4.jpg" alt=""><img src="login-poster-1.jpg" alt=""><img src="login-poster-3.jpg" alt=""></div>
+      <div class="wp-col wp-col-c"><img src="login-poster-3.jpg" alt=""><img src="login-poster-1.jpg" alt=""><img src="login-poster-4.jpg" alt=""><img src="login-poster-2.jpg" alt=""><img src="login-poster-3.jpg" alt=""><img src="login-poster-1.jpg" alt=""><img src="login-poster-4.jpg" alt=""><img src="login-poster-2.jpg" alt=""></div>
+      <div class="wp-shade"></div>
+    </div>
 
     <!-- Logo -->
     <div class="auth-logo">
