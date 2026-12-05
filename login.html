@@ -364,7 +364,7 @@
 body { background: #05080F !important; }
 .auth-bg { display: none !important; }
 .auth-bg-grid { display: none !important; }
-.auth-root { height: var(--vvh, 100dvh); min-height: var(--vvh, 100dvh); display: flex; flex-direction: column; background: #05080F !important; overflow-y: auto; }
+.auth-root { min-height: 100dvh; display: flex; flex-direction: column; background: #05080F !important; }
 html, body { overflow-y: auto !important; }
 .auth-root.welcome-on { background: linear-gradient(180deg, rgba(5,8,15,.18) 0%, rgba(5,8,15,.38) 55%, rgba(5,8,15,.78) 100%), url('login-bg.jpg?v=2') center / cover no-repeat !important; }
 .auth-root:not(.welcome-on) { justify-content: flex-start !important; padding-top: calc(20px + env(safe-area-inset-top)) !important; }
@@ -1070,7 +1070,7 @@ html, body { overflow-y: auto !important; }
 (function () {
   function syncVvh() {
     var h = window.visualViewport ? window.visualViewport.height : window.innerHeight;
-    document.documentElement.style.setProperty('--vvh', Math.round(h) + 'px');
+    if (h > 200) document.documentElement.style.setProperty('--vvh', Math.round(h) + 'px');
     document.body.classList.toggle('keyboard-open', !!window.visualViewport && window.visualViewport.height < window.innerHeight - 120);
   }
   if (window.visualViewport) {

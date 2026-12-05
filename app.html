@@ -17758,7 +17758,7 @@
 (function () {
   function syncVvh() {
     var h = window.visualViewport ? window.visualViewport.height : window.innerHeight;
-    document.documentElement.style.setProperty('--vvh', Math.round(h) + 'px');
+    if (h > 200) document.documentElement.style.setProperty('--vvh', Math.round(h) + 'px');
     document.body.classList.toggle('keyboard-open', !!window.visualViewport && window.visualViewport.height < window.innerHeight - 120);
   }
   if (window.visualViewport) {
