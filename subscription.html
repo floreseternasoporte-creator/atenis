@@ -721,17 +721,14 @@
       }
     }
   </style>
-  <link rel="stylesheet" href="uber-theme.css?v=63">
+  <link rel="stylesheet" href="uber-theme.css?v=64">
 </head>
 <body>
   <!-- Header -->
   <header class="header">
-    <div class="logo"><img class="logo-img" src="atenis-logo.png" alt="">Atenis</div>
+    <div class="logo"><img class="logo-img" src="atenis-logo.png" alt=""></div>
     <div class="user-info">
       <span id="userName">Cargando...</span>
-      <button class="logout-btn" onclick="logout()" aria-label="Cerrar sesión">
-        <i class="fas fa-sign-out-alt"></i>
-      </button>
     </div>
   </header>
 
@@ -771,9 +768,9 @@
           </button>
         </div>
 
-        <!-- Plan Premium (Más Popular) -->
+        <!-- Plan Estándar (Más Popular) -->
         <div class="plan-card popular" data-index="1">
-          <h3 class="plan-name">Premium</h3>
+          <h3 class="plan-name">Estándar</h3>
           <div class="plan-price">$9.99</div>
           <div class="plan-period">por mes</div>
           <ul class="plan-features">
@@ -782,15 +779,15 @@
             <li><i class="fas fa-check"></i> Mi Lista</li>
             <li><i class="fas fa-check"></i> Perfiles</li>
           </ul>
-          <button class="plan-button primary" onclick="selectPlan('premium', 'Plan Premium', '$9.99', this)">
+          <button class="plan-button primary" onclick="selectPlan('premium', 'Plan Estándar', '$9.99', this)">
             <i class="fas fa-spinner spinner"></i>
             Elegir
           </button>
         </div>
 
-        <!-- Plan Familiar -->
+        <!-- Plan Premium -->
         <div class="plan-card" data-index="2">
-          <h3 class="plan-name">Familiar</h3>
+          <h3 class="plan-name">Premium</h3>
           <div class="plan-price">$14.99</div>
           <div class="plan-period">por mes</div>
           <ul class="plan-features">
@@ -800,7 +797,7 @@
             <li><i class="fas fa-check"></i> Perfiles</li>
             <li><i class="fas fa-check"></i> Control parental</li>
           </ul>
-          <button class="plan-button secondary" onclick="selectPlan('family', 'Plan Familiar', '$14.99', this)">
+          <button class="plan-button secondary" onclick="selectPlan('family', 'Plan Premium', '$14.99', this)">
             <i class="fas fa-spinner spinner"></i>
             Elegir
           </button>

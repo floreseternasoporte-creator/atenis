@@ -4243,3 +4243,9 @@ input:-webkit-autofill, textarea:-webkit-autofill, select:-webkit-autofill { tra
 .plan-button.primary { background: #101828 !important; color: #FFFFFF !important; border: none !important; }
 .plan-button.secondary { background: #EEF2F7 !important; color: #101828 !important; border: none !important; }
 .carousel-nav { display: none !important; }
+
+/* R107: planes simples tipo Netflix, sin 3D, deslizamiento libre */
+.logo-img { height: 30px !important; width: auto !important; }
+.plans-carousel { perspective: none !important; padding: 20px 9% 24px !important; gap: 16px !important; }
+.plan-card { flex: 0 0 82% !important; max-width: 340px !important; transform: none !important; opacity: 1 !important; transition: none !important; }
+.plan-card.active { transform: none !important; opacity: 1 !important; box-shadow: 0 10px 28px rgba(16,24,40,.10) !important; }
