@@ -5637,7 +5637,7 @@
     }
 
   </style>
-  <link rel="stylesheet" href="uber-theme.css?v=64">
+  <link rel="stylesheet" href="uber-theme.css?v=65">
 </head>
 <body>
   <div id="google_translate_element" style="display: none;"></div>
@@ -7554,6 +7554,15 @@
       return false;
     }
 
+    // R108: funciones según el plan elegido
+    let _currentPlanKey = 'basic';
+    function _planFeatures() {
+      if (_currentPlanKey === 'family') return { maxProfiles: 7, profilePin: true, parental: true, requests: true };
+      if (_currentPlanKey === 'premium') return { maxProfiles: 3, profilePin: true, parental: true, requests: true };
+      return { maxProfiles: 1, profilePin: false, parental: false, requests: false };
+    }
+    function _planGateMsg(what) { showSettingsMessage(what + ' está en el plan Estándar y Premium.'); }
+
     // Ronda 6: carga a la caché local los episodios desbloqueados que el
     // usuario compró en otros dispositivos (A7).
     async function loadRemoteUnlockedEpisodes(uid) {
@@ -7725,6 +7734,7 @@
             }
 
             // Usuario completo, cargar datos
+             _currentPlanKey = (userData.subscription && userData.subscription.status === 'trial') ? 'family' : ((userData.subscription && userData.subscription.plan) || 'basic');
              userProfile = userData.profile;
              updateUserInterface();
              loadExtraProfiles(user.uid);
@@ -8255,6 +8265,7 @@
       if (q) performSearchFromSection();
     }
     function goRequestTitle() {
+      if (!_planFeatures().requests) { showSettingsMessage('Pedir películas está en el plan Estándar y Premium.'); return; }
       const q = ((document.getElementById('searchSectionInput') || {}).value || '').trim();
       window.location.href = 'solicitudes.html' + (q ? ('?titulo=' + encodeURIComponent(q)) : '');
     }
@@ -8846,7 +8857,8 @@
     let _selectedProfileColor = PROFILE_AVATAR_COLORS[0];
 
     function addExtraProfile() {
-      if (_allProfiles().length >= 7) { showSettingsMessage('Ya tienes 7 perfiles, el máximo.'); return; }
+      const _maxP = _planFeatures().maxProfiles;
+      if (_allProfiles().length >= _maxP) { showSettingsMessage('Tu plan permite ' + _maxP + (_maxP === 1 ? ' perfil.' : ' perfiles.') + ' Mejora tu plan para añadir más.'); return; }
       const form = document.getElementById('profileAddForm');
       const colors = document.getElementById('profileAddColors');
       const input = document.getElementById('profileAddName');
@@ -9272,6 +9284,7 @@
       return 2;
     }
     function _isAllowedByParental(series) {
+      if (!_planFeatures().parental) return true;
       try {
         const mode = (readAtenisSettings() || {}).parentalControl || 'all';
         if (mode === 'all') return true;
@@ -9339,6 +9352,7 @@
       _pinModalSet('Perfil bloqueado', 'Introduce el PIN de «' + profile.name + '» para entrar.', 'Entrar');
     }
     function setProfilePinFlow(id) {
+      if (!_planFeatures().profilePin) { _planGateMsg('El PIN por perfil'); return; }
       const profile = _allProfiles().find(x => x.id === id);
       if (!profile) return;
       if (_profilePinRec(profile)) {
@@ -9436,6 +9450,7 @@
     }
 
     async function saveParentalPin() {
+      if (!_planFeatures().parental) { _parentalPinMsg('El control parental está en el plan Estándar y Premium.', true); return; }
       const currentEl = document.getElementById('parentalCurrentPin');
       const newEl = document.getElementById('parentalNewPin');
       const confirmEl = document.getElementById('parentalConfirmPin');
