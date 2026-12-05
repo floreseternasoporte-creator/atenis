@@ -721,7 +721,7 @@
       }
     }
   </style>
-  <link rel="stylesheet" href="uber-theme.css?v=62">
+  <link rel="stylesheet" href="uber-theme.css?v=63">
 </head>
 <body>
   <!-- Header -->
@@ -767,7 +767,7 @@
           </ul>
           <button class="plan-button secondary" onclick="selectPlan('basic', 'Plan Básico', '$4.99', this)">
             <i class="fas fa-spinner spinner"></i>
-            Pagar con Stripe
+            Elegir
           </button>
         </div>
 
@@ -784,7 +784,7 @@
           </ul>
           <button class="plan-button primary" onclick="selectPlan('premium', 'Plan Premium', '$9.99', this)">
             <i class="fas fa-spinner spinner"></i>
-            Pagar con Stripe
+            Elegir
           </button>
         </div>
 
@@ -802,7 +802,7 @@
           </ul>
           <button class="plan-button secondary" onclick="selectPlan('family', 'Plan Familiar', '$14.99', this)">
             <i class="fas fa-spinner spinner"></i>
-            Pagar con Stripe
+            Elegir
           </button>
         </div>
       </div>
@@ -1071,7 +1071,7 @@
         } catch (e) {}
         const url = buildPaymentUrl(planType);
         if (!url) {
-          alert('El pago con Stripe se está activando. Mientras tanto puedes empezar con la prueba gratuita.');
+          alert('El pago se está activando. Mientras tanto puedes empezar con la prueba gratuita.');
           setButtonLoading(button, false);
           return;
         }
@@ -1130,6 +1130,9 @@
         } else {
           indicator.classList.remove('active');
         }
+      });
+      carousel.querySelectorAll('.plan-card').forEach((card, index) => {
+        card.classList.toggle('active', index === currentIndex);
       });
     });
 

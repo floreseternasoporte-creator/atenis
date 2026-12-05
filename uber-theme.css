@@ -4225,3 +4225,21 @@ input:-webkit-autofill, textarea:-webkit-autofill, select:-webkit-autofill { tra
 .card-logo-wrap img.card-title-logo { max-width: 80% !important; }
 .card-part-num { font-size: 18px !important; }
 .tn-title { font-size: 17px !important; }
+
+/* R106: planes en carrusel deslizable 3D, textos legibles, botón Elegir */
+.plans-carousel-container { position: relative !important; }
+.plans-carousel { display: flex !important; flex-direction: row !important; overflow-x: auto !important; overflow-y: visible !important; scroll-snap-type: x mandatory !important; -webkit-overflow-scrolling: touch; gap: 16px !important; padding: 26px 12% 20px !important; perspective: 900px; scrollbar-width: none; }
+.plans-carousel::-webkit-scrollbar { display: none; }
+.plan-card { flex: 0 0 100% !important; max-width: 340px !important; scroll-snap-align: center !important; transform: rotateY(10deg) scale(.94) !important; opacity: .72 !important; transition: transform .35s ease, opacity .35s ease !important; background: #FFFFFF !important; border: 1px solid #D0D5DD !important; border-radius: 18px !important; padding: 28px 24px !important; box-sizing: border-box !important; }
+.plan-card.active { transform: rotateY(0deg) scale(1) !important; opacity: 1 !important; }
+.plan-card.popular { border-color: #1D6FF2 !important; }
+.plan-card.popular::before { color: #FFFFFF !important; }
+.plan-name { color: #101828 !important; font-size: 22px !important; font-weight: 800 !important; }
+.plan-price { color: #101828 !important; }
+.plan-period { color: #475467 !important; font-size: 15px !important; }
+.plan-features li { color: #1D2939 !important; font-size: 15px !important; }
+.plan-features i { color: #1D6FF2 !important; }
+.plan-button { min-height: 52px !important; border-radius: 999px !important; font-size: 16px !important; font-weight: 800 !important; }
+.plan-button.primary { background: #101828 !important; color: #FFFFFF !important; border: none !important; }
+.plan-button.secondary { background: #EEF2F7 !important; color: #101828 !important; border: none !important; }
+.carousel-nav { display: none !important; }
