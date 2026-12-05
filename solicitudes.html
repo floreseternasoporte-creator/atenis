@@ -102,6 +102,7 @@
   var ADMIN_EMAILS = ['zam.contact@yahoo.com', 'darelvega20@gmail.com'];
   var user = null;
   var requests = [];
+  var canRequest = true;
 
   function el(id) { return document.getElementById(id); }
   function esc(s) {
@@ -188,7 +189,21 @@
     });
   }
   function act(body) {
+    if (!canRequest && (body.action === 'create' || body.action === 'support')) { showMsg('Pedir películas está en el plan Estándar y Premium.', false); return; }
     return api('PUT', body).then(load).catch(function (err) { showMsg(err.message, false); });
+  }
+  function checkPlan() {
+    if (isAdmin()) { canRequest = true; return; }
+    user.getIdToken().then(function (token) {
+      return fetch(API + '/me/subscription', { headers: { 'Authorization': 'Bearer ' + token } });
+    }).then(function (r) { return r.json().catch(function () { return {}; }); }).then(function (sub) {
+      var plan = sub && sub.plan;
+      canRequest = !(sub && sub.status === 'active' && plan === 'basic');
+      if (!canRequest) {
+        el('reqFormCard').style.display = 'none';
+        showMsg('Pedir películas está en el plan Estándar y Premium.', false);
+      }
+    }).catch(function () { /* sin lectura del plan no se bloquea */ });
   }
   function showMsg(text, ok) {
     var m = el('reqMsg');
@@ -226,6 +241,7 @@
     }
     el('reqLogin').style.display = 'none';
     el('reqFormCard').style.display = '';
+    checkPlan();
     load();
   });
 })();
