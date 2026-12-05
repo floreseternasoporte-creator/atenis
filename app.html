@@ -6228,20 +6228,6 @@
             </label>
           </div>
         </div>
-        <div class="settings-sub-group">
-          <div class="setting-item">
-            <div class="setting-info">
-              <div class="setting-name">Calidad de video</div>
-              <div class="setting-description">Resolución de reproducción</div>
-            </div>
-            <select class="setting-select" id="videoQuality">
-              <option value="auto">Automática</option>
-              <option value="1080p">1080p HD</option>
-              <option value="720p">720p</option>
-              <option value="480p">480p</option>
-            </select>
-          </div>
-        </div>
       </div>
     </div>
 
@@ -7021,7 +7007,7 @@
       <div class="player-options">
         <button class="player-option" id="miniSpeedBtn" onclick="cycleMiniSpeed()" aria-label="Velocidad de reproducción">1x</button>
         <button class="player-option player-opt-eps" id="playerEpsBtn" onclick="openPlayerEpisodes()">Episodios</button>
-        <button class="player-option" onclick="openMiniTracksModal()">Audio y subtítulos</button>
+        <button class="player-option" id="miniTracksBtn" onclick="openMiniTracksModal()">Audio y subtítulos</button>
         <button class="player-option player-opt-next" id="playerNextBtn" onclick="nextMiniEpisode()">Siguiente ep.</button>
       </div>
     </div>
@@ -16169,6 +16155,8 @@
       const hasDubs = Object.keys(_miniDubbedAudioUrls).some(k => _miniDubbedAudioUrls[k]);
       const audioSubBtn = document.getElementById('miniAudioSubBtn');
       if (audioSubBtn) audioSubBtn.style.display = (hasSubs || hasDubs) ? 'flex' : 'none';
+      const tracksBtn = document.getElementById('miniTracksBtn');
+      if (tracksBtn) tracksBtn.style.display = (hasSubs || hasDubs) ? '' : 'none';
 
       if (!hasSubs) {
         _clearMiniSubtitleOverlay();
