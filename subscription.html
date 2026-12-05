@@ -987,6 +987,15 @@
         if (isChangingPlan === 'true') {
           // Limpiar flag y permitir cambio de plan
           localStorage.removeItem('atenis_changing_plan');
+          var _curPlan = userData && userData.subscription && userData.subscription.plan;
+          if (_curPlan) {
+            document.querySelectorAll('.plan-button').forEach(function (b) {
+              if (String(b.getAttribute('onclick') || '').indexOf("selectPlan('" + _curPlan + "'") >= 0) {
+                b.textContent = 'Tu plan';
+                b.disabled = true;
+              }
+            });
+          }
           return;
         }
 
