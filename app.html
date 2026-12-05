@@ -7891,7 +7891,7 @@
       setTopBarMode(false);
       document.body.classList.remove('settings-open');
       document.getElementById('homeSection').style.display = 'block';
-      try { window.scrollTo(0, 0); document.getElementById('homeSection').scrollTop = 0; } catch (e) {}
+      try { document.documentElement.scrollTop = 0; document.body.scrollTop = 0; document.getElementById('homeSection').scrollTop = 0; } catch (e) {}
     }
 
     // Mostrar sección de búsqueda
