@@ -7562,6 +7562,14 @@
       return { maxProfiles: 1, profilePin: false, parental: false, requests: false };
     }
     function _planGateMsg(what) { showSettingsMessage(what + ' está en el plan Estándar y Premium.'); }
+    function _planDisplayName(sub) {
+      if (!sub) return '';
+      if (sub.status === 'trial') return 'Prueba gratuita';
+      if (sub.plan === 'premium') return 'Plan Estándar';
+      if (sub.plan === 'family') return 'Plan Premium';
+      if (sub.plan === 'basic') return 'Plan Básico';
+      return sub.name || ('Plan ' + sub.plan);
+    }
 
     // Ronda 6: carga a la caché local los episodios desbloqueados que el
     // usuario compró en otros dispositivos (A7).
@@ -8665,7 +8673,7 @@
           const _premiumCard = document.getElementById('settingsPremiumCard');
           if (_premiumCard) _premiumCard.style.display = _hasPlan ? 'none' : '';
           if (_sub) {
-            const planName = _sub.name || 'Plan ' + _sub.plan;
+            const planName = _planDisplayName(_sub);
             const planEl = document.getElementById('currentPlan');
             if (planEl) planEl.textContent = _sub.price ? (planName + ' - ' + _sub.price) : planName;
           } else {
@@ -8700,7 +8708,7 @@
 
             // Actualizar plan
             if (updatedData.subscription) {
-              const planName = updatedData.subscription.name || 'Plan ' + updatedData.subscription.plan;
+              const planName = _planDisplayName(updatedData.subscription);
               const updatedPlanEl = document.getElementById('currentPlan');
               if (updatedPlanEl) updatedPlanEl.textContent = planName + ' - ' + updatedData.subscription.price;
             }
