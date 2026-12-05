@@ -4197,3 +4197,14 @@ body.keyboard-open .bottom-nav { display: none !important; }
 @media (max-width: 768px) {
   input, textarea, select { font-size: 16px !important; }
 }
+
+/* R98: PIN por perfil */
+.profile-choice-wrap { display: flex; flex-direction: column; align-items: center; gap: 6px; }
+.profile-choice-avatar, .settings-profile-avatar { position: relative; }
+.profile-lock-badge { position: absolute; right: -4px; bottom: -4px; width: 20px; height: 20px; border-radius: 50%; background: #FFFFFF; color: #101828; display: inline-flex; align-items: center; justify-content: center; box-shadow: 0 1px 4px rgba(16,24,40,.25); }
+.profile-lock-badge svg { width: 11px; height: 11px; }
+.profile-pin-btn { border: 0; background: transparent; color: #475467; font-size: 12px; font-weight: 600; cursor: pointer; padding: 4px 8px; }
+
+/* R99: el autorrelleno del teléfono no tapa las letras */
+input:-webkit-autofill, textarea:-webkit-autofill, select:-webkit-autofill { transition: background-color 9999s ease-in-out 0s; }
+.pin-modal-input, .parental-pin-input, .profile-add-form input { -webkit-text-fill-color: #101828; caret-color: #101828; }

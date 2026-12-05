@@ -5637,7 +5637,7 @@
     }
 
   </style>
-  <link rel="stylesheet" href="uber-theme.css?v=60">
+  <link rel="stylesheet" href="uber-theme.css?v=61">
 </head>
 <body>
   <div id="google_translate_element" style="display: none;"></div>
@@ -5959,6 +5959,7 @@
     <div id="profileAddForm" class="profile-add-form" style="display:none;">
       <input id="profileAddName" type="text" maxlength="40" placeholder="Nombre del perfil" autocomplete="off">
       <input id="profileAddPassword" type="password" placeholder="Tu contraseña de la cuenta" autocomplete="current-password" style="display:none;">
+      <input id="profileAddPin" type="password" inputmode="numeric" maxlength="4" placeholder="PIN del perfil (opcional, 4 dígitos)" autocomplete="off">
       <div class="profile-add-colors" id="profileAddColors"></div>
       <div class="profile-add-actions">
         <button type="button" onclick="cancelAddProfile()">Cancelar</button>
@@ -8705,6 +8706,41 @@
     let _activeProfileId = 'main';
     try { _activeProfileId = localStorage.getItem('atenis_active_profile') || 'main'; } catch (e) {}
     let _extraProfiles = [];
+    let _mainProfilePin = null;
+    let _profileUnlocked = {};
+
+    function _profilePinRec(profile) {
+      if (!profile) return null;
+      if (profile.id === 'main') return _mainProfilePin;
+      const rec = profile.pin;
+      return (rec && rec.salt && rec.hash) ? rec : null;
+    }
+    function _verifyProfilePin(profile, pin) {
+      const rec = _profilePinRec(profile);
+      if (!rec) return false;
+      return _pinHash(pin, rec.salt) === rec.hash;
+    }
+    async function _saveProfilePin(profile, pin) {
+      const rec = pin ? { salt: _makePinSalt(), hash: '' } : null;
+      if (rec) rec.hash = _pinHash(pin, rec.salt);
+      const user = currentFirebaseUser;
+      if (profile.id === 'main') {
+        _mainProfilePin = rec;
+        if (user && user.uid) {
+          try { if (rec) await database.ref('users/' + user.uid + '/mainProfilePin').set(rec); else await database.ref('users/' + user.uid + '/mainProfilePin').remove(); } catch (e) {}
+        }
+      } else {
+        const target = _extraProfiles.find(x => x.id === profile.id);
+        if (target) target.pin = rec;
+        if (user && user.uid) {
+          try { if (rec) await database.ref('users/' + user.uid + '/profiles/' + profile.id + '/pin').set(rec); else await database.ref('users/' + user.uid + '/profiles/' + profile.id + '/pin').remove(); } catch (e) {}
+        }
+      }
+      if (rec) _profileUnlocked[profile.id] = true; else delete _profileUnlocked[profile.id];
+      renderProfileSelector();
+      renderSettingsProfiles();
+    }
+    const _LOCK_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>';
 
     function _historyKey() {
       return _atenisMigrateKey('atenis_history' + (_activeProfileId && _activeProfileId !== 'main' ? '_' + _activeProfileId : ''));
@@ -8724,7 +8760,8 @@
         b.type = 'button';
         b.className = 'settings-profile-choice' + (p.id === _activeProfileId ? ' active' : '');
         const _c = /^#[0-9a-fA-F]{6}$/.test(p.color || '') ? p.color : '#232f3e';
-        b.innerHTML = `<span class="settings-profile-avatar" style="background:${_c}">${escapeHtml(String(p.name || '?').trim().charAt(0).toUpperCase() || '?')}</span><span class="settings-profile-choice-name">${escapeHtml(p.name)}</span>`;
+        const _lock = _profilePinRec(p) ? `<span class="profile-lock-badge" aria-label="Perfil con PIN">${_LOCK_SVG}</span>` : '';
+        b.innerHTML = `<span class="settings-profile-avatar" style="background:${_c}">${escapeHtml(String(p.name || '?').trim().charAt(0).toUpperCase() || '?')}${_lock}</span><span class="settings-profile-choice-name">${escapeHtml(p.name)}</span>`;
         b.onclick = () => chooseProfile(p.id);
         row.appendChild(b);
       });
@@ -8744,13 +8781,23 @@
       if (!grid) return;
       grid.innerHTML = '';
       _allProfiles().forEach(p => {
+        const wrap = document.createElement('div');
+        wrap.className = 'profile-choice-wrap';
         const b = document.createElement('button');
         b.type = 'button';
         b.className = 'profile-choice' + (p.id === _activeProfileId ? ' active' : '');
         const _avatarColor = /^#[0-9a-fA-F]{6}$/.test(p.color || '') ? p.color : '#232f3e';
-        b.innerHTML = `<span class="profile-choice-avatar" style="background:${_avatarColor}">${escapeHtml(String(p.name || '?').trim().charAt(0).toUpperCase() || '?')}</span><span class="profile-choice-name">${escapeHtml(p.name)}</span>`;
+        const _lock = _profilePinRec(p) ? `<span class="profile-lock-badge" aria-label="Perfil con PIN">${_LOCK_SVG}</span>` : '';
+        b.innerHTML = `<span class="profile-choice-avatar" style="background:${_avatarColor}">${escapeHtml(String(p.name || '?').trim().charAt(0).toUpperCase() || '?')}${_lock}</span><span class="profile-choice-name">${escapeHtml(p.name)}</span>`;
         b.onclick = () => chooseProfile(p.id);
-        grid.appendChild(b);
+        wrap.appendChild(b);
+        const pinBtn = document.createElement('button');
+        pinBtn.type = 'button';
+        pinBtn.className = 'profile-pin-btn';
+        pinBtn.textContent = _profilePinRec(p) ? 'Cambiar PIN' : 'Poner PIN';
+        pinBtn.onclick = () => setProfilePinFlow(p.id);
+        wrap.appendChild(pinBtn);
+        grid.appendChild(wrap);
       });
       const add = document.createElement('button');
       add.type = 'button';
@@ -8773,6 +8820,18 @@
     }
 
     function chooseProfile(id) {
+      const target = _allProfiles().find(x => x.id === (id || 'main')) || _allProfiles()[0];
+      let chosen = false;
+      try { chosen = sessionStorage.getItem('atenis_profile_chosen') === '1'; } catch (e) {}
+      const needsPin = !!_profilePinRec(target) && !_profileUnlocked[target.id] && (target.id !== _activeProfileId || !chosen);
+      if (needsPin) { openProfilePinModal(target, () => _enterProfile(target.id)); return; }
+      _enterProfile(target.id);
+    }
+
+    function _enterProfile(id) {
+      const keep = _profileUnlocked[id];
+      _profileUnlocked = {};
+      if (keep) _profileUnlocked[id] = true;
       _activeProfileId = id || 'main';
       try { localStorage.setItem('atenis_active_profile', _activeProfileId); } catch (e) {}
       try { sessionStorage.setItem('atenis_profile_chosen', '1'); } catch (e) {}
@@ -8809,6 +8868,8 @@
       input.value = '';
       const _pw = document.getElementById('profileAddPassword');
       if (_pw) { _pw.value = ''; _pw.style.display = ((readAtenisSettings() || {}).restrictProfileCreation) ? '' : 'none'; }
+      const _pinInput = document.getElementById('profileAddPin');
+      if (_pinInput) _pinInput.value = '';
       input.focus();
     }
 
@@ -8861,12 +8922,18 @@
         catch (e) { showSettingsMessage('Contraseña incorrecta.'); return; }
       }
       if (!name) { if (input) input.focus(); return; }
+      const _pinVal = ((document.getElementById('profileAddPin') || {}).value || '').trim();
+      if (_pinVal && !/^\d{4}$/.test(_pinVal)) { showSettingsMessage('El PIN del perfil debe tener 4 dígitos.'); return; }
       const user = currentFirebaseUser;
       if (!user || !user.uid) { showSettingsMessage('Inicia sesión para añadir perfiles.'); return; }
       try {
         const ref = database.ref('users/' + user.uid + '/profiles').push();
-        await ref.set({ name, color: _selectedProfileColor, createdAt: firebase.database.ServerValue.TIMESTAMP });
-        _extraProfiles.push({ id: ref.key, name, color: _selectedProfileColor });
+        const _rec = _pinVal ? { salt: _makePinSalt(), hash: '' } : null;
+        if (_rec) _rec.hash = _pinHash(_pinVal, _rec.salt);
+        const _data = { name, color: _selectedProfileColor, createdAt: firebase.database.ServerValue.TIMESTAMP };
+        if (_rec) _data.pin = _rec;
+        await ref.set(_data);
+        _extraProfiles.push({ id: ref.key, name, color: _selectedProfileColor, pin: _rec });
         cancelAddProfile();
         renderProfileSelector();
         showSettingsMessage('Perfil creado: ' + name);
@@ -8879,7 +8946,12 @@
       try {
         const snap = await database.ref('users/' + uid + '/profiles').once('value');
         const val = snap.val() || {};
-        _extraProfiles = Object.keys(val).map(id => ({ id, name: (val[id] && val[id].name) || 'Perfil', color: (val[id] && val[id].color) || '' }));
+        _extraProfiles = Object.keys(val).map(id => ({ id, name: (val[id] && val[id].name) || 'Perfil', color: (val[id] && val[id].color) || '', pin: (val[id] && val[id].pin && val[id].pin.salt && val[id].pin.hash) ? val[id].pin : null }));
+        try {
+          const _mp = await database.ref('users/' + uid + '/mainProfilePin').once('value');
+          const _mv = _mp.val();
+          _mainProfilePin = (_mv && _mv.salt && _mv.hash) ? _mv : null;
+        } catch (e) { _mainProfilePin = null; }
       } catch (e) { _extraProfiles = []; }
       if (!_allProfiles().some(p => p.id === _activeProfileId)) _activeProfileId = 'main';
       _applyActiveProfileName();
@@ -9248,11 +9320,85 @@
       if (modal) modal.style.display = 'none';
     }
 
+    function _pinModalSet(title, text, btnText) {
+      const t = document.getElementById('pinModalTitle');
+      const x = document.getElementById('pinModalText');
+      const btn = document.querySelector('#pinModal .pin-modal-actions .primary');
+      const err = document.getElementById('pinModalError');
+      const input = document.getElementById('pinModalInput');
+      if (t) t.textContent = title;
+      if (x) x.textContent = text;
+      if (btn) btn.textContent = btnText;
+      if (err) err.classList.add('hidden');
+      if (input) { input.value = ''; setTimeout(() => { try { input.focus(); } catch (e) {} }, 50); }
+      const modal = document.getElementById('pinModal');
+      if (modal) modal.style.display = 'flex';
+    }
+    function openProfilePinModal(profile, onUnlocked) {
+      _pinPending = { profile: profile, onUnlocked: onUnlocked, profileMode: 'enter' };
+      _pinModalSet('Perfil bloqueado', 'Introduce el PIN de «' + profile.name + '» para entrar.', 'Entrar');
+    }
+    function setProfilePinFlow(id) {
+      const profile = _allProfiles().find(x => x.id === id);
+      if (!profile) return;
+      if (_profilePinRec(profile)) {
+        _pinPending = { profile: profile, profileMode: 'verify' };
+        _pinModalSet('PIN del perfil', 'Introduce el PIN actual de «' + profile.name + '».', 'Continuar');
+      } else {
+        _pinPending = { profile: profile, profileMode: 'new' };
+        _pinModalSet('PIN del perfil', 'Escribe un PIN de 4 dígitos para «' + profile.name + '».', 'Continuar');
+      }
+    }
+    function _pinModalError(text) {
+      const err = document.getElementById('pinModalError');
+      const input = document.getElementById('pinModalInput');
+      if (err) { err.textContent = text; err.classList.remove('hidden'); }
+      if (input) { input.value = ''; try { input.focus(); } catch (e) {} }
+    }
+    async function _submitProfilePin(pin) {
+      const pending = _pinPending;
+      const profile = pending.profile;
+      if (pending.profileMode === 'enter') {
+        if (!_verifyProfilePin(profile, pin)) { _pinModalError('PIN incorrecto. Inténtalo de nuevo.'); return; }
+        _profileUnlocked[profile.id] = true;
+        const cb = pending.onUnlocked;
+        closePinModal();
+        try { cb(); } catch (e) {}
+        return;
+      }
+      if (pending.profileMode === 'verify') {
+        if (!_verifyProfilePin(profile, pin)) { _pinModalError('PIN incorrecto. Inténtalo de nuevo.'); return; }
+        pending.profileMode = 'new';
+        _pinModalSet('PIN del perfil', 'Escribe el PIN nuevo de «' + profile.name + '». Déjalo vacío para quitar el PIN.', 'Continuar');
+        return;
+      }
+      if (pending.profileMode === 'new') {
+        if (!pin) {
+          await _saveProfilePin(profile, null);
+          closePinModal();
+          showSettingsMessage('PIN quitado de «' + profile.name + '»');
+          return;
+        }
+        if (!/^\d{4}$/.test(pin)) { _pinModalError('El PIN debe tener 4 dígitos.'); return; }
+        pending.newPin = pin;
+        pending.profileMode = 'confirm';
+        _pinModalSet('PIN del perfil', 'Repite el PIN nuevo de «' + profile.name + '».', 'Guardar PIN');
+        return;
+      }
+      if (pending.profileMode === 'confirm') {
+        if (pin !== pending.newPin) { _pinModalError('Los PIN no coinciden.'); return; }
+        await _saveProfilePin(profile, pin);
+        closePinModal();
+        showSettingsMessage('PIN guardado para «' + profile.name + '»');
+      }
+    }
+
     function submitPinModal() {
       const input = document.getElementById('pinModalInput');
       const err = document.getElementById('pinModalError');
       const pin = input ? input.value.trim() : '';
       if (!_pinPending) { closePinModal(); return; }
+      if (_pinPending.profileMode) { _submitProfilePin(pin); return; }
       if (!_verifyParentalPin(pin)) {
         if (err) err.classList.remove('hidden');
         if (input) { input.value = ''; try { input.focus(); } catch (e) {} }

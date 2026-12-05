@@ -333,7 +333,7 @@
       .auth-title { font-size: 22px; }
     }
   </style>
-  <link rel="stylesheet" href="uber-theme.css?v=60">
+  <link rel="stylesheet" href="uber-theme.css?v=61">
   <style>
 /* Ronda 72: acceso moderno estilo Disney+, textos siempre visibles */
 .auth-root { justify-content: flex-start !important; padding-top: calc(56px + env(safe-area-inset-top)) !important; }
@@ -431,6 +431,11 @@ html, body { overflow-y: auto !important; }
 #viewRegister.confirming .auth-step { display: none !important; }
 #viewRegister.confirming #confirmStep { display: flex; }
 #viewForgot .auth-btn { margin-top: auto !important; }
+/* R99: flecha fija sin salto y letras siempre visibles al escribir */
+.auth-view { animation: none !important; }
+.auth-back { position: fixed !important; top: calc(12px + env(safe-area-inset-top)) !important; left: 16px !important; z-index: 50 !important; }
+.form-input { color: #FFFFFF !important; -webkit-text-fill-color: #FFFFFF !important; caret-color: #FFFFFF !important; }
+.auth-root input:-webkit-autofill, .auth-root input:-webkit-autofill:focus { -webkit-text-fill-color: #FFFFFF !important; -webkit-box-shadow: 0 0 0 1000px #1B2534 inset !important; box-shadow: 0 0 0 1000px #1B2534 inset !important; caret-color: #FFFFFF !important; }
 
   </style>
 </head>
