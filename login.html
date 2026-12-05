@@ -361,11 +361,13 @@
 #authMessage { border-radius: 12px !important; }
 .pwd-strength { background: #EAECF0 !important; }
 /* R87: bienvenida con fondo de películas + secciones separadas */
-body { background: #05080F url('login-bg.jpg?v=2') center / cover no-repeat fixed !important; }
-.auth-bg { background: url('login-bg.jpg?v=2') center / cover no-repeat !important; opacity: 1 !important; }
-.auth-bg::after { content: ''; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(5,8,15,.18) 0%, rgba(5,8,15,.38) 55%, rgba(5,8,15,.78) 100%); }
+body { background: #05080F !important; }
+.auth-bg { display: none !important; }
 .auth-bg-grid { display: none !important; }
-.auth-root { min-height: 100dvh; display: flex; flex-direction: column; background: linear-gradient(180deg, rgba(5,8,15,.18) 0%, rgba(5,8,15,.38) 55%, rgba(5,8,15,.78) 100%), url('login-bg.jpg?v=2') center / cover no-repeat !important; }
+.auth-root { min-height: 100dvh; display: flex; flex-direction: column; background: #05080F !important; }
+.auth-root.welcome-on { background: linear-gradient(180deg, rgba(5,8,15,.18) 0%, rgba(5,8,15,.38) 55%, rgba(5,8,15,.78) 100%), url('login-bg.jpg?v=2') center / cover no-repeat !important; }
+.auth-root:not(.welcome-on) { justify-content: flex-start !important; padding-top: calc(20px + env(safe-area-inset-top)) !important; }
+.auth-view { width: 100%; }
 .auth-logo-img { filter: brightness(0) invert(1); }
 .auth-logo { color: #FFFFFF !important; }
 .auth-root.welcome-on .auth-card { display: none !important; }
@@ -378,7 +380,7 @@ body { background: #05080F url('login-bg.jpg?v=2') center / cover no-repeat fixe
 .welcome-btn-primary { background: #FFFFFF; color: #101828; border: none; }
 .welcome-btn-secondary { background: transparent; color: #FFFFFF; border: 1px solid rgba(255,255,255,.55); }
 .welcome-note { color: #B6C2D2; font-size: 13px; text-align: center; margin: 16px 0 0; }
-.auth-card { background: rgba(8,12,20,.94) !important; border: 1px solid rgba(255,255,255,.08) !important; }
+.auth-card { background: transparent !important; border: none !important; box-shadow: none !important; border-radius: 0 !important; padding: 0 !important; width: 100% !important; max-width: 520px !important; }
 .auth-title { color: #FFFFFF !important; }
 .auth-sub { color: #B6C2D2 !important; }
 .form-label { color: #FFFFFF !important; }
