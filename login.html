@@ -333,7 +333,7 @@
       .auth-title { font-size: 22px; }
     }
   </style>
-  <link rel="stylesheet" href="uber-theme.css?v=59">
+  <link rel="stylesheet" href="uber-theme.css?v=60">
   <style>
 /* Ronda 72: acceso moderno estilo Disney+, textos siempre visibles */
 .auth-root { justify-content: flex-start !important; padding-top: calc(56px + env(safe-area-inset-top)) !important; }
@@ -364,7 +364,8 @@
 body { background: #05080F !important; }
 .auth-bg { display: none !important; }
 .auth-bg-grid { display: none !important; }
-.auth-root { min-height: 100dvh; display: flex; flex-direction: column; background: #05080F !important; }
+.auth-root { height: var(--vvh, 100dvh); min-height: var(--vvh, 100dvh); display: flex; flex-direction: column; background: #05080F !important; overflow-y: auto; }
+html, body { overflow-y: auto !important; }
 .auth-root.welcome-on { background: linear-gradient(180deg, rgba(5,8,15,.18) 0%, rgba(5,8,15,.38) 55%, rgba(5,8,15,.78) 100%), url('login-bg.jpg?v=2') center / cover no-repeat !important; }
 .auth-root:not(.welcome-on) { justify-content: flex-start !important; padding-top: calc(20px + env(safe-area-inset-top)) !important; }
 .auth-view { width: 100%; }
@@ -1063,5 +1064,29 @@ body { background: #05080F !important; }
       if (new URLSearchParams(window.location.search).get('tab') === 'register') switchTab('register');
     } catch (e) { /* sin parámetro: pestaña por defecto (login) */ }
   </script>
+
+<script>
+// R96: la pantalla sigue al teclado: altura útil real y campo enfocado visible.
+(function () {
+  function syncVvh() {
+    var h = window.visualViewport ? window.visualViewport.height : window.innerHeight;
+    document.documentElement.style.setProperty('--vvh', Math.round(h) + 'px');
+    document.body.classList.toggle('keyboard-open', !!window.visualViewport && window.visualViewport.height < window.innerHeight - 120);
+  }
+  if (window.visualViewport) {
+    window.visualViewport.addEventListener('resize', syncVvh);
+    window.visualViewport.addEventListener('scroll', syncVvh);
+  }
+  window.addEventListener('resize', syncVvh);
+  window.addEventListener('orientationchange', function () { setTimeout(syncVvh, 120); });
+  document.addEventListener('focusin', function (e) {
+    var t = e.target;
+    if (t && /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName)) {
+      setTimeout(function () { try { t.scrollIntoView({ block: 'center', behavior: 'smooth' }); } catch (err) {} }, 250);
+    }
+  });
+  syncVvh();
+})();
+</script>
 </body>
 </html>

@@ -462,7 +462,7 @@
       }
     }
   </style>
-  <link rel="stylesheet" href="uber-theme.css?v=59">
+  <link rel="stylesheet" href="uber-theme.css?v=60">
 </head>
 <body>
   <div class="profile-container">
@@ -764,5 +764,29 @@
       }
     }
   </script>
+
+<script>
+// R96: la pantalla sigue al teclado: altura útil real y campo enfocado visible.
+(function () {
+  function syncVvh() {
+    var h = window.visualViewport ? window.visualViewport.height : window.innerHeight;
+    document.documentElement.style.setProperty('--vvh', Math.round(h) + 'px');
+    document.body.classList.toggle('keyboard-open', !!window.visualViewport && window.visualViewport.height < window.innerHeight - 120);
+  }
+  if (window.visualViewport) {
+    window.visualViewport.addEventListener('resize', syncVvh);
+    window.visualViewport.addEventListener('scroll', syncVvh);
+  }
+  window.addEventListener('resize', syncVvh);
+  window.addEventListener('orientationchange', function () { setTimeout(syncVvh, 120); });
+  document.addEventListener('focusin', function (e) {
+    var t = e.target;
+    if (t && /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName)) {
+      setTimeout(function () { try { t.scrollIntoView({ block: 'center', behavior: 'smooth' }); } catch (err) {} }, 250);
+    }
+  });
+  syncVvh();
+})();
+</script>
 </body>
 </html>

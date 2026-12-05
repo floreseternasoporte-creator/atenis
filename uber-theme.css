@@ -4188,3 +4188,12 @@ body.settings-open .bottom-nav { display: flex !important; }
 .subscription-subtitle { color: #667085 !important; }
 .success-message { background: #101828 !important; color: #FFFFFF !important; border-radius: 12px !important; }
 .submit-btn { background: #101828 !important; color: #FFFFFF !important; border-radius: 10px !important; }
+
+/* R96: altura útil real con el teclado abierto */
+:root { --vvh: 100dvh; }
+body.keyboard-open .bottom-nav { display: none !important; }
+.search-section { height: var(--vvh, 100dvh) !important; bottom: auto !important; }
+.settings-section { height: var(--vvh, 100dvh) !important; }
+@media (max-width: 768px) {
+  input, textarea, select { font-size: 16px !important; }
+}

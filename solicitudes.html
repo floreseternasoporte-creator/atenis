@@ -20,7 +20,7 @@
 <meta name="twitter:image" content="https://floreseternasoporte-creator.github.io/atenis/og-image.png">
 <link rel="icon" type="image/png" href="atenis-logo.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
-<link rel="stylesheet" href="uber-theme.css?v=59">
+<link rel="stylesheet" href="uber-theme.css?v=60">
 <style>
   * { box-sizing: border-box; }
   html, body { margin: 0; padding: 0; background: #FFFFFF; color: #101828; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
@@ -228,6 +228,30 @@
     el('reqFormCard').style.display = '';
     load();
   });
+})();
+</script>
+
+<script>
+// R96: la pantalla sigue al teclado: altura útil real y campo enfocado visible.
+(function () {
+  function syncVvh() {
+    var h = window.visualViewport ? window.visualViewport.height : window.innerHeight;
+    document.documentElement.style.setProperty('--vvh', Math.round(h) + 'px');
+    document.body.classList.toggle('keyboard-open', !!window.visualViewport && window.visualViewport.height < window.innerHeight - 120);
+  }
+  if (window.visualViewport) {
+    window.visualViewport.addEventListener('resize', syncVvh);
+    window.visualViewport.addEventListener('scroll', syncVvh);
+  }
+  window.addEventListener('resize', syncVvh);
+  window.addEventListener('orientationchange', function () { setTimeout(syncVvh, 120); });
+  document.addEventListener('focusin', function (e) {
+    var t = e.target;
+    if (t && /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName)) {
+      setTimeout(function () { try { t.scrollIntoView({ block: 'center', behavior: 'smooth' }); } catch (err) {} }, 250);
+    }
+  });
+  syncVvh();
 })();
 </script>
 </body>
