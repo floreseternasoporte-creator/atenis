@@ -364,6 +364,12 @@
 .wp-shade { position: absolute; inset: 0; background: linear-gradient(180deg, rgba(5,8,15,.55) 0%, rgba(5,8,15,.62) 55%, rgba(5,8,15,.88) 100%); }
 #viewWelcome { position: relative; z-index: 2; }
 .auth-root.welcome-on .auth-logo { position: relative; z-index: 2; }
+/* R103: cada paso visible siempre, sin depender de la cadena flex */
+.auth-view.active { display: block !important; }
+.auth-view form { display: block !important; }
+.auth-step { display: none !important; }
+.auth-step.active { display: flex !important; flex-direction: column; min-height: calc(100dvh - 250px); }
+.step-actions { margin-top: auto; }
 .auth-btn { background: #101828 !important; color: #fff !important; border-radius: 12px !important; min-height: 52px !important; font-size: 16px !important; font-weight: 700 !important; box-shadow: none !important; }
 .auth-btn:hover { background: #1859C4 !important; }
 .auth-btn .btn-spinner { border-color: rgba(255,255,255,.35) !important; border-top-color: #fff !important; }
@@ -469,6 +475,12 @@ html, body { overflow-y: auto !important; }
 .wp-shade { position: absolute; inset: 0; background: linear-gradient(180deg, rgba(5,8,15,.55) 0%, rgba(5,8,15,.62) 55%, rgba(5,8,15,.88) 100%); }
 #viewWelcome { position: relative; z-index: 2; }
 .auth-root.welcome-on .auth-logo { position: relative; z-index: 2; }
+/* R103: cada paso visible siempre, sin depender de la cadena flex */
+.auth-view.active { display: block !important; }
+.auth-view form { display: block !important; }
+.auth-step { display: none !important; }
+.auth-step.active { display: flex !important; flex-direction: column; min-height: calc(100dvh - 250px); }
+.step-actions { margin-top: auto; }
 
   </style>
 </head>
@@ -757,6 +769,7 @@ html, body { overflow-y: auto !important; }
         if (echo) echo.textContent = document.getElementById('loginEmail').value.trim();
       }
       hideMessage();
+      try { window.scrollTo(0, 0); } catch (e) {}
     }
     function authValidateStep(viewId, n) {
       const emailOk = v => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v);
