@@ -8608,11 +8608,19 @@
       return [main].concat(_extraProfiles);
     }
 
+    function _allowedProfiles() {
+      return _allProfiles().slice(0, _planFeatures().maxProfiles);
+    }
+
+    function _profileAllowed(id) {
+      return _allowedProfiles().some(p => p.id === (id || 'main'));
+    }
+
     function renderSettingsProfiles() {
       const row = document.getElementById('settingsProfilesRow');
       if (!row) return;
       row.innerHTML = '';
-      _allProfiles().forEach(p => {
+      _allowedProfiles().forEach(p => {
         const b = document.createElement('button');
         b.type = 'button';
         b.className = 'settings-profile-choice' + (p.id === _activeProfileId ? ' active' : '');
@@ -8626,7 +8634,7 @@
 
     function _applyActiveProfileName() {
       renderSettingsProfiles();
-      const p = _allProfiles().find(x => x.id === _activeProfileId) || _allProfiles()[0];
+      const p = _allowedProfiles().find(x => x.id === _activeProfileId) || _allowedProfiles()[0];
       const nameEl = document.getElementById('currentProfileName');
       if (nameEl) nameEl.textContent = p.name;
       const navEl = document.getElementById('settingsNavNameVal');
@@ -8637,7 +8645,7 @@
       const grid = document.getElementById('profileSelectorGrid');
       if (!grid) return;
       grid.innerHTML = '';
-      _allProfiles().forEach(p => {
+      _allowedProfiles().forEach(p => {
         const wrap = document.createElement('div');
         wrap.className = 'profile-choice-wrap';
         const b = document.createElement('button');
@@ -8667,7 +8675,7 @@
     }
 
     function showProfileSelector(force) {
-      if (!force && _allProfiles().length < 2) return;
+      if (!force && _allowedProfiles().length < 2) return;
       renderProfileSelector();
       const el = document.getElementById('profileSelector');
       if (el) { el.classList.add('active'); el.setAttribute('aria-hidden', 'false'); }
@@ -8680,6 +8688,11 @@
 
     function chooseProfile(id) {
       const target = _allProfiles().find(x => x.id === (id || 'main')) || _allProfiles()[0];
+      if (!_profileAllowed(target.id)) {
+        const _maxP = _planFeatures().maxProfiles;
+        showSettingsMessage('Tu plan permite ' + _maxP + (_maxP === 1 ? ' perfil.' : ' perfiles.') + ' Mejora tu plan para usar este perfil.');
+        return;
+      }
       let chosen = false;
       try { chosen = sessionStorage.getItem('atenis_profile_chosen') === '1'; } catch (e) {}
       const needsPin = _planFeatures().profilePin && !!_profilePinRec(target) && !_profileUnlocked[target.id] && (target.id !== _activeProfileId || !chosen);
@@ -8688,6 +8701,7 @@
     }
 
     function _enterProfile(id) {
+      if (!_profileAllowed(id)) id = 'main';
       const keep = _profileUnlocked[id];
       _profileUnlocked = {};
       if (keep) _profileUnlocked[id] = true;
@@ -8809,14 +8823,18 @@
       try {
         const snap = await database.ref('users/' + uid + '/profiles').once('value');
         const val = snap.val() || {};
-        _extraProfiles = Object.keys(val).map(id => ({ id, name: (val[id] && val[id].name) || 'Perfil', color: (val[id] && val[id].color) || '', pin: (val[id] && val[id].pin && val[id].pin.salt && val[id].pin.hash) ? val[id].pin : null }));
+        _extraProfiles = Object.keys(val).map(id => ({ id, name: (val[id] && val[id].name) || 'Perfil', color: (val[id] && val[id].color) || '', createdAt: Number(val[id] && val[id].createdAt) || 0, pin: (val[id] && val[id].pin && val[id].pin.salt && val[id].pin.hash) ? val[id].pin : null }))
+          .sort((a, b) => (a.createdAt - b.createdAt) || String(a.id).localeCompare(String(b.id)));
         try {
           const _mp = await database.ref('users/' + uid + '/mainProfilePin').once('value');
           const _mv = _mp.val();
           _mainProfilePin = (_mv && _mv.salt && _mv.hash) ? _mv : null;
         } catch (e) { _mainProfilePin = null; }
       } catch (e) { _extraProfiles = []; }
-      if (!_allProfiles().some(p => p.id === _activeProfileId)) _activeProfileId = 'main';
+      if (!_profileAllowed(_activeProfileId)) {
+        _activeProfileId = 'main';
+        try { localStorage.setItem('atenis_active_profile', 'main'); } catch (e) {}
+      }
       _applyActiveProfileName();
       let chosen = false;
       try { chosen = sessionStorage.getItem('atenis_profile_chosen') === '1'; } catch (e) {}
@@ -9205,6 +9223,11 @@
     }
     function setProfilePinFlow(id) {
       if (!_planFeatures().profilePin) { _planGateMsg('El PIN por perfil'); return; }
+      if (!_profileAllowed(id)) {
+        const _maxP = _planFeatures().maxProfiles;
+        showSettingsMessage('Tu plan permite ' + _maxP + (_maxP === 1 ? ' perfil.' : ' perfiles.') + ' Mejora tu plan para usar este perfil.');
+        return;
+      }
       const profile = _allProfiles().find(x => x.id === id);
       if (!profile) return;
       if (_profilePinRec(profile)) {
