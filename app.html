@@ -8617,7 +8617,7 @@
         b.type = 'button';
         b.className = 'settings-profile-choice' + (p.id === _activeProfileId ? ' active' : '');
         const _c = /^#[0-9a-fA-F]{6}$/.test(p.color || '') ? p.color : '#232f3e';
-        const _lock = _profilePinRec(p) ? `<span class="profile-lock-badge" aria-label="Perfil con PIN">${_LOCK_SVG}</span>` : '';
+        const _lock = (_planFeatures().profilePin && _profilePinRec(p)) ? `<span class="profile-lock-badge" aria-label="Perfil con PIN">${_LOCK_SVG}</span>` : '';
         b.innerHTML = `<span class="settings-profile-avatar" style="background:${_c}">${escapeHtml(String(p.name || '?').trim().charAt(0).toUpperCase() || '?')}${_lock}</span><span class="settings-profile-choice-name">${escapeHtml(p.name)}</span>`;
         b.onclick = () => chooseProfile(p.id);
         row.appendChild(b);
@@ -8644,16 +8644,18 @@
         b.type = 'button';
         b.className = 'profile-choice' + (p.id === _activeProfileId ? ' active' : '');
         const _avatarColor = /^#[0-9a-fA-F]{6}$/.test(p.color || '') ? p.color : '#232f3e';
-        const _lock = _profilePinRec(p) ? `<span class="profile-lock-badge" aria-label="Perfil con PIN">${_LOCK_SVG}</span>` : '';
+        const _lock = (_planFeatures().profilePin && _profilePinRec(p)) ? `<span class="profile-lock-badge" aria-label="Perfil con PIN">${_LOCK_SVG}</span>` : '';
         b.innerHTML = `<span class="profile-choice-avatar" style="background:${_avatarColor}">${escapeHtml(String(p.name || '?').trim().charAt(0).toUpperCase() || '?')}${_lock}</span><span class="profile-choice-name">${escapeHtml(p.name)}</span>`;
         b.onclick = () => chooseProfile(p.id);
         wrap.appendChild(b);
-        const pinBtn = document.createElement('button');
-        pinBtn.type = 'button';
-        pinBtn.className = 'profile-pin-btn';
-        pinBtn.textContent = _profilePinRec(p) ? 'Cambiar PIN' : 'Poner PIN';
-        pinBtn.onclick = () => setProfilePinFlow(p.id);
-        wrap.appendChild(pinBtn);
+        if (_planFeatures().profilePin) {
+          const pinBtn = document.createElement('button');
+          pinBtn.type = 'button';
+          pinBtn.className = 'profile-pin-btn';
+          pinBtn.textContent = _profilePinRec(p) ? 'Cambiar PIN' : 'Poner PIN';
+          pinBtn.onclick = () => setProfilePinFlow(p.id);
+          wrap.appendChild(pinBtn);
+        }
         grid.appendChild(wrap);
       });
       const add = document.createElement('button');
@@ -8680,7 +8682,7 @@
       const target = _allProfiles().find(x => x.id === (id || 'main')) || _allProfiles()[0];
       let chosen = false;
       try { chosen = sessionStorage.getItem('atenis_profile_chosen') === '1'; } catch (e) {}
-      const needsPin = !!_profilePinRec(target) && !_profileUnlocked[target.id] && (target.id !== _activeProfileId || !chosen);
+      const needsPin = _planFeatures().profilePin && !!_profilePinRec(target) && !_profileUnlocked[target.id] && (target.id !== _activeProfileId || !chosen);
       if (needsPin) { openProfilePinModal(target, () => _enterProfile(target.id)); return; }
       _enterProfile(target.id);
     }
@@ -8727,7 +8729,7 @@
       const _pw = document.getElementById('profileAddPassword');
       if (_pw) { _pw.value = ''; _pw.style.display = ((readAtenisSettings() || {}).restrictProfileCreation) ? '' : 'none'; }
       const _pinInput = document.getElementById('profileAddPin');
-      if (_pinInput) _pinInput.value = '';
+      if (_pinInput) { _pinInput.value = ''; _pinInput.style.display = _planFeatures().profilePin ? '' : 'none'; }
       input.focus();
     }
 
@@ -8770,6 +8772,8 @@
     }
 
     async function confirmAddProfile() {
+      const _maxP = _planFeatures().maxProfiles;
+      if (_allProfiles().length >= _maxP) { showSettingsMessage('Tu plan permite ' + _maxP + (_maxP === 1 ? ' perfil.' : ' perfiles.') + ' Mejora tu plan para añadir más.'); return; }
       const input = document.getElementById('profileAddName');
       const name = ((input && input.value) || '').trim().slice(0, 40);
       if ((readAtenisSettings() || {}).restrictProfileCreation) {
@@ -8781,6 +8785,7 @@
       }
       if (!name) { if (input) input.focus(); return; }
       const _pinVal = ((document.getElementById('profileAddPin') || {}).value || '').trim();
+      if (_pinVal && !_planFeatures().profilePin) { _planGateMsg('El PIN por perfil'); return; }
       if (_pinVal && !/^\d{4}$/.test(_pinVal)) { showSettingsMessage('El PIN del perfil debe tener 4 dígitos.'); return; }
       const user = currentFirebaseUser;
       if (!user || !user.uid) { showSettingsMessage('Inicia sesión para añadir perfiles.'); return; }
@@ -9148,6 +9153,7 @@
     }
     function requirePinForSeries(series, onUnlocked) {
       if (!series) { onUnlocked(); return; }
+      if (!_planFeatures().parental) { onUnlocked(); return; }
       const blockedByRating = !_isAllowedByParental(series);
       if (!isAdultContent(series) && !blockedByRating) { onUnlocked(); return; }
       if (_parentalUnlocked[series.id]) { onUnlocked(); return; }
@@ -10070,7 +10076,7 @@
       setValue('subtitleSize', settings.subtitleSize || 'medium');
       setChecked('releaseNotifications', settings.releaseNotifications !== false);
       setChecked('reminderNotifications', settings.reminderNotifications !== false);
-      setValue('parentalControl', settings.parentalControl || 'all');
+      setValue('parentalControl', _planFeatures().parental ? (settings.parentalControl || 'all') : 'all');
       
       // Cargar nuevas configuraciones
 
@@ -10377,6 +10383,14 @@
       // Clasificación máxima parental
       document.getElementById('parentalControl')?.addEventListener('change', function() {
         const settings = readAtenisSettings();
+        if (!_planFeatures().parental) {
+          this.value = 'all';
+          settings.parentalControl = 'all';
+          writeAtenisSettings(settings);
+          showSettingsMessage('El control parental está en el plan Estándar y Premium.');
+          renderCatalogSections();
+          return;
+        }
         settings.parentalControl = this.value;
         writeAtenisSettings(settings);
         showSettingsMessage(this.value === 'all' ? 'Control parental: todo el contenido' : 'Control parental aplicado');
