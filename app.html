@@ -5637,7 +5637,7 @@
     }
 
   </style>
-  <link rel="stylesheet" href="uber-theme.css?v=58">
+  <link rel="stylesheet" href="uber-theme.css?v=59">
 </head>
 <body>
   <div id="google_translate_element" style="display: none;"></div>
@@ -7537,7 +7537,15 @@
 
     function isSubscriptionValid(sub) {
       if (!sub || typeof sub !== 'object') return false;
-      if (sub.status === 'active') return true;
+      if (sub.status === 'active') {
+        // R86: el plan pagado vale hasta el fin del período de Stripe.
+        let end = Number(sub.currentPeriodEnd);
+        if (Number.isFinite(end) && end > 0) {
+          if (end < 1e12) end *= 1000; // Stripe da segundos
+          return Date.now() < end;
+        }
+        return true; // legado sin fecha de período
+      }
       if (sub.status === 'trial') {
         const end = trialEndMs(sub);
         return Number.isFinite(end) && end > 0 && Date.now() < end;
@@ -8912,6 +8920,24 @@
         const current = snap.val() || {};
         if (!current || !current.plan) {
           alert('No tienes una suscripción activa.');
+          return;
+        }
+        // R86: un plan pagado se cancela al final del período vía Stripe;
+        // la prueba se cancela al momento.
+        if (current.stripeSubscriptionId) {
+          try {
+            const token = await currentFirebaseUser.getIdToken();
+            const res = await fetch('https://apfrd2cvowao57ip4wj5owpb2e0vsisd.lambda-url.us-east-1.on.aws/cancel', {
+              method: 'POST',
+              headers: { 'Authorization': 'Bearer ' + token, 'content-type': 'application/json' },
+              body: '{}'
+            });
+            if (!res.ok) throw new Error('cancel ' + res.status);
+            alert('Tu plan se cancelará al final del período ya pagado.');
+          } catch (e) {
+            await ref.update({ ...current, cancelAtPeriodEnd: true });
+            alert('Tu cancelación quedó registrada y se aplicará al final del período ya pagado.');
+          }
           return;
         }
         await ref.update({ ...current, status: 'cancelled' });

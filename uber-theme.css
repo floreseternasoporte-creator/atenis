@@ -4170,3 +4170,21 @@ body.settings-open .bottom-nav { display: flex !important; }
 .mini-video-upload-area.uploading, .mini-video-upload-area.done, .medit-video-area.ok { border-color: #101828 !important; color: #101828 !important; }
 .mini-video-upload-area:hover, .medit-video-area:hover { border-color: #98A2B3 !important; color: #344054 !important; }
 .mini-upload-progress-fill, .mini-cover-progress-fill, .medit-progress-fill, .mini-progress-fill { background: #101828 !important; }
+
+/* R86: planes y prueba con el estilo del detalle (tinta, neutros, sin 3D) */
+.plans-carousel-container { overflow: visible !important; }
+.plans-carousel { display: flex !important; flex-direction: column !important; gap: 12px !important; transform: none !important; }
+.plan-card { position: static !important; transform: none !important; opacity: 1 !important; width: auto !important; background: #FFFFFF !important; border: 1px solid #EAECF0 !important; border-radius: 12px !important; box-shadow: none !important; color: #101828 !important; }
+.plan-card.popular { border-color: #101828 !important; }
+.plan-name, .plan-price { color: #101828 !important; }
+.plan-period, .plan-features li { color: #667085 !important; }
+.plan-features i { color: #101828 !important; }
+.plan-button { background: #101828 !important; color: #FFFFFF !important; border-radius: 10px !important; }
+.plan-button.secondary { background: #EEF2F7 !important; color: #101828 !important; }
+.carousel-nav, .carousel-indicators { display: none !important; }
+.special-offer-banner { background: #101828 !important; border-radius: 12px !important; }
+.special-offer-banner .offer-title, .special-offer-banner .offer-text, .special-offer-banner .offer-arrow { color: #FFFFFF !important; }
+.subscription-title { color: #101828 !important; }
+.subscription-subtitle { color: #667085 !important; }
+.success-message { background: #101828 !important; color: #FFFFFF !important; border-radius: 12px !important; }
+.submit-btn { background: #101828 !important; color: #FFFFFF !important; border-radius: 10px !important; }

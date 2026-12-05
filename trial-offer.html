@@ -370,7 +370,7 @@
       .container { padding: 100px 20px 40px; }
     }
   </style>
-  <link rel="stylesheet" href="uber-theme.css?v=58">
+  <link rel="stylesheet" href="uber-theme.css?v=59">
 </head>
 <body>
   <header class="header">
@@ -464,7 +464,15 @@
 
     function isSubscriptionValid(sub) {
       if (!sub || typeof sub !== 'object') return false;
-      if (sub.status === 'active') return true;
+      if (sub.status === 'active') {
+        // R86: el plan pagado vale hasta el fin del período de Stripe.
+        let end = Number(sub.currentPeriodEnd);
+        if (Number.isFinite(end) && end > 0) {
+          if (end < 1e12) end *= 1000; // Stripe da segundos
+          return Date.now() < end;
+        }
+        return true; // legado sin fecha de período
+      }
       if (sub.status === 'trial') {
         const end = trialEndMs(sub);
         return Number.isFinite(end) && end > 0 && Date.now() < end;
@@ -609,7 +617,6 @@
 
         activateBtn.innerHTML = '<i class="fas fa-check-circle"></i> ¡Activado!';
         activateBtn.style.background = '#101828'; activateBtn.style.color = '#FFFFFF';
-        activateBtn.style.color = '#0F1111';
 
         setTimeout(() => {
           window.location.href = 'profile-setup.html';

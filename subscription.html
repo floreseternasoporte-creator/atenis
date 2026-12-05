@@ -721,7 +721,7 @@
       }
     }
   </style>
-  <link rel="stylesheet" href="uber-theme.css?v=58">
+  <link rel="stylesheet" href="uber-theme.css?v=59">
 </head>
 <body>
   <!-- Header -->
@@ -767,7 +767,7 @@
           </ul>
           <button class="plan-button secondary" onclick="selectPlan('basic', 'Plan Básico', '$4.99', this)">
             <i class="fas fa-spinner spinner"></i>
-            Elegir Plan Básico
+            Pagar con Stripe
           </button>
         </div>
 
@@ -784,7 +784,7 @@
           </ul>
           <button class="plan-button primary" onclick="selectPlan('premium', 'Plan Premium', '$9.99', this)">
             <i class="fas fa-spinner spinner"></i>
-            Elegir Plan Premium
+            Pagar con Stripe
           </button>
         </div>
 
@@ -802,7 +802,7 @@
           </ul>
           <button class="plan-button secondary" onclick="selectPlan('family', 'Plan Familiar', '$14.99', this)">
             <i class="fas fa-spinner spinner"></i>
-            Elegir Plan Familiar
+            Pagar con Stripe
           </button>
         </div>
       </div>
@@ -924,6 +924,7 @@
 
         // Verificar si ya tiene suscripción
         checkExistingSubscription(user);
+        confirmStripeReturn();
       } else {
         // No autenticado, redirigir al login
         window.location.href = 'login.html';
@@ -944,7 +945,15 @@
 
     function isSubscriptionValid(sub) {
       if (!sub || typeof sub !== 'object') return false;
-      if (sub.status === 'active') return true;
+      if (sub.status === 'active') {
+        // R86: el plan pagado vale hasta el fin del período de Stripe.
+        let end = Number(sub.currentPeriodEnd);
+        if (Number.isFinite(end) && end > 0) {
+          if (end < 1e12) end *= 1000; // Stripe da segundos
+          return Date.now() < end;
+        }
+        return true; // legado sin fecha de período
+      }
       if (sub.status === 'trial') {
         const end = trialEndMs(sub);
         return Number.isFinite(end) && end > 0 && Date.now() < end;
@@ -1000,7 +1009,46 @@
       }
     }
 
-    // Seleccionar plan
+    // R86: enlaces de pago de Stripe en vivo (uno por plan).
+    const STRIPE_PAYMENT_LINKS = {
+      basic: 'https://buy.stripe.com/4gMbJ18SI6SBcn17m14Ja00',
+      premium: 'https://buy.stripe.com/8x28wPd8Y2Cl9aP8q54Ja01',
+      family: 'https://buy.stripe.com/9B614nc4Ub8R2Mr7m14Ja02'
+    };
+
+    function buildPaymentUrl(planType) {
+      const base = STRIPE_PAYMENT_LINKS[planType];
+      if (!base || !currentUser) return '';
+      const u = new URL(base);
+      u.searchParams.set('client_reference_id', currentUser.uid);
+      if (currentUser.email) u.searchParams.set('prefilled_email', currentUser.email);
+      return u.toString();
+    }
+
+    // Al volver de Stripe (?pago=ok) se espera a que el webhook active el plan.
+    async function confirmStripeReturn() {
+      const params = new URLSearchParams(window.location.search);
+      if (params.get('pago') !== 'ok' || !currentUser) return;
+      const box = document.getElementById('successMessage');
+      const text = document.getElementById('successText');
+      if (box) box.style.display = 'block';
+      if (text) text.textContent = 'Confirmando tu pago…';
+      for (let i = 0; i < 20; i++) {
+        try {
+          const snap = await database.ref('users/' + currentUser.uid + '/subscription').once('value');
+          const sub = snap.val();
+          if (isSubscriptionValid(sub) && sub.status === 'active') {
+            if (text) text.textContent = 'Pago confirmado';
+            setTimeout(() => { window.location.href = 'profile-setup.html'; }, 1200);
+            return;
+          }
+        } catch (e) {}
+        await new Promise(r => setTimeout(r, 3000));
+      }
+      if (text) text.textContent = 'Tu pago puede tardar un minuto en confirmarse. Recarga esta página.';
+    }
+
+    // Seleccionar plan: pago real en Stripe, sin activar nada en el cliente.
     async function selectPlan(planType, planName, planPrice, buttonEl) {
       if (!currentUser) {
         alert('Error: Usuario no autenticado');
@@ -1010,33 +1058,8 @@
       // Botón pasado explícitamente desde el onclick (sin depender del global `event`)
       const button = buttonEl && buttonEl.closest ? buttonEl.closest('button') : buttonEl;
       setButtonLoading(button, true);
-
       try {
-        // Ronda 6 (A6): conservar trialUsed y ageVerified del plan anterior.
-        // Ronda 15 (B9): si la lectura falla, reintentarla una vez; si sigue
-        // fallando, NO escribir el plan a ciegas (se perdería trialUsed).
-        let _existingSub = null;
-        let _subReadOk = false;
-        for (let _attempt = 0; _attempt < 2 && !_subReadOk; _attempt++) {
-          try {
-            const _snap = await database.ref('users/' + currentUser.uid + '/subscription').once('value');
-            _existingSub = _snap.val() || null;
-            _subReadOk = true;
-          } catch (e) { /* reintento (B9) */ }
-        }
-        // Red adicional (B9): marcador local guardado al activar un trial.
-        let _localTrialUsed = false;
-        try { _localTrialUsed = localStorage.getItem('atenis_trial_used_' + currentUser.uid) === '1'; } catch (e) {}
-        if (!_subReadOk && !_localTrialUsed) {
-          alert('No se pudo verificar tu suscripción anterior. Revisa tu conexión e inténtalo de nuevo.');
-          setButtonLoading(button, false);
-          return;
-        }
-        // Si la lectura remota falló pero el marcador local prueba que ya
-        // hubo trial, se sigue con trialUsed: true (no se escribe a ciegas:
-        // el marcador es la prueba local de que el trial ya se usó).
-        if (!_subReadOk && _localTrialUsed) _existingSub = { trialUsed: true };
-        // Ronda 11: una cuenta desactivada no puede activar un plan.
+        // R86: una cuenta desactivada no puede pagar un plan.
         try {
           const _aSnap = await database.ref('users/' + currentUser.uid + '/accountStatus').once('value');
           const _aStatus = _aSnap.val() || null;
@@ -1046,58 +1069,19 @@
             return;
           }
         } catch (e) {}
-        // Crear objeto de suscripción
-        const subscription = {
-          plan: planType,
-          name: planName,
-          price: planPrice,
-          startDate: firebase.database.ServerValue.TIMESTAMP,
-          status: 'active',
-          features: getPlanFeatures(planType)
-        };
-        if ((_existingSub && _existingSub.trialUsed === true) || _localTrialUsed) subscription.trialUsed = true;
-        if (_existingSub && _existingSub.ageVerified) subscription.ageVerified = _existingSub.ageVerified;
-
-        // Guardar suscripción en Firebase
-        await database.ref('users/' + currentUser.uid + '/subscription').set(subscription);
-
-        // Mostrar mensaje de éxito
-        showSuccessMessage(planName);
-
-        // Redirigir a configuración de perfil después de 3 segundos
-        setTimeout(() => {
-          window.location.href = 'profile-setup.html';
-        }, 3500);
-
+        const url = buildPaymentUrl(planType);
+        if (!url) {
+          alert('El pago con Stripe se está activando. Mientras tanto puedes empezar con la prueba gratuita.');
+          setButtonLoading(button, false);
+          return;
+        }
+        window.location.href = url;
       } catch (error) {
-        console.error('Error seleccionando plan:', error);
-        alert('Error al seleccionar el plan. Intenta nuevamente.');
+        console.error('Error abriendo el pago:', error);
+        alert('No se pudo abrir el pago. Inténtalo de nuevo.');
         setButtonLoading(button, false);
       }
-    }
 
-    // Obtener características del plan
-    function getPlanFeatures(planType) {
-      const features = {
-        basic: { catalog: true, continueWatching: true, myList: true, downloads: false },
-        premium: { catalog: true, continueWatching: true, myList: true, profiles: true, downloads: false },
-        family: { catalog: true, continueWatching: true, myList: true, profiles: true, parentalControl: true, downloads: false }
-      };
-
-      return features[planType] || features.basic;
-    }
-
-    // Mostrar mensaje de éxito
-    function showSuccessMessage(planName) {
-      const successMessage = document.getElementById('successMessage');
-      const successText = document.getElementById('successText');
-
-      successText.textContent = `${planName} seleccionado`;
-      successMessage.style.display = 'block';
-
-      setTimeout(() => {
-        successMessage.style.display = 'none';
-      }, 3500);
     }
 
     // Loading en botón
