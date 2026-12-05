@@ -4268,3 +4268,8 @@ input:-webkit-autofill, textarea:-webkit-autofill, select:-webkit-autofill { tra
 .form-section h3 { font-size: 24px !important; margin-bottom: 18px !important; }
 .terms { margin-top: 28px !important; font-size: 14px !important; color: #475467 !important; }
 .security-note { background: transparent !important; border: none !important; padding: 12px 0 0 !important; }
+
+/* R111: iconos de avatar siempre visibles sobre fondo claro */
+.avatar-option { background: #EEF2F7 !important; }
+.avatar-option i { color: #101828 !important; }
+.avatar-option.selected { outline: 3px solid #1D6FF2 !important; outline-offset: 2px !important; border-color: #1D6FF2 !important; }
