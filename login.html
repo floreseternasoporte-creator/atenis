@@ -426,6 +426,10 @@ body { background: #05080F !important; }
 .auth-step.active { display: flex; }
 .step-actions { margin-top: auto; padding-bottom: calc(8px + env(safe-area-inset-bottom)); }
 .step-actions .auth-btn { margin-top: 0 !important; }
+#confirmStep { display: none; flex-direction: column; flex: 1; }
+#viewRegister.confirming .auth-step { display: none !important; }
+#viewRegister.confirming #confirmStep { display: flex; }
+#viewForgot .auth-btn { margin-top: auto !important; }
 
   </style>
 </head>
@@ -462,7 +466,7 @@ body { background: #05080F !important; }
           <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/></svg>
           Volver
         </button>
-        <form id="loginForm" onsubmit="return authSubmitGuard(event,'viewLogin')">
+        <form id="loginForm" novalidate onsubmit="return authSubmitGuard(event,'viewLogin')">
           <div class="auth-step active" data-step="1">
             <h2 class="auth-title">Escribe tu correo para continuar</h2>
             <p class="auth-sub">Inicia sesión en Atenis. Si no tienes cuenta, podrás crearla.</p>
@@ -520,7 +524,7 @@ body { background: #05080F !important; }
           <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/></svg>
           Volver
         </button>
-        <form id="registerForm" onsubmit="return authSubmitGuard(event,'viewRegister')">
+        <form id="registerForm" novalidate onsubmit="return authSubmitGuard(event,'viewRegister')">
           <div class="auth-step active" data-step="1">
             <h2 class="auth-title">Escribe tu correo para continuar</h2>
             <p class="auth-sub">Crea tu cuenta para ver películas y series.</p>
@@ -593,26 +597,21 @@ body { background: #05080F !important; }
           </button>
             </div>
           </div>
-          <div id="confirmStep" style="display:none;margin-top:16px;">
+          <div id="confirmStep">
+            <h2 class="auth-title">Confirma tu cuenta</h2>
+            <p class="auth-sub">Te enviamos un código a tu correo. Escríbelo para confirmar tu cuenta.</p>
             <div class="form-group">
               <label class="form-label" for="confirmCode">Código de confirmación</label>
               <div class="form-input-wrap">
                 <input type="text" class="form-input" id="confirmCode" placeholder="Código de verificación" autocomplete="one-time-code" inputmode="numeric">
               </div>
             </div>
-            <button type="button" class="auth-btn" id="confirmBtn" onclick="handleConfirmRegister()">
-              <span class="btn-spinner"></span>
-              <span class="btn-text">Confirmar cuenta</span>
-            </button>
-          </div>
-          <button type="submit" class="auth-btn" id="registerBtn">
-            <span class="btn-spinner"></span>
-            <span class="btn-text">Crear cuenta</span>
-          </button>
-
-          <div class="auth-switch">
-            ¿Ya tienes cuenta?
-            <button type="button" onclick="switchTab('login')">Iniciar sesión</button>
+            <div class="step-actions">
+              <button type="button" class="auth-btn" id="confirmBtn" onclick="handleConfirmRegister()">
+                <span class="btn-spinner"></span>
+                <span class="btn-text">Confirmar cuenta</span>
+              </button>
+            </div>
           </div>
         </form>
 
@@ -705,6 +704,8 @@ body { background: #05080F !important; }
       return el ? parseInt(el.dataset.step, 10) : 1;
     }
     function authSetStep(viewId, n) {
+      const _v = document.getElementById(viewId);
+      if (_v) _v.classList.remove('confirming');
       document.querySelectorAll('#' + viewId + ' .auth-step').forEach(st => st.classList.toggle('active', parseInt(st.dataset.step, 10) === n));
       if (viewId === 'viewLogin' && n === 2) {
         const echo = document.getElementById('loginEmailEcho');
@@ -734,6 +735,8 @@ body { background: #05080F !important; }
       authSetStep(viewId, n);
     }
     function authBack(viewId) {
+      const view = document.getElementById(viewId);
+      if (view && view.classList.contains('confirming')) { view.classList.remove('confirming'); authSetStep(viewId, 3); return; }
       const cur = authCurrentStep(viewId);
       if (cur > 1) authSetStep(viewId, cur - 1);
       else showView('viewWelcome');
@@ -742,7 +745,10 @@ body { background: #05080F !important; }
       const steps = document.querySelectorAll('#' + viewId + ' .auth-step');
       const cur = authCurrentStep(viewId);
       if (cur < steps.length) { event.preventDefault(); authGoStep(viewId, cur + 1); return false; }
-      if (viewId === 'viewLogin') return handleLogin(event);
+      if (viewId === 'viewLogin') {
+        if (!document.getElementById('loginPassword').value) { event.preventDefault(); showMessage('Escribe tu contraseña.', 'error'); return false; }
+        return handleLogin(event);
+      }
       return handleRegister(event);
     }
     function showView(id) {
@@ -814,8 +820,7 @@ body { background: #05080F !important; }
         _registering = true;
         await auth.createUserWithEmailAndPassword(email, password);
         _pendingRegister = { name, email, password };
-        const cs = document.getElementById('confirmStep');
-        if (cs) cs.style.display = 'block';
+        document.getElementById('viewRegister').classList.add('confirming');
         showMessage('Te enviamos un código a tu correo. Escríbelo para confirmar tu cuenta.', 'success');
       } catch(err) {
         // Ronda 15 (B1): mensaje genérico, igual para cualquier error de
