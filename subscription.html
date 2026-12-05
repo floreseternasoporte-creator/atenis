@@ -721,7 +721,7 @@
       }
     }
   </style>
-  <link rel="stylesheet" href="uber-theme.css?v=65">
+  <link rel="stylesheet" href="uber-theme.css?v=66">
 </head>
 <body>
   <!-- Header -->
@@ -877,9 +877,6 @@
         const idx = parseInt(card.getAttribute('data-index'), 10) || 0;
         card.classList.remove('active', 'left', 'right', 'hidden');
         if (idx === _currentPlanIdx) card.classList.add('active');
-        else if (idx === (_currentPlanIdx - 1 + n) % n) card.classList.add('left');
-        else if (idx === (_currentPlanIdx + 1) % n) card.classList.add('right');
-        else card.classList.add('hidden');
         // La tarjeta oculta no debe ser enfocable.
         card.querySelectorAll('button').forEach(b => {
           if (card.classList.contains('hidden')) b.setAttribute('tabindex', '-1');

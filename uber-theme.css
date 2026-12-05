@@ -4252,3 +4252,6 @@ input:-webkit-autofill, textarea:-webkit-autofill, select:-webkit-autofill { tra
 
 /* R108: plan recomendado marcado */
 .plan-card.popular::before { content: 'Recomendado' !important; }
+
+/* R109: ninguna tarjeta de plan se desplaza ni se oculta */
+.plan-card.left, .plan-card.right, .plan-card.hidden { transform: none !important; opacity: 1 !important; filter: none !important; pointer-events: auto !important; }
