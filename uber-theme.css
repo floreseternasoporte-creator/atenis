@@ -4208,3 +4208,20 @@ body.keyboard-open .bottom-nav { display: none !important; }
 /* R99: el autorrelleno del teléfono no tapa las letras */
 input:-webkit-autofill, textarea:-webkit-autofill, select:-webkit-autofill { transition: background-color 9999s ease-in-out 0s; }
 .pin-modal-input, .parental-pin-input, .profile-add-form input { -webkit-text-fill-color: #101828; caret-color: #101828; }
+
+/* R101: inicio más organizado y títulos grandes */
+.content-sections { padding: 28px 0 110px !important; }
+.section { margin-bottom: 38px !important; }
+.section-header { padding: 0 20px !important; margin-bottom: 16px !important; align-items: baseline !important; }
+.section-title { font-size: 25px !important; font-weight: 800 !important; letter-spacing: -.02em !important; padding-left: 0 !important; }
+.section-title::before { display: none !important; }
+.browse-row-title { font-size: 25px !important; font-weight: 800 !important; }
+.section-see-all { font-size: 14px !important; font-weight: 700 !important; }
+.carousel, .new-release-scroll, .collections-scroll { padding-left: 20px !important; padding-right: 20px !important; gap: 12px !important; }
+.carousel-item, .nr-card, .flavor-card, .continue-item, .collection-tile { border-radius: 12px !important; }
+.card-poster-wrap img.card-title-logo, .search-result-card img.card-title-logo, .browse-poster-card img.card-title-logo, .detail-similar-card img.card-title-logo { max-width: 82% !important; max-height: 32% !important; left: 10px !important; bottom: 10px !important; }
+.nr-card--landscape .card-poster-wrap img.card-title-logo { max-width: 60% !important; max-height: 40% !important; }
+.card-logo-wrap { left: 10px !important; bottom: 10px !important; max-width: 90% !important; }
+.card-logo-wrap img.card-title-logo { max-width: 80% !important; }
+.card-part-num { font-size: 18px !important; }
+.tn-title { font-size: 17px !important; }
