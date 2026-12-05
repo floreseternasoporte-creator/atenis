@@ -4255,3 +4255,16 @@ input:-webkit-autofill, textarea:-webkit-autofill, select:-webkit-autofill { tra
 
 /* R109: ninguna tarjeta de plan se desplaza ni se oculta */
 .plan-card.left, .plan-card.right, .plan-card.hidden { transform: none !important; opacity: 1 !important; filter: none !important; pointer-events: auto !important; }
+
+/* R110: prueba gratuita plana, sin cuadros, volver sin tapar texto */
+.header { position: static !important; padding: 16px 20px 0 !important; }
+.container { max-width: 560px !important; margin: 0 auto !important; padding: 24px 20px 60px !important; background: transparent !important; border: none !important; box-shadow: none !important; }
+.container h1 { font-size: 34px !important; text-transform: none !important; text-align: center !important; margin-bottom: 10px !important; }
+.subtitle { font-size: 17px !important; margin-bottom: 28px !important; color: #475467 !important; }
+.benefits, .terms, .age-result, .form-section { background: transparent !important; border: none !important; box-shadow: none !important; border-radius: 0 !important; padding: 0 !important; }
+.benefits { margin-bottom: 32px !important; }
+.benefits h3 { font-size: 20px !important; margin-bottom: 8px !important; }
+.benefits li { padding: 10px 0 !important; font-size: 16px !important; }
+.form-section h3 { font-size: 24px !important; margin-bottom: 18px !important; }
+.terms { margin-top: 28px !important; font-size: 14px !important; color: #475467 !important; }
+.security-note { background: transparent !important; border: none !important; padding: 12px 0 0 !important; }
