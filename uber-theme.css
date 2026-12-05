@@ -664,7 +664,6 @@ body[style*="linear-gradient"] {
   }
 }
 
-/* Perfil y billetera de monedas */
 .settings-profile-card--hero {
   padding: 20px !important;
   gap: 14px !important;
@@ -756,101 +755,6 @@ body.settings-open .bottom-nav {
   touch-action: pan-y;
 }
 
-.settings-nav-row--coins {
-  border-color: var(--am-line) !important;
-  background: var(--am-surface) !important;
-}
-
-.settings-nav-row--coins .settings-nav-value {
-  color: #f5c451 !important;
-  font-weight: 700 !important;
-}
-
-.coin-wallet-card {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  margin-bottom: 14px;
-  padding: 20px;
-  border: 1px solid var(--am-line);
-  border-radius: 8px;
-  background: var(--am-surface);
-}
-
-.coin-wallet-icon,
-.coin-unlock-icon {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 48px;
-  height: 48px;
-  flex: 0 0 48px;
-  border-radius: 8px;
-  color: #16120a;
-  background: #f5c451;
-  font-size: 22px;
-}
-
-.coin-wallet-label {
-  color: #a89b7a;
-  font-size: 12px;
-  margin-bottom: 4px;
-}
-
-.coin-wallet-balance {
-  color: #0F1111;
-  font-size: 25px;
-  line-height: 1;
-  font-weight: 800;
-}
-
-.coin-wallet-unit {
-  color: #f5c451;
-  font-size: 13px;
-  font-weight: 600;
-}
-
-.coin-reward-btn {
-  min-height: 40px !important;
-  padding: 8px 13px !important;
-  font-size: 12px !important;
-  white-space: nowrap;
-}
-
-.coin-reward-btn:disabled {
-  opacity: .55 !important;
-  cursor: default !important;
-}
-
-.coin-how-it-works {
-  display: flex;
-  gap: 12px;
-  align-items: flex-start;
-  padding: 16px;
-  color: #f5c451;
-  border: 1px solid #E9EEFB;
-  border-radius: 8px;
-  background: #F3F4F6;
-}
-
-.coin-how-it-works > i {
-  margin-top: 2px;
-}
-
-.coin-how-it-works strong {
-  display: block;
-  color: #0F1111;
-  font-size: 14px;
-  margin-bottom: 4px;
-}
-
-.coin-how-it-works p {
-  color: #565959;
-  font-size: 12px;
-  line-height: 1.5;
-  margin: 0;
-}
-
 .mini-ep-lock-meta {
   position: absolute;
   right: 5px;
@@ -872,121 +776,6 @@ body.settings-open .bottom-nav {
   color: #565959 !important;
   cursor: pointer !important;
 }
-
-.coin-unlock-modal {
-  position: fixed;
-  inset: 0;
-  z-index: 6000;
-  display: none;
-  align-items: flex-end;
-  justify-content: center;
-  padding: 18px;
-  background: rgba(255,255,255,.74);
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
-}
-
-.coin-unlock-modal.active {
-  display: flex;
-}
-
-.coin-unlock-card {
-  position: relative;
-  width: min(100%, 390px);
-  padding: 26px 22px 20px;
-  text-align: center;
-  border: 1px solid #D5D9D9;
-  border-radius: 22px;
-  background: #F3F4F6;
-  box-shadow: 0 8px 24px rgba(25,25,25,.10);
-}
-
-.coin-unlock-close {
-  position: absolute;
-  top: 12px;
-  right: 12px;
-  width: 32px;
-  height: 32px;
-  border: 0 !important;
-  border-radius: 50% !important;
-  color: #565959 !important;
-  background: rgba(25,25,25,.07) !important;
-  cursor: pointer;
-}
-
-.coin-unlock-card .coin-unlock-icon {
-  margin: 2px auto 12px;
-  width: 54px;
-  height: 54px;
-  color: #16120a;
-  border-radius: 17px;
-  font-size: 21px;
-}
-
-.coin-unlock-episode {
-  color: #f5c451;
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: .12em;
-  text-transform: uppercase;
-}
-
-.coin-unlock-card h2 {
-  margin: 6px 0 8px;
-  color: #0F1111;
-  font-size: 21px;
-}
-
-.coin-unlock-card > p {
-  margin: 0 0 18px;
-  color: #565959;
-  font-size: 13px;
-}
-
-.coin-unlock-summary {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  padding: 11px 13px;
-  margin-top: 7px;
-  border-radius: 8px;
-  background: #F0F2F2;
-  color: #565959;
-  font-size: 13px;
-}
-
-.coin-unlock-summary strong {
-  color: #f5c451;
-  font-size: 15px;
-}
-
-.coin-unlock-balance-row {
-  margin-bottom: 16px;
-}
-
-.coin-unlock-confirm,
-.coin-unlock-reward {
-  width: 100%;
-  min-height: 44px;
-  border-radius: 8px !important;
-  font-size: 13px !important;
-  cursor: pointer;
-}
-
-.coin-unlock-confirm {
-  border: 1px solid var(--am-yellow) !important;
-  background: var(--am-yellow) !important;
-  color: var(--am-ink) !important;
-  font-weight: 700 !important;
-}
-
-.coin-unlock-reward {
-  margin-top: 8px;
-  border: 1px solid #E9EEFB !important;
-  background: transparent !important;
-  color: #F0F2F2 !important;
-}
-
 @media (max-width: 480px) {
   .settings-profile-card--hero {
     align-items: flex-start !important;
@@ -1000,12 +789,7 @@ body.settings-open .bottom-nav {
   .settings-profile-edit-btn {
     width: 100% !important;
     min-height: 48px !important;
-  }
-
-  .coin-unlock-modal {
-    padding: 12px;
-  }
-}
+  }}
 
 /* ═══════════════════════════════════════════════════════════════════════
    Atenis / rediseño claro estilo DeepSeek
@@ -1606,18 +1390,8 @@ button:focus-visible,
   color: var(--am-secondary) !important;
 }
 
-.settings-nav-row--coins {
-  background: linear-gradient(90deg, rgba(244,200,107,.1), transparent 72%) !important;
-}
 
-.settings-nav-row--coins .settings-nav-icon {
-  background: rgba(244,200,107,.14) !important;
-}
 
-.settings-nav-row--coins .settings-nav-icon i,
-.settings-nav-row--coins .settings-nav-value {
-  color: #1D6FF2 !important;
-}
 
 .settings-sub {
   background: var(--am-page) !important;
@@ -1634,103 +1408,6 @@ button:focus-visible,
 .settings-sub-body {
   padding: 22px 20px calc(24px + env(safe-area-inset-bottom, 0px)) !important;  /* R13P2: barra oculta */
 }
-
-.coin-wallet-card {
-  min-height: 142px;
-  padding: 22px !important;
-  background:
-        var(--am-surface) !important;
-  border-color: rgba(244,200,107,.28) !important;
-  border-radius: 8px !important;
-}
-
-.coin-wallet-icon {
-  background: var(--am-orange) !important;
-  color: var(--am-ink) !important;
-}
-
-.coin-wallet-balance {
-  font-family: var(--am-font) !important;
-  font-size: 30px !important;
-}
-
-.coin-wallet-main {
-  min-width: 0;
-}
-
-.coin-wallet-sync {
-  display: flex;
-  align-items: center;
-  gap: 5px;
-  margin-top: 6px;
-  color: rgba(25,25,25,.58);
-  font-size: 10px;
-  line-height: 1.3;
-}
-
-.coin-wallet-sync i {
-  color: var(--am-link);
-}
-
-.coin-wallet-sync.is-ready i {
-  color: #22C55E;
-}
-
-.coin-wallet-sync.is-error i {
-  color: var(--am-error);
-}
-
-.coin-wallet-stats {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 8px;
-  margin-bottom: 12px;
-}
-
-.coin-wallet-stat {
-  min-width: 0;
-  padding: 12px 8px 10px;
-  border: 1px solid var(--am-line);
-  border-radius: 8px;
-  background: rgba(255,255,255,.58);
-  text-align: center;
-}
-
-.coin-wallet-stat strong {
-  display: block;
-  color: var(--am-ink);
-  font-family: var(--am-font);
-  font-size: 17px;
-  line-height: 1;
-}
-
-.coin-wallet-stat span {
-  display: block;
-  margin-top: 5px;
-  color: var(--am-secondary);
-  font-size: 9px;
-  line-height: 1.1;
-}
-
-.coin-wallet-unit {
-  color: #1D6FF2 !important;
-}
-
-.coin-reward-btn {
-  background: var(--am-yellow) !important;
-  border-color: var(--am-yellow) !important;
-  color: var(--am-ink) !important;
-}
-
-.coin-how-it-works {
-  background: rgba(255,255,255,.6) !important;
-  border-color: var(--am-line) !important;
-}
-
-.coin-how-it-works > i {
-  color: var(--am-link) !important;
-}
-
 .settings-nav-heading {
   padding: 14px 14px 7px;
   color: var(--am-secondary);
@@ -1913,21 +1590,7 @@ button:focus-visible,
 @media (max-width: 390px) {
 }
 
-@media (max-width: 390px) {
-  .coin-wallet-card {
-    align-items: flex-start;
-  }
-
-  .coin-wallet-icon {
-    width: 40px;
-    height: 40px;
-    flex-basis: 40px;
-  }
-
-  .coin-wallet-balance {
-    font-size: 25px !important;
-  }
-}
+@media (max-width: 390px) {}
 
 /* Mini player */
 .mini-player {
@@ -2766,15 +2429,7 @@ input, textarea, select, .form-input, .search-input {
   outline: none !important;
   box-shadow: none !important;
   color: #FFFFFF !important;
-}
-/* Modales / toasts / sheets: tarjeta blanca, hairline, backdrop neutro. */
-.modal, .modal-content, .sheet, .toast, .notification, .message,
-.coin-unlock-modal, .reward-ad-modal {
-  background: #FFFFFF !important;
-  border: 1px solid var(--am-line) !important;
-  border-radius: 8px !important;
-}
-.modal-backdrop, .reward-ad-backdrop, .mini-player-backdrop {
+}.modal-backdrop, .reward-ad-backdrop, .mini-player-backdrop {
   background: rgba(25,25,25,.5) !important;
 }
 /* Títulos: 700 con tracking ajustado; cuerpo #0F1111. */
@@ -3399,15 +3054,12 @@ body.settings-open .bottom-nav { display: flex !important; }
 .card-title-text { max-width: 100% !important; overflow: hidden !important; text-overflow: ellipsis !important; white-space: nowrap !important; }
 
 
-/* Ronda 28 — fuera la UI mini: sin riel lateral, sin hojas, sin monedas */
+/* Ronda 28 — fuera la UI mini: sin riel lateral, sin hojas */
 .mini-player-side,
 .mini-info-sheet,
 .mini-eps-sheet,
 .mini-player-eps-btn,
 .mini-player-genre-tag,
-.settings-nav-row--coins,
-.settings-credits-card,
-#settingsSubMonedas { display: none !important; }
 .mini-player { background: #000 !important; }
 .mini-player-video { object-fit: contain !important; }
 .mini-player-bottom { padding-bottom: calc(14px + env(safe-area-inset-bottom, 0px)) !important; }

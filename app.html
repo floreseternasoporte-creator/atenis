@@ -5637,7 +5637,7 @@
     }
 
   </style>
-  <link rel="stylesheet" href="uber-theme.css?v=68">
+  <link rel="stylesheet" href="uber-theme.css?v=69">
 </head>
 <body>
   <div id="google_translate_element" style="display: none;"></div>
@@ -6967,36 +6967,6 @@
 
   </div>
 
-  <!-- Desbloqueo de episodios con monedas -->
-  <div class="coin-unlock-modal" id="coinUnlockModal" aria-hidden="true" role="dialog" aria-modal="true" aria-labelledby="coinUnlockTitle">
-    <div class="coin-unlock-card">
-      <button class="coin-unlock-close" type="button" onclick="closeCoinUnlockModal(true)" aria-label="Cerrar">
-        <i class="fas fa-times"></i>
-      </button>
-      <div class="coin-unlock-icon"><i class="fas fa-lock"></i></div>
-      <div class="coin-unlock-episode" id="coinUnlockEpisode">Episodio 2</div>
-      <h2 id="coinUnlockTitle">Desbloquear episodio</h2>
-      <p>Usa monedas para continuar viendo esta historia.</p>
-      <div class="coin-unlock-summary">
-        <span>Precio</span>
-        <strong><i class="fas fa-coins"></i> <span id="coinUnlockCost">10</span></strong>
-      </div>
-      <div class="coin-unlock-summary coin-unlock-balance-row">
-        <span>Tu saldo</span>
-        <strong><i class="fas fa-coins"></i> <span id="coinUnlockBalance">100</span></strong>
-      </div>
-      <button class="coin-unlock-confirm" type="button" onclick="unlockPendingEpisode()">
-        <i class="fas fa-unlock"></i> Desbloquear episodio
-      </button>
-      <button class="coin-unlock-reward" type="button" onclick="claimDailyReward()">
-        <i class="fas fa-gift"></i> Reclamar recompensa diaria
-      </button>
-    </div>
-  </div>
-
-  <!-- ═══════════════════════════════════════════════════════════════════════
-       Vista de Detalle — estilo Netflix para Películas y Series
-       ═══════════════════════════════════════════════════════════════════════ -->
   <div id="detailView" class="detail-view" aria-hidden="true">
     <div class="detail-hero" id="detailHero">
       <button class="detail-back-btn" onclick="closeDetailView()" aria-label="Volver">
@@ -7499,21 +7469,6 @@
       return sub.name || ('Plan ' + sub.plan);
     }
 
-    // Ronda 6: carga a la caché local los episodios desbloqueados que el
-    // usuario compró en otros dispositivos (A7).
-    async function loadRemoteUnlockedEpisodes(uid) {
-      if (!uid || !database) return;
-      try {
-        const snap = await database.ref('users/' + uid + '/unlockedEpisodes').once('value');
-        const data = snap.val() || {};
-        Object.keys(data).forEach(key => {
-          const sep = key.lastIndexOf('_');
-          if (sep > 0) {
-            try { localStorage.setItem(getEpisodeUnlockKey(key.slice(0, sep), key.slice(sep + 1)), 'true'); } catch (e) {}
-          }
-        });
-      } catch (e) { console.error('No se pudieron cargar los desbloqueos:', e); }
-    }
 
     // Ronda 15 (A9): deep link tras login. Si la app se abrió con
     // ?series=<id> y no hay sesión, el gate manda a login y la URL se
@@ -7674,8 +7629,6 @@
              userProfile = userData.profile;
              updateUserInterface();
              loadExtraProfiles(user.uid);
-             initializeCoinWallet(user.uid);
-             loadRemoteUnlockedEpisodes(user.uid);
              loadParentalPinFromFirebase(user.uid); // Ronda 14 (F2): PIN parental remoto
             // Ronda 11: aviso no bloqueante si el correo no está verificado.
             if (user.emailVerified === false && !sessionStorage.getItem('atenis_unverified_notice')) {
@@ -7756,12 +7709,6 @@
         // al cierre de sesión; el siguiente usuario ve los suyos (vacíos).
         ['atenis_user_profile', 'atenis_subscription', 'atenis_editing_profile', 'atenis_changing_plan', 'atenis_auth_notice'].forEach(k => {
           try { localStorage.removeItem(k); } catch (e) {}
-        });
-        const _walletOwners = _logoutUid ? [_logoutUid, 'guest'] : ['guest'];
-        _walletOwners.forEach(owner => {
-          ['atenis_coins_', 'atenis_coin_wallet_', 'atenis_daily_reward_'].forEach(prefix => {
-            try { localStorage.removeItem(prefix + owner); } catch (e) {}
-          });
         });
         window.location.href = 'login.html';
       }).catch((error) => {
@@ -7916,7 +7863,6 @@
       document.getElementById('navProfile') && document.getElementById('navProfile').classList.add('active');
       loadCurrentSettings();
       if (currentFirebaseUser && currentFirebaseUser.uid) {
-        void initializeCoinWallet(currentFirebaseUser.uid);
       }
     }
 
@@ -8022,7 +7968,6 @@
       document.getElementById('navProfile') && document.getElementById('navProfile').classList.add('active');
       loadCurrentSettings();
       if (currentFirebaseUser && currentFirebaseUser.uid) {
-        void initializeCoinWallet(currentFirebaseUser.uid);
       }
     }
 
@@ -10181,7 +10126,6 @@
 
       // Cargar estados de notificaciones
       loadNotificationStates();
-      updateCoinUI();
     }
 
     // Guardar ajustes
@@ -10803,7 +10747,6 @@
         const remoteCatalogLoads = [
           loadLegacySeries(),      // Recuperar las series existentes del catálogo anterior
           loadDynamicCatalog(),    // Cargar nuevas series desde el catálogo central
-          loadRewardAds()          // Cargar anuncios adicionales para recompensas
         ];
         const hasStaticCatalog = Object.keys(seriesDatabase).length > 0;
         if (!hasStaticCatalog) {
@@ -11799,7 +11742,6 @@
     // agregado real (suma/conteo) en el nodo de la serie, actualizado con
     // transacción para que dos usuarios calificando a la vez no se pisen.
     // La transacción es viable: el monedero ya la usa igual
-    // (getCoinWalletRef(...).transaction(...) + result.committed).
     // El agregado vive en el nodo de la serie porque el único .set() de
     // nodo completo (saveSeries) siempre crea un id nuevo y nunca borra
     // una serie existente; las ediciones usan .update() y conservan hijos.
@@ -12195,16 +12137,9 @@
       const series = seriesDatabase[id];
       if (!series) return;
       if (series.releaseDate && !isMovieAvailable(series)) { showLockedMessage(series); return; }
-      // Ronda 11: si el episodio está bloqueado, abrir el modal de monedas SIN
-      // cerrar el detalle (antes se cerraba y al cancelar se aterrizaba en Inicio).
       const _detailEps = series.episodes || [];
       const _detailEp = _detailEps[flatIdx] || null;
       if (_detailEp && !isEpisodeAvailable(_detailEp)) { showEpisodeLockedMessage(_detailEp); return; }
-      if (_detailEp && isMiniEpisodeLocked(series, flatIdx, _detailEp)) {
-        _coinUnlockFromDetail = true;
-        openCoinUnlockModal(id, flatIdx);
-        return;
-      }
       closeDetailView();
       showMiniPlayer(id, flatIdx);
     }
@@ -12259,7 +12194,7 @@
       seasons[_detailSeasonIdx].episodes.forEach((ep, i) => {
         const flatIdx = Number.isInteger(ep._flatIdx) ? ep._flatIdx : i;
         const scheduled = !isEpisodeAvailable(ep);
-        const locked = scheduled || isMiniEpisodeLocked(series, flatIdx, ep);
+        const locked = scheduled;
         const btn = document.createElement('button');
         btn.type = 'button';
         btn.className = 'detail-episode' + (scheduled ? ' detail-episode--scheduled' : '');
@@ -15683,7 +15618,6 @@
       _miniTrailerMode = false;
       _miniPlayerEpIdx = epIdx || 0;
       _miniPlayerResumeTime = Number(startTime) > 5 ? Number(startTime) : 0;
-      getCoins();
 
       const player = document.getElementById('miniPlayer');
       if (!player) return;
@@ -15814,14 +15748,6 @@
       if (idx < 0 || idx >= eps.length) return;
 
       if (!isEpisodeAvailable(eps[idx])) { showEpisodeLockedMessage(eps[idx]); return; }
-      if (isMiniEpisodeLocked(_miniPlayerMini, idx, eps[idx])) {
-        openCoinUnlockModal(_miniPlayerMini.id, idx);
-        // Conservar el punto de reanudación para después del desbloqueo
-        if (_pendingCoinUnlock && Number(startTime) > 5) {
-          _pendingCoinUnlock.startTime = Number(startTime);
-        }
-        return;
-      }
 
       _miniPlayerEpIdx = idx;
       const ep = eps[idx];
@@ -15911,10 +15837,6 @@
         try { _autoplayOff = (readAtenisSettings() || {}).autoplay === false; } catch (e) {}
         const nextIdx = nextPlayableEpisodeIdx(_miniPlayerMini, _miniPlayerEpIdx);
         if (nextIdx >= 0) {
-          if (isMiniEpisodeLocked(_miniPlayerMini, nextIdx, eps[nextIdx])) {
-            openCoinUnlockModal(_miniPlayerMini.id, nextIdx);
-            return;
-          }
           // Blur + zoom freeze-frame effect then countdown
           vid.classList.add('mini-ending');
           const nextEp = eps[nextIdx];
@@ -16780,677 +16702,6 @@
     //  MONEDAS — monedero por cuenta, respaldo local y desbloqueo de episodios
     // ════════════════════════════════════════════════════════════════════════
 
-    let _pendingCoinUnlock = null;
-    let _coinUnlockFromDetail = false; // Ronda 11: el modal se abrió desde el detalle
-    let _coinWallet = {
-      ownerId: null,
-      balance: null,
-      dailyRewardDate: '',
-      streak: 0,
-      totalEarned: 0,
-      totalSpent: 0,
-      transactions: [],
-      rewardClaims: {},
-      ready: false,
-      syncing: false,
-      syncError: false
-    };
-
-    function getCoinOwnerId() {
-      return currentFirebaseUser && currentFirebaseUser.uid ? currentFirebaseUser.uid : 'guest';
-    }
-
-    function getCoinStorageKey(ownerId = getCoinOwnerId()) {
-      return 'atenis_coins_' + ownerId;
-    }
-
-    function getCoinWalletStorageKey(ownerId = getCoinOwnerId()) {
-      return 'atenis_coin_wallet_' + ownerId;
-    }
-
-    function getDailyRewardStorageKey(ownerId = getCoinOwnerId()) {
-      return 'atenis_daily_reward_' + ownerId;
-    }
-
-    function getLocalDateKey(date = new Date()) {
-      const pad = value => String(value).padStart(2, '0');
-      return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
-    }
-
-    function getPreviousDateKey(dateKey) {
-      const date = new Date(`${dateKey}T12:00:00`);
-      date.setDate(date.getDate() - 1);
-      return getLocalDateKey(date);
-    }
-
-    function normalizeCoinWallet(raw, ownerId) {
-      const data = raw && typeof raw === 'object' ? raw : {};
-      const balance = Number(data.balance);
-      return {
-        ownerId,
-        // Ronda 6: sin saldo remoto válido, el saldo es el de bienvenida
-        // (100). El localStorage JAMÁS es la verdad para crear/escribir
-        // el monedero remoto.
-        balance: Number.isFinite(balance) && balance >= 0 ? Math.floor(balance) : 100,
-        dailyRewardDate: String(data.dailyRewardDate || ''),
-        streak: Math.max(0, Math.floor(Number(data.streak) || 0)),
-        totalEarned: Math.max(0, Math.floor(Number(data.totalEarned) || 0)),
-        totalSpent: Math.max(0, Math.floor(Number(data.totalSpent) || 0)),
-        transactions: Array.isArray(data.transactions) ? data.transactions.slice(0, 30) : [],
-        rewardClaims: data.rewardClaims && typeof data.rewardClaims === 'object' ? { ...data.rewardClaims } : {},
-        ready: false,
-        syncing: false,
-        syncError: false
-      };
-    }
-
-    function saveCoinWalletLocally(wallet = _coinWallet) {
-      if (!wallet || !wallet.ownerId) return;
-      localStorage.setItem(getCoinStorageKey(wallet.ownerId), String(Math.max(0, Math.floor(Number(wallet.balance) || 0))));
-      localStorage.setItem(getCoinWalletStorageKey(wallet.ownerId), JSON.stringify({
-        balance: wallet.balance,
-        dailyRewardDate: wallet.dailyRewardDate || '',
-        streak: wallet.streak || 0,
-        totalEarned: wallet.totalEarned || 0,
-        totalSpent: wallet.totalSpent || 0,
-        transactions: Array.isArray(wallet.transactions) ? wallet.transactions.slice(0, 30) : [],
-        rewardClaims: wallet.rewardClaims && typeof wallet.rewardClaims === 'object' ? { ...wallet.rewardClaims } : {}
-      }));
-      if (wallet.dailyRewardDate) {
-        localStorage.setItem(getDailyRewardStorageKey(wallet.ownerId), wallet.dailyRewardDate);
-      }
-    }
-
-    function readCoinWalletLocally(ownerId = getCoinOwnerId()) {
-      try {
-        const cached = JSON.parse(localStorage.getItem(getCoinWalletStorageKey(ownerId)) || '{}');
-        return normalizeCoinWallet(cached, ownerId);
-      } catch (error) {
-        return normalizeCoinWallet(null, ownerId);
-      }
-    }
-
-    function hasLocalCoinWallet(ownerId) {
-      return Boolean(
-        localStorage.getItem(getCoinWalletStorageKey(ownerId)) ||
-        localStorage.getItem(getCoinStorageKey(ownerId))
-      );
-    }
-
-    function getCoins() {
-      if (_coinWallet.ownerId === getCoinOwnerId() && Number.isFinite(_coinWallet.balance)) {
-        return Math.max(0, Math.floor(_coinWallet.balance));
-      }
-      return readCoinWalletLocally(getCoinOwnerId()).balance;
-    }
-
-    function getCoinWalletRef(ownerId = getCoinOwnerId()) {
-      return database.ref('users/' + ownerId + '/coinWallet');
-    }
-
-    function getCoinMovementLabel(type) {
-      return type === 'daily_reward' ? 'Recompensa diaria'
-        : type === 'unlock' ? 'Episodio desbloqueado'
-          : type === 'initial' ? 'Saldo inicial'
-            : 'Movimiento de monedas';
-    }
-
-    function addCoinMovement(wallet, amount, type, label) {
-      const movement = {
-        amount: Math.floor(Number(amount) || 0),
-        type: type || 'other',
-        label: label || getCoinMovementLabel(type),
-        date: getLocalDateKey()
-      };
-      wallet.transactions = [movement, ...(wallet.transactions || [])].slice(0, 30);
-      if (movement.amount > 0) wallet.totalEarned = (wallet.totalEarned || 0) + movement.amount;
-      if (movement.amount < 0) wallet.totalSpent = (wallet.totalSpent || 0) + Math.abs(movement.amount);
-      return wallet;
-    }
-
-    async function initializeCoinWallet(ownerId = getCoinOwnerId()) {
-      const requestOwner = ownerId || 'guest';
-      const cached = readCoinWalletLocally(requestOwner);
-      _coinWallet = { ...cached, ownerId: requestOwner, ready: false, syncing: requestOwner !== 'guest', syncError: false };
-      updateCoinUI();
-
-      if (requestOwner === 'guest' || !firebaseReady) {
-        _coinWallet.ready = true;
-        _coinWallet.syncing = false;
-        updateCoinUI();
-        return;
-      }
-
-      try {
-        const snapshot = await getCoinWalletRef(requestOwner).once('value');
-        if (getCoinOwnerId() !== requestOwner) return;
-        const remote = snapshot.val();
-        if (remote && typeof remote === 'object' && Number.isFinite(Number(remote.balance))) {
-          _coinWallet = { ...normalizeCoinWallet(remote, requestOwner), ready: true, syncing: false };
-        } else {
-          // Ronda 6: no hay monedero remoto -> saldo inicial de bienvenida
-          // (100). El saldo local del navegador NUNCA se escribe en Firebase.
-          const fresh = normalizeCoinWallet({ balance: 100, dailyRewardDate: '', streak: 0, totalEarned: 100, totalSpent: 0, transactions: [], rewardClaims: {} }, requestOwner);
-          _coinWallet = { ...fresh, ready: true, syncing: false };
-          addCoinMovement(_coinWallet, 100, 'initial', 'Saldo inicial');
-          await getCoinWalletRef(requestOwner).set({
-            balance: _coinWallet.balance,
-            dailyRewardDate: _coinWallet.dailyRewardDate || '',
-            streak: _coinWallet.streak || 0,
-            totalEarned: _coinWallet.totalEarned || 0,
-            totalSpent: _coinWallet.totalSpent || 0,
-            transactions: _coinWallet.transactions || [],
-            rewardClaims: _coinWallet.rewardClaims || {},
-            updatedAt: firebase.database.ServerValue.TIMESTAMP
-          });
-        }
-        saveCoinWalletLocally();
-        updateCoinUI();
-      } catch (error) {
-        console.error('No se pudo sincronizar el monedero:', error);
-        _coinWallet.ready = true;
-        _coinWallet.syncing = false;
-        _coinWallet.syncError = true;
-        saveCoinWalletLocally();
-        updateCoinUI();
-      }
-    }
-
-    async function persistCoinWallet() {
-      if (!_coinWallet.ownerId || _coinWallet.ownerId === 'guest' || !firebaseReady) return;
-      try {
-        await getCoinWalletRef(_coinWallet.ownerId).update({
-          balance: _coinWallet.balance,
-          dailyRewardDate: _coinWallet.dailyRewardDate || '',
-          streak: _coinWallet.streak || 0,
-          totalEarned: _coinWallet.totalEarned || 0,
-          totalSpent: _coinWallet.totalSpent || 0,
-          transactions: (_coinWallet.transactions || []).slice(0, 30),
-          rewardClaims: _coinWallet.rewardClaims || {},
-          updatedAt: firebase.database.ServerValue.TIMESTAMP
-        });
-      } catch (error) {
-        _coinWallet.syncError = true;
-        console.error('No se pudo guardar el monedero:', error);
-      }
-    }
-
-    function updateCoinUI() {
-      const balance = getCoins();
-      ['settingsCoinsValue', 'settingsCoinsBalance', 'settingsCreditsPreviewBalance', 'coinUnlockBalance'].forEach(id => {
-        const el = document.getElementById(id);
-        if (el) el.textContent = balance;
-      });
-
-      const rewardBtn = document.getElementById('dailyRewardBtn');
-      const rewardDescription = document.getElementById('dailyRewardDescription');
-      const today = getLocalDateKey();
-      const claimedToday = (_coinWallet.ownerId === getCoinOwnerId() && _coinWallet.dailyRewardDate === today) ||
-        localStorage.getItem(getDailyRewardStorageKey()) === today;
-      if (rewardBtn) {
-        rewardBtn.disabled = claimedToday || !_coinWallet.ready;
-        rewardBtn.innerHTML = !_coinWallet.ready
-          ? '<i class="fas fa-spinner fa-spin"></i> Cargando'
-          : claimedToday
-            ? '<i class="fas fa-check"></i> Reclamada'
-            : '<i class="fas fa-gift"></i> Reclamar';
-      }
-      if (rewardDescription) {
-        rewardDescription.textContent = !_coinWallet.ready
-          ? 'Estamos comprobando tu saldo…'
-          : claimedToday
-            ? 'Vuelve mañana por 25 monedas'
-            : 'Recibe 25 monedas cada día';
-      }
-
-      const syncStatus = document.getElementById('coinWalletSyncStatus');
-      if (syncStatus) {
-        syncStatus.className = 'coin-wallet-sync ' + (_coinWallet.syncError ? 'is-error' : _coinWallet.ready ? 'is-ready' : 'is-loading');
-        syncStatus.innerHTML = _coinWallet.syncError
-          ? '<i class="fas fa-triangle-exclamation"></i> Guardado localmente; se reintentará al conectar'
-          : _coinWallet.ready && _coinWallet.ownerId !== 'guest'
-            ? '<i class="fas fa-cloud-check"></i> Sincronizado con tu cuenta'
-            : _coinWallet.ready
-              ? '<i class="fas fa-mobile-screen"></i> Guardado en este dispositivo'
-              : '<i class="fas fa-cloud-arrow-down"></i> Sincronizando tu saldo…';
-      }
-
-      ['coinRewardStreak', 'coinTotalEarned', 'coinTotalSpent'].forEach((id, index) => {
-        const values = [_coinWallet.streak || 0, _coinWallet.totalEarned || 0, _coinWallet.totalSpent || 0];
-        const el = document.getElementById(id);
-        if (el) el.textContent = values[index];
-      });
-      const weeklyToken = getCoinRewardToken('weekly_streak', 'weekly');
-      const weeklyClaimed = (_coinWallet.rewardClaims || {}).weekly_streak === weeklyToken;
-      const inviteClaimed = (_coinWallet.rewardClaims || {}).invite_friend === 'once';
-      const weeklyBtn = document.getElementById('weeklyRewardBtn');
-      if (weeklyBtn) {
-        weeklyBtn.disabled = !_coinWallet.ready || _coinWallet.streak < 7 || weeklyClaimed;
-        weeklyBtn.textContent = weeklyClaimed
-          ? 'Reclamado'
-          : _coinWallet.streak < 7 ? `${_coinWallet.streak || 0}/7 días` : 'Reclamar +100';
-      }
-      const inviteBtn = document.getElementById('inviteRewardBtn');
-      if (inviteBtn) {
-        inviteBtn.disabled = !_coinWallet.ready || inviteClaimed;
-        inviteBtn.textContent = inviteClaimed ? 'Reclamado' : 'Compartir +30';
-      }
-      const adBtn = document.getElementById('adRewardBtn');
-      if (adBtn) {
-        adBtn.disabled = !_coinWallet.ready;
-        adBtn.textContent = 'Ver anuncio';
-      }
-    }
-
-    const _coinRewardInFlight = {};
-    const DEFAULT_REWARD_ADS = [{
-      id: 'platform-ad-1',
-      name: 'Anuncio',
-      url: '/attached_assets/AQMHHdkCHVCGaXhnRTpuDTpMgeKm5EoTld7ipPUPMI0QABPyi28AtU7uWp2m1Q_1788453066789.mp4'
-    }];
-    let _rewardAds = [];
-    let _rewardAdOpen = false;
-    let _rewardAdCompleted = false;
-    let _rewardAdCurrent = null;
-
-    function getRewardAds() {
-      const stored = Array.isArray(_rewardAds) ? _rewardAds : [];
-      const all = [...DEFAULT_REWARD_ADS, ...stored];
-      return all.filter((ad, index, list) => ad && ad.url && list.findIndex(item => item.url === ad.url) === index);
-    }
-
-    async function loadRewardAds() {
-      try {
-        const snapshot = await withFirebaseTimeout(database.ref('adVideos').once('value'), 'adVideos', 5000);
-        const remote = snapshot && snapshot.val();
-        _rewardAds = remote && typeof remote === 'object'
-          ? Object.entries(remote).map(([id, ad]) => ({ id, ...ad })).filter(ad => ad.url)
-          : [];
-      } catch (error) {
-        console.warn('No se pudieron cargar anuncios adicionales:', error);
-        _rewardAds = [];
-      }
-    }
-
-    function openRewardAd() {
-      if (!_coinWallet.ready) {
-        showSettingsMessage('Espera un momento: estamos sincronizando tus monedas.');
-        return;
-      }
-      const ads = getRewardAds();
-      if (!ads.length) {
-        showSettingsMessage('Todavía no hay anuncios disponibles.');
-        return;
-      }
-      const video = document.getElementById('rewardAdVideo');
-      const modal = document.getElementById('rewardAdModal');
-      if (!video || !modal) return;
-      _rewardAdCurrent = ads[Math.floor(Math.random() * ads.length)];
-      _rewardAdOpen = true;
-      _rewardAdCompleted = false;
-      video.src = _rewardAdCurrent.url;
-      video.currentTime = 0;
-      video.controls = false;
-      video.onended = finishRewardAd;
-      video.onplay = updateRewardAdProgress;
-      video.ontimeupdate = updateRewardAdProgress;
-      const closeButton = document.getElementById('rewardAdCloseBtn');
-      if (closeButton) {
-        closeButton.hidden = true;
-        closeButton.disabled = true;
-      }
-      modal.classList.add('active');
-      modal.setAttribute('aria-hidden', 'false');
-      video.play().catch(() => {});
-    }
-
-    function updateRewardAdProgress() {
-      const video = document.getElementById('rewardAdVideo');
-      const countdown = document.getElementById('rewardAdCountdown');
-      if (!video || !countdown) return;
-      countdown.textContent = `${_fmtTime(video.currentTime)} / ${_fmtTime(video.duration || 0)}`;
-    }
-
-    async function finishRewardAd() {
-      if (!_rewardAdOpen || _rewardAdCompleted) return;
-      _rewardAdCompleted = true;
-      await claimCoinReward('ad_watch', 5, 'Anuncio visto', 'always');
-      const closeButton = document.getElementById('rewardAdCloseBtn');
-      if (closeButton) {
-        closeButton.hidden = false;
-        closeButton.disabled = false;
-        closeButton.focus();
-      }
-    }
-
-    function closeRewardAd() {
-      const modal = document.getElementById('rewardAdModal');
-      const video = document.getElementById('rewardAdVideo');
-      _rewardAdOpen = false;
-      if (video) {
-        video.pause();
-        video.removeAttribute('src');
-        video.load();
-        video.onended = null;
-        video.ontimeupdate = null;
-      }
-      const closeButton = document.getElementById('rewardAdCloseBtn');
-      if (closeButton) {
-        closeButton.hidden = true;
-        closeButton.disabled = true;
-      }
-      if (modal) {
-        modal.classList.remove('active');
-        modal.setAttribute('aria-hidden', 'true');
-      }
-    }
-
-    function getCoinRewardToken(type, period = 'daily') {
-      if (period === 'once') return 'once';
-      const today = getLocalDateKey();
-      if (period === 'weekly') {
-        const date = new Date(`${today}T12:00:00`);
-        const day = date.getDay();
-        date.setDate(date.getDate() - (day === 0 ? 6 : day - 1));
-        return getLocalDateKey(date);
-      }
-      return today;
-    }
-
-    async function claimCoinReward(type, amount, label, period = 'daily') {
-      if (!_coinWallet.ready) {
-        showSettingsMessage('Espera un momento: estamos sincronizando tus monedas.');
-        return false;
-      }
-      if (_coinRewardInFlight[type]) return false;
-      if (type === 'weekly_streak' && (_coinWallet.streak || 0) < 7) return false;
-
-      const token = getCoinRewardToken(type, period);
-      if (period !== 'always' && (_coinWallet.rewardClaims || {})[type] === token) return false;
-      _coinRewardInFlight[type] = true;
-      const ownerId = getCoinOwnerId();
-      const safeAmount = Math.max(0, Math.floor(Number(amount) || 0));
-
-      try {
-        if (ownerId !== 'guest' && firebaseReady) {
-          const result = await getCoinWalletRef(ownerId).transaction(wallet => {
-            const current = normalizeCoinWallet(wallet, ownerId);
-            if (period !== 'always' && (current.rewardClaims || {})[type] === token) return;
-            const next = { ...current, balance: current.balance + safeAmount };
-            if (period !== 'always') {
-              next.rewardClaims = { ...(current.rewardClaims || {}), [type]: token };
-            }
-            addCoinMovement(next, safeAmount, type, label);
-            return {
-              balance: next.balance,
-              dailyRewardDate: next.dailyRewardDate || '',
-              streak: next.streak || 0,
-              totalEarned: next.totalEarned || 0,
-              totalSpent: next.totalSpent || 0,
-              transactions: next.transactions,
-              rewardClaims: next.rewardClaims,
-              updatedAt: firebase.database.ServerValue.TIMESTAMP
-            };
-          });
-          if (!result.committed) return false;
-          _coinWallet = { ...normalizeCoinWallet(result.snapshot.val(), ownerId), ready: true, syncing: false };
-        } else {
-          if (period !== 'always') {
-            _coinWallet.rewardClaims = { ...(_coinWallet.rewardClaims || {}), [type]: token };
-          }
-          _coinWallet.balance = getCoins() + safeAmount;
-          addCoinMovement(_coinWallet, safeAmount, type, label);
-        }
-        saveCoinWalletLocally();
-        updateCoinUI();
-        showSettingsMessage(`¡${label}! +${safeAmount} monedas`);
-        return true;
-      } catch (error) {
-        _coinWallet.syncError = true;
-        console.error('No se pudo reclamar la recompensa:', error);
-        return false;
-      } finally {
-        delete _coinRewardInFlight[type];
-      }
-    }
-
-    function claimWeeklyCoinReward() {
-      return claimCoinReward('weekly_streak', 100, 'Bonus por racha de 7 días', 'weekly');
-    }
-
-    async function shareCoinInvite() {
-      if ((_coinWallet.rewardClaims || {}).invite_friend === 'once') return;
-      const shareData = {
-        title: 'Atenis',
-        text: 'Descubre tus próximas historias en Atenis.',
-        url: window.location.href
-      };
-      try {
-        if (navigator.share) {
-          await navigator.share(shareData);
-        } else if (navigator.clipboard?.writeText) {
-          await navigator.clipboard.writeText(window.location.href);
-          showSettingsMessage('Enlace copiado. Compártelo con un amigo.');
-        } else {
-          window.prompt('Copia este enlace para compartir Atenis:', window.location.href);
-        }
-        await claimCoinReward('invite_friend', 30, 'Invitación compartida', 'once');
-      } catch (error) {
-        if (error?.name !== 'AbortError') showSettingsMessage('No se pudo compartir el enlace.');
-      }
-    }
-
-    async function claimDailyReward() {
-      if (!_coinWallet.ready) {
-        showSettingsMessage('Espera un momento: estamos sincronizando tus monedas.');
-        return;
-      }
-      const today = getLocalDateKey();
-      const previousDate = getPreviousDateKey(today);
-      const ownerId = getCoinOwnerId();
-
-      if (ownerId !== 'guest' && firebaseReady) {
-        try {
-          const result = await getCoinWalletRef(ownerId).transaction(wallet => {
-            const current = normalizeCoinWallet(wallet, ownerId);
-            if (current.dailyRewardDate === today) return;
-            const next = { ...current };
-            const hadYesterdayReward = current.dailyRewardDate === previousDate;
-            next.balance += 25;
-            next.dailyRewardDate = today;
-            next.streak = hadYesterdayReward ? (current.streak || 0) + 1 : 1;
-            addCoinMovement(next, 25, 'daily_reward', 'Recompensa diaria');
-            return {
-              balance: next.balance,
-              dailyRewardDate: next.dailyRewardDate,
-              streak: next.streak,
-              totalEarned: next.totalEarned,
-              totalSpent: next.totalSpent,
-              transactions: next.transactions,
-              rewardClaims: next.rewardClaims || {},
-              updatedAt: firebase.database.ServerValue.TIMESTAMP
-            };
-          });
-          if (!result.committed) {
-            _coinWallet.dailyRewardDate = today;
-            updateCoinUI();
-            showSettingsMessage('La recompensa de hoy ya fue reclamada.');
-            return;
-          }
-          _coinWallet = { ...normalizeCoinWallet(result.snapshot.val(), ownerId), ready: true, syncing: false };
-        } catch (error) {
-          // Ronda 6: si la transacción falló, NO se acredita nada (ni en
-          // local ni en remoto): error visible y salida.
-          console.error('No se pudo reclamar la recompensa sincronizada:', error);
-          _coinWallet.syncError = true;
-          saveCoinWalletLocally();
-          updateCoinUI();
-          showSettingsMessage('No se pudo reclamar la recompensa. Inténtalo de nuevo.');
-          return;
-        }
-      } else {
-        if (_coinWallet.dailyRewardDate === today) return;
-        const hadYesterdayReward = _coinWallet.dailyRewardDate === previousDate;
-        _coinWallet.balance = getCoins() + 25;
-        _coinWallet.dailyRewardDate = today;
-        _coinWallet.streak = hadYesterdayReward ? (_coinWallet.streak || 0) + 1 : 1;
-        addCoinMovement(_coinWallet, 25, 'daily_reward', 'Recompensa diaria');
-      }
-      saveCoinWalletLocally();
-      updateCoinUI();
-      showSettingsMessage('¡Recompensa recibida! +25 monedas');
-    }
-
-    async function spendCoins(amount, label = 'Episodio desbloqueado') {
-      const cost = Math.max(0, Math.floor(Number(amount) || 0));
-      if (!_coinWallet.ready) return { ok: false, reason: 'syncing' };
-      const ownerId = getCoinOwnerId();
-
-      if (ownerId !== 'guest' && firebaseReady) {
-        try {
-          const result = await getCoinWalletRef(ownerId).transaction(wallet => {
-            const current = normalizeCoinWallet(wallet, ownerId);
-            if (current.balance < cost) return;
-            const next = { ...current, balance: current.balance - cost };
-            addCoinMovement(next, -cost, 'unlock', label);
-            return {
-              balance: next.balance,
-              dailyRewardDate: next.dailyRewardDate || '',
-              streak: next.streak || 0,
-              totalEarned: next.totalEarned || 0,
-              totalSpent: next.totalSpent || 0,
-              transactions: next.transactions,
-              rewardClaims: next.rewardClaims || {},
-              updatedAt: firebase.database.ServerValue.TIMESTAMP
-            };
-          });
-          if (!result.committed) {
-            const remoteBalance = Number(result.snapshot && result.snapshot.val() && result.snapshot.val().balance);
-            return { ok: false, reason: Number.isFinite(remoteBalance) && remoteBalance < cost ? 'insufficient' : 'cancelled' };
-          }
-          _coinWallet = { ...normalizeCoinWallet(result.snapshot.val(), ownerId), ready: true, syncing: false };
-        } catch (error) {
-          console.error('No se pudo gastar monedas sincronizadas:', error);
-          // Ronda 11: si la transacción falla, NO conceder el desbloqueo.
-          // Antes se descontaba solo en local y se devolvía ok:true, con lo
-          // que el episodio salía gratis y las monedas "volvían" al resincronizar.
-          return { ok: false, reason: 'sync-error' };
-        }
-      } else {
-        if (getCoins() < cost) return { ok: false, reason: 'insufficient' };
-        _coinWallet.balance -= cost;
-        addCoinMovement(_coinWallet, -cost, 'unlock', label);
-      }
-
-      saveCoinWalletLocally();
-      updateCoinUI();
-      return { ok: true };
-    }
-
-    function getEpisodeUnlockKey(miniId, episodeId) {
-      // Ronda 11: clave por usuario; sin sufijo UID, el usuario B veía gratis
-      // lo que pagó el usuario A en el mismo dispositivo. Los desbloqueos ya
-      // pagados se restauran desde Firebase (loadRemoteUnlockedEpisodes).
-      const uid = _atenisCurrentUid();
-      return 'atenis_unlocked_episode_' + (uid ? uid + '_' : '') + String(miniId) + '_' + String(episodeId);
-    }
-
-    function isEpisodeUnlocked(miniId, episodeId) {
-      return localStorage.getItem(getEpisodeUnlockKey(miniId, episodeId)) === 'true';
-    }
-
-    function isMiniEpisodeLocked(mini, idx, ep) {
-      // Ronda 28: sin sistema mini ni monedas; ningún episodio se bloquea.
-      return false;
-    }
-
-    function getEpisodeUnlockCost(ep) {
-      const configuredCost = Number(ep && ep.unlockCost);
-      return Number.isFinite(configuredCost) && configuredCost > 0 ? Math.floor(configuredCost) : 10;
-    }
-
-    function openCoinUnlockModal(miniId, episodeIdx) {
-      const mini = seriesDatabase[miniId];
-      const ep = mini && mini.episodes ? mini.episodes[episodeIdx] : null;
-      if (!mini || !ep) return;
-      _pendingCoinUnlock = { miniId, episodeIdx, episodeId: ep.id || episodeIdx + 1 };
-      const titleEl = document.getElementById('coinUnlockTitle');
-      const numberEl = document.getElementById('coinUnlockEpisode');
-      const costEl = document.getElementById('coinUnlockCost');
-      if (titleEl) titleEl.textContent = getLocalizedMiniTitle(mini);
-      if (numberEl) numberEl.textContent = 'Episodio ' + (episodeIdx + 1);
-      if (costEl) costEl.textContent = getEpisodeUnlockCost(ep);
-      updateCoinUI();
-      const modal = document.getElementById('coinUnlockModal');
-      if (modal) {
-        modal.classList.add('active');
-        modal.setAttribute('aria-hidden', 'false');
-      }
-    }
-
-    function closeCoinUnlockModal(fromCancel) {
-      const modal = document.getElementById('coinUnlockModal');
-      if (modal) {
-        modal.classList.remove('active');
-        modal.setAttribute('aria-hidden', 'true');
-      }
-      const _wasFromDetail = _coinUnlockFromDetail;
-      _coinUnlockFromDetail = false;
-      _pendingCoinUnlock = null;
-      // Cancelación manual: si no hay video reproduciéndose, cerrar también el mini-player.
-      // Ronda 11: si el modal se abrió desde el detalle, el detalle sigue
-      // abierto detrás: no cerrar el reproductor (no hay nada que cerrar).
-      if (fromCancel && !_wasFromDetail) {
-        const vid = document.getElementById('miniPlayerVideo');
-        const isPlaying = vid && !vid.paused && vid.currentTime > 0 && !vid.ended;
-        if (!isPlaying) closeMiniPlayer();
-      }
-    }
-
-    async function unlockPendingEpisode() {
-      if (!_pendingCoinUnlock || unlockPendingEpisode._busy) return;
-      unlockPendingEpisode._busy = true;
-      try {
-        const pending = _pendingCoinUnlock;
-        const mini = seriesDatabase[pending.miniId];
-        const ep = mini && mini.episodes ? mini.episodes[pending.episodeIdx] : null;
-        if (!mini || !ep) {
-          closeCoinUnlockModal();
-          return;
-        }
-        const cost = getEpisodeUnlockCost(ep);
-        const result = await spendCoins(cost, `Episodio ${pending.episodeIdx + 1} desbloqueado`);
-        if (!result.ok && result.reason === 'syncing') {
-          showSettingsMessage('Espera un momento: estamos sincronizando tus monedas.');
-          return;
-        }
-        if (!result.ok && result.reason === 'insufficient') {
-          showSettingsMessage('Necesitas ' + cost + ' monedas. Reclama tu recompensa diaria.');
-          return;
-        }
-        if (!result.ok) {
-          showSettingsMessage('No se pudo desbloquear el episodio. Inténtalo de nuevo.');
-          return;
-        }
-        localStorage.setItem(getEpisodeUnlockKey(pending.miniId, pending.episodeId), 'true');
-        // Ronda 6 (A7): el desbloqueo también vive en Firebase para que
-        // sobreviva al cierre de sesión y a otros dispositivos.
-        try {
-          if (currentFirebaseUser && currentFirebaseUser.uid) {
-            await database.ref('users/' + currentFirebaseUser.uid + '/unlockedEpisodes/' + pending.miniId + '_' + pending.episodeId).set(true);
-          }
-        } catch (e) { console.error('No se pudo guardar el desbloqueo en la nube:', e); }
-        closeCoinUnlockModal();
-        if (_miniPlayerMini && _miniPlayerMini.id === pending.miniId) {
-          _renderMiniSheetBody();
-          _playMiniEp(pending.episodeIdx, pending.startTime || 0);
-        }
-        showSettingsMessage('Episodio desbloqueado por ' + cost + ' monedas');
-      } finally {
-        unlockPendingEpisode._busy = false;
-      }
-    }
-
     function _renderMiniEpsList() {
       if (!_miniPlayerMini) return;
 
@@ -17536,17 +16787,10 @@
       const gridItems = visibleEps.map((ep, localIdx) => {
         const globalIdx = range.start + localIdx;
         const isPlaying = globalIdx === _miniPlayerEpIdx;
-        const isLocked  = isMiniEpisodeLocked(_miniPlayerMini, globalIdx, ep);
-        const cls = ['mini-ep-box', isPlaying ? 'ep-playing' : '', isLocked ? 'ep-locked' : ''].filter(Boolean).join(' ');
-        const icon = isPlaying
-          ? '<i class="fas fa-chart-bar mini-ep-box-icon"></i>'
-          : isLocked
-            ? `<span class="mini-ep-lock-meta"><i class="fas fa-lock mini-ep-box-icon"></i><small>${getEpisodeUnlockCost(ep)}</small></span>`
-            : '';
+        const cls = ['mini-ep-box', isPlaying ? 'ep-playing' : ''].filter(Boolean).join(' ');
+        const icon = isPlaying ? '<i class="fas fa-chart-bar mini-ep-box-icon"></i>' : '';
         const safeMiniId = String(_miniPlayerMini.id).replace(/\\/g, '\\\\').replace(/'/g, "\\'");
-        const onclick = isLocked
-          ? `onclick="openCoinUnlockModal('${safeMiniId}', ${globalIdx})"`
-          : `onclick="_playMiniEp(${globalIdx}); _closeMiniEpsSheet();"`;
+        const onclick = `onclick="_playMiniEp(${globalIdx}); _closeMiniEpsSheet();"`;
         return `<div class="${cls}" ${onclick}>${globalIdx + 1}${icon}</div>`;
       }).join('');
 
@@ -17571,7 +16815,6 @@
         ayuda:          'settingsSubAyuda',
         subtitulos:     'settingsSubSubtitulos',
         series:          'settingsSubSeries',
-        monedas:        'settingsSubMonedas',
       };
       const id = idMap[name];
       if (!id) return;
@@ -17604,7 +16847,6 @@
         ayuda:          'settingsSubAyuda',
         subtitulos:     'settingsSubSubtitulos',
         series:          'settingsSubSeries',
-        monedas:        'settingsSubMonedas',
       };
       const id = idMap[name];
       if (!id) return;
