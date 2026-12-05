@@ -9486,6 +9486,9 @@
         let arr = JSON.parse(localStorage.getItem(_notifyKey()) || '[]');
         arr = on ? Array.from(new Set(arr.concat(seriesId))) : arr.filter(x => x !== seriesId);
         localStorage.setItem(_notifyKey(), JSON.stringify(arr));
+        if (on && 'Notification' in window && Notification.permission === 'default') {
+          try { Notification.requestPermission(); } catch (e) {}
+        }
       } catch (e) {}
     }
     // Ronda 68: el aviso se cumple de verdad. Cuando el título ya se puede
