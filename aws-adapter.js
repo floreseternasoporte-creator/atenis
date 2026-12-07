@@ -200,6 +200,8 @@
         if (rest[2] === 'myList') return getKind('myList');
         return getKind('profiles').then(function (d) { return walk(d, rest.slice(1)); });
       }
+      if (rest[0] === 'watchProgress') return getKind('history').then(function (d) { return walk(d || {}, rest.slice(1)); });
+      if (rest[0] === 'watchProgressDeletedAt') return getKind('history').then(function (d) { return walk(d || {}, ['deletedAt'].concat(rest.slice(1))); });
       return getKind('settings').then(function (d) { return walk(d || {}, rest); });
     }
     return Promise.resolve(null);
@@ -241,6 +243,18 @@
           var base = d || {};
           if (rest.length === 1) return putKind('profiles', value);
           return putKind('profiles', setWalk(base, rest.slice(1), value));
+        });
+      }
+      if (rest[0] === 'watchProgress') {
+        return getKind('history').then(function (d) {
+          var base = d || {};
+          if (rest.length === 1) return putKind('history', value);
+          return putKind('history', setWalk(base, rest.slice(1), value));
+        });
+      }
+      if (rest[0] === 'watchProgressDeletedAt') {
+        return getKind('history').then(function (d) {
+          return putKind('history', setWalk(d || {}, ['deletedAt'].concat(rest.slice(1)), value));
         });
       }
       return getKind('settings').then(function (d) { return putKind('settings', setWalk(d || {}, rest, value)); });

@@ -7239,7 +7239,7 @@
   </nav>
 
   <!-- Firebase SDKs -->
-  <script src="aws-adapter.js?v=3"></script>
+  <script src="aws-adapter.js?v=4"></script>
   <script src="catalog.js"></script>
   <script src="storage-config.js?v=3"></script>
 
@@ -9717,17 +9717,19 @@
       }
       
       writeAtenisHistory(history);
-      // Ronda 14 F3: replicar el progreso en Firebase (con debounce) para
-      // retomarlo en otro dispositivo. Nunca rompe el guardado local.
+      // R131: replicar el progreso en DynamoDB, kind 'history' (con
+      // debounce) para retomarlo en otro dispositivo. Nunca rompe el
+      // guardado local.
       queueWatchProgressSync(historyItem);
     }
 
-    // ── Ronda 14 F3: progreso sincronizado entre dispositivos ─────────────
+    // ── Ronda 14 F3 / R131: progreso sincronizado entre dispositivos ───────
     // El historial local (atenis_history) sigue siendo la única fuente de
-    // verdad en el dispositivo; además se replica en Firebase bajo
-    // users/{uid}/watchProgress/{seriesId}/{episodeId} para retomarlo en
-    // otro dispositivo. Si Firebase no está disponible o no hay sesión,
-    // todo sigue funcionando solo en local, sin errores visibles.
+    // verdad en el dispositivo; además se replica en DynamoDB (kind
+    // 'history') bajo users/{uid}/watchProgress/{seriesId}/{episodeId}
+    // para retomarlo en otro dispositivo y que quede registro en la base
+    // de datos. Si AWS no está disponible o no hay sesión, todo sigue
+    // funcionando solo en local, sin errores visibles.
     const WATCH_SYNC_DEBOUNCE_MS = 10000; // como mucho 1 escritura cada 10 s
     const WATCH_SYNC_RESTORE_MIN_MS = 5 * 60 * 1000; // relectura cada 5 min
     let _watchSyncPending = null;   // último item local pendiente de subir
@@ -9738,7 +9740,7 @@
     // (global, clearHistory) y _watchSyncDeletedSeriesAt (por serie,
     // removeHistoryItem) guardan en sesión el instante del borrado: aunque
     // el remove() remoto falle, el restore de esta sesión no reimporta el
-    // progreso borrado. El mismo instante se escribe en Firebase bajo
+    // progreso borrado. El mismo instante se escribe en la nube bajo
     // users/{uid}/watchProgressDeletedAt para otros dispositivos/sesiones.
     let _watchSyncDeletedAt = 0;
     let _watchSyncDeletedSeriesAt = {};
@@ -9870,11 +9872,28 @@
           database.ref('users/' + _atenisCurrentUid() + '/watchProgress').once('value'),
           'watchProgress', 8000);
         if (!snap) return false;
-        const remote = snap.val();
+        let remote = snap.val();
+        let _migratedLegacy = false;
+        if (!remote || typeof remote !== 'object' || !Object.keys(remote).length) {
+          // Migración R131: el progreso viejo vivía dentro del documento
+          // settings; si el kind 'history' está vacío, se importa de ahí.
+          try {
+            const _oldSnap = await withFirebaseTimeout(
+              database.ref('users/' + _atenisCurrentUid()).once('value'),
+              'watchProgressLegacy', 8000);
+            const _old = _oldSnap && _oldSnap.val();
+            if (_old && _old.watchProgress && typeof _old.watchProgress === 'object'
+                && Object.keys(_old.watchProgress).length) {
+              remote = _old.watchProgress;
+              _migratedLegacy = true;
+            }
+          } catch (e) { /* sin progreso viejo: nada que migrar */ }
+        }
         if (!remote || typeof remote !== 'object') return false;
         const history = readAtenisHistory();
         let changed = false;
         Object.keys(remote).forEach(seriesId => {
+          if (seriesId === 'deletedAt') return;
           const eps = remote[seriesId];
           if (!eps || typeof eps !== 'object') return;
           // Episodio remoto más nuevo de la serie.
@@ -9919,6 +9938,9 @@
         if (changed) {
           if (history.length > 50) history.splice(0, history.length - 50);
           writeAtenisHistory(history);
+        }
+        if (_migratedLegacy && changed) {
+          try { database.ref('users/' + _atenisCurrentUid() + '/watchProgress').set(remote); } catch (e) {}
         }
         return changed;
       } catch (err) {
@@ -12912,6 +12934,8 @@
       videoElement.addEventListener('pause', hideBufferingSpinner);
       // Ronda 14 F3: al pausar, subir el progreso pendiente sin esperar al debounce.
       videoElement.addEventListener('pause', () => { try { flushWatchProgressSync(); } catch (e) {} });
+      document.addEventListener('visibilitychange', () => { if (document.hidden) { try { flushWatchProgressSync(); } catch (e) {} } });
+      window.addEventListener('pagehide', () => { try { flushWatchProgressSync(); } catch (e) {} });
       videoElement.addEventListener('ended', hideBufferingSpinner);
       videoElement.addEventListener('error', hideBufferingSpinner);
     }
