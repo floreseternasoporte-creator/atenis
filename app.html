@@ -10582,7 +10582,7 @@
         const bg      = document.getElementById('featuredHeroBg');
         const content = document.getElementById('featuredHeroContent');
         const prog    = document.getElementById('featuredHeroProgress');
-        const isLocked = item.isLocked && !isMovieAvailable(item);
+        const isLocked = item.isLocked && _hasFutureAvailability(item);
 
         if (animate) {
           bg.classList.add('fading');
@@ -11360,12 +11360,11 @@
 
       calendarEmpty.classList.add('hidden');
 
-      const myList = readMyListStorage();
       upcomingItems.forEach(series => {
         const _sched = (series.releaseDate && !isMovieAvailable(series)) ? null : nextScheduledEpisode(series);
         const releaseDate = formatReleaseDate(_sched ? _sched.ep.releaseDate : series.releaseDate);
         const calendarItem = document.createElement('div');
-        const alreadyNotified = myList.some(item => item.id === series.id);
+        const alreadyNotified = isReleaseNotified(series.id);
         calendarItem.className = 'history-item upcoming-card';
         const _upTitle = series.spanishTitle || series.title || '';
         calendarItem.innerHTML = `
@@ -11379,7 +11378,7 @@
             <p class="upcoming-description">${escapeHtml(series.descriptionEs || series.description || '')}</p>
             <button class="upcoming-notify-btn ${alreadyNotified ? 'notified' : ''}">
               <i class="fas ${alreadyNotified ? 'fa-check' : 'fa-bell'}"></i>
-              <span>${alreadyNotified ? 'En mi lista' : 'Avísame'}</span>
+              <span>${alreadyNotified ? 'Aviso puesto' : 'Avísame'}</span>
             </button>
           </div>
         `;
@@ -11436,6 +11435,7 @@
     }
 
     function notifyUpcomingRelease(seriesId, button) {
+      if (!_hasFutureAvailability(seriesDatabase[seriesId])) return;
       const on = !isReleaseNotified(seriesId);
       setReleaseNotified(seriesId, on);
       button.classList.toggle('notified', on);
@@ -11539,6 +11539,11 @@
     }
     function showEpisodeLockedMessage(ep) {
       showSettingsMessage('Disponible el ' + formatReleaseDate(ep && ep.releaseDate));
+    }
+    function _hasFutureAvailability(series) {
+      if (!series) return false;
+      if (series.releaseDate && !isMovieAvailable(series)) return true;
+      return !!nextScheduledEpisode(series);
     }
     function isMovieLive() { return false; }
     function updateReleaseIndicators() { }
@@ -12062,45 +12067,43 @@
       const series = seriesDatabase[_detailSeriesId];
       const playBtn = document.getElementById('detailPlayBtn');
       const notifyBtn = document.getElementById('detailNotifyBtn');
-      const locked = !!(series && series.releaseDate && !isMovieAvailable(series));
-      if (locked) {
-        label.textContent = series.releaseDate ? ('Disponible el ' + formatReleaseDate(series.releaseDate)) : 'Próximamente';
-        if (playBtn) playBtn.classList.add('detail-play-locked');
-        if (notifyBtn) {
-          notifyBtn.style.display = '';
+      const setNotify = (show) => {
+        if (!notifyBtn) return;
+        notifyBtn.style.display = show ? '' : 'none';
+        if (show) {
           const inList = isReleaseNotified(_detailSeriesId);
           notifyBtn.innerHTML = inList ? '<i class="fas fa-check"></i><span>Aviso puesto</span>' : '<i class="fas fa-bell"></i><span>Avísame</span>';
         }
+      };
+      if (!series) { if (playBtn) playBtn.classList.add('detail-play-locked'); setNotify(false); return; }
+      const locked = !!(series.releaseDate && !isMovieAvailable(series));
+      if (locked) {
+        label.textContent = 'Disponible el ' + formatReleaseDate(series.releaseDate);
+        if (playBtn) playBtn.classList.add('detail-play-locked');
+        setNotify(true);
         return;
       }
       if (playBtn) playBtn.classList.remove('detail-play-locked');
-      if (notifyBtn) notifyBtn.style.display = 'none';
-      if (!series || !(series.episodes || []).length) {
-        label.textContent = (series && series.releaseDate && !isMovieAvailable(series)) ? ('Disponible el ' + formatReleaseDate(series.releaseDate)) : 'Próximamente';
-        if (notifyBtn) {
-          notifyBtn.style.display = '';
-          const inList2 = isReleaseNotified(_detailSeriesId);
-          notifyBtn.innerHTML = inList2 ? '<i class="fas fa-check"></i><span>Aviso puesto</span>' : '<i class="fas fa-bell"></i><span>Avísame</span>';
-        }
+      if (firstPlayableEpisodeIdx(series) >= 0) {
+        setNotify(false);
+        const history = readDetailHistory();
+        const item = history.find(h => h.seriesId === _detailSeriesId);
+        const target = _resumeTargetFor(series, item);
+        label.textContent = target.hasProgress
+          ? (currentLanguage === 'en' ? 'Continue' : 'Continuar')
+          : (currentLanguage === 'en' ? 'Watch now' : 'Ver ahora');
         return;
       }
-      if (firstPlayableEpisodeIdx(series) < 0) {
-        const _sched = nextScheduledEpisode(series);
-        label.textContent = _sched ? ('Disponible el ' + formatReleaseDate(_sched.ep.releaseDate)) : 'Próximamente';
+      const _sched = nextScheduledEpisode(series);
+      if (_sched) {
+        label.textContent = 'Disponible el ' + formatReleaseDate(_sched.ep.releaseDate);
         if (playBtn) playBtn.classList.add('detail-play-locked');
-        if (notifyBtn) {
-          notifyBtn.style.display = '';
-          const inList3 = isReleaseNotified(_detailSeriesId);
-          notifyBtn.innerHTML = inList3 ? '<i class="fas fa-check"></i><span>Aviso puesto</span>' : '<i class="fas fa-bell"></i><span>Avísame</span>';
-        }
+        setNotify(true);
         return;
       }
-      const history = readDetailHistory();
-      const item = history.find(h => h.seriesId === _detailSeriesId);
-      const target = _resumeTargetFor(series, item);
-      label.textContent = target.hasProgress
-        ? (currentLanguage === 'en' ? 'Continue' : 'Continuar')
-        : (currentLanguage === 'en' ? 'Watch now' : 'Ver ahora');
+      label.textContent = t('no_episodes');
+      if (playBtn) playBtn.classList.add('detail-play-locked');
+      setNotify(false);
     }
     function notifyDetailRelease() {
       if (!_detailSeriesId) return;
