@@ -2681,7 +2681,7 @@ body { font-family: var(--am-font) !important; }
 .search-recent-item:active { background: #F0F2F2 !important; }
 
 /* --- Ronda 12 (F2): botón Compartir en el detalle (igual que Mi Lista) --- */
-.detail-share-btn { border-radius: 8px !important; padding: 13px 18px !important; min-height: 48px !important; cursor: pointer !important; background: #F0F2F2 !important; color: #0F1111 !important; border: 1px solid #D5D9D9 !important; font-size: 14px !important; font-weight: 600 !important; display: flex !important; align-items: center !important; gap: 8px !important; white-space: nowrap !important; }
+.detail-share-btn { border-radius: 8px !important; padding: 13px 18px !important; min-height: 48px !important; cursor: pointer !important; background: #F0F2F2 !important; color: #0F1111 !important; border: 1px solid #D5D9D9 !important; font-size: 14px !important; font-weight: 600 !important; display: flex; align-items: center !important; gap: 8px !important; white-space: nowrap !important; }
 .detail-share-btn:active { transform: scale(0.98) !important; }
 /* El tercer botón estrecha la fila: que "Mi Lista" no se parta en dos líneas. */
 .detail-list-btn { white-space: nowrap !important; }
@@ -3231,7 +3231,7 @@ body.settings-open .bottom-nav { display: flex !important; }
   background: transparent !important; border: 0 !important; color: #0F1111 !important;
   padding: 10px 6px !important; min-height: 0 !important; font-size: 10px !important;
   font-weight: 700 !important; letter-spacing: .08em !important; text-transform: uppercase !important;
-  display: flex !important; align-items: center !important;
+  display: flex; align-items: center !important;
 }
 .detail-list-btn i, .detail-share-btn i { font-size: 22px !important; }
 .detail-share-btn span, .detail-list-btn span { display: block !important; }
