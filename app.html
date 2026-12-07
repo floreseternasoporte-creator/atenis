@@ -10582,7 +10582,7 @@
         const bg      = document.getElementById('featuredHeroBg');
         const content = document.getElementById('featuredHeroContent');
         const prog    = document.getElementById('featuredHeroProgress');
-        const isLocked = item.isLocked && _hasFutureAvailability(item);
+        const isLocked = _hasFutureAvailability(item);
 
         if (animate) {
           bg.classList.add('fading');
@@ -10611,18 +10611,20 @@
             playBtn.innerHTML = '<i class="fas fa-bell"></i> Avísame';
             playBtn.style.cssText = '';
             playBtn.onclick = () => notifyUpcomingRelease(item.id, playBtn);
-          } else {
+          } else if (firstPlayableEpisodeIdx(item) >= 0) {
             // Ronda 16: Reproducir reproduce/reanuda; Más info abre el detalle.
             const _hItem = readAtenisHistory().find(h => h.seriesId === item.id);
             const _target = _resumeTargetFor(item, _hItem);
             playBtn.innerHTML = _target.hasProgress ? '<i class="fas fa-play"></i> Continuar' : '<i class="fas fa-play"></i> Reproducir';
             playBtn.style.cssText = '';
             playBtn.onclick = () => {
-              const eps = item.episodes || [];
-              if (!eps.length) { showSeriesDetail(item.id); return; }
               if (typeof requirePinForSeries === 'function') requirePinForSeries(item, () => resumeSeriesFromHistory(item.id));
               else resumeSeriesFromHistory(item.id);
             };
+          } else {
+            playBtn.innerHTML = '<i class="fas fa-info-circle"></i> Ver detalle';
+            playBtn.style.cssText = '';
+            playBtn.onclick = () => showSeriesDetail(item.id);
           }
           document.getElementById('featuredHeroInfo').onclick = () => showSeriesDetail(item.id);
           const listBtn = document.getElementById('featuredHeroList');
@@ -10683,7 +10685,7 @@
         document.getElementById('featuredHero').style.display = '';
 
         // Disponibles primero
-        const availIdx = heroItems.findIndex(s => !s.isLocked || isMovieAvailable(s));
+        const availIdx = heroItems.findIndex(s => firstPlayableEpisodeIdx(s) >= 0);
         if (availIdx > 0) heroItems.unshift(...heroItems.splice(availIdx, 1));
 
         // Construir dots
