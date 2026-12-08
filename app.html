@@ -7230,7 +7230,7 @@
   </nav>
 
   <!-- Firebase SDKs -->
-  <script src="aws-adapter.js?v=4"></script>
+  <script src="aws-adapter.js?v=5"></script>
   <script src="catalog.js"></script>
   <script src="storage-config.js?v=3"></script>
 
@@ -8301,7 +8301,7 @@
       if (!currentSeries) return;
 
       const myList = readMyListStorage();
-      const index = myList.findIndex(item => item.id === currentSeries.id);
+      const index = myList.findIndex(item => item.id === String(currentSeries.id));
 
       // Crear notificación DeepSeek
       const notification = document.createElement('div');
@@ -8624,7 +8624,7 @@
       try { sessionStorage.setItem('atenis_profile_chosen', '1'); } catch (e) {}
       _applyActiveProfileName();
       hideProfileSelector();
-      _myListRestoreAt = 0;
+      restoreMyListFromFirebase(true).catch(() => {});
       try { renderCatalogSections(); } catch (e) {}
       try { refreshMyListViews(); } catch (e) {}
     }
@@ -9312,62 +9312,137 @@
       });
     }
 
-    function readMyListStorage() {
+    const _myListSyncByKey = new Map();
+    const _myListSessionCache = new Map();
+
+    function _myListRead(key, fallback) {
       try {
-        const value = JSON.parse(localStorage.getItem(_myListKey()) || '[]');
-        return Array.isArray(value) ? value : [];
-      } catch (error) {
-        console.warn('Mi lista tenía datos inválidos; se restauró una lista vacía.', error);
-        return [];
-      }
+        const raw = localStorage.getItem(key);
+        if (raw !== null) return JSON.parse(raw);
+      } catch (e) {}
+      return _myListSessionCache.get(key) ?? fallback;
+    }
+
+    function _myListWrite(key, value) {
+      _myListSessionCache.set(key, value);
+      try { localStorage.setItem(key, JSON.stringify(value)); } catch (e) {}
+    }
+
+    function _myListEntries(value) {
+      if (!Array.isArray(value) && (!value || typeof value !== 'object')) return [];
+      return Object.values(value).filter(item => item && item.id != null).map(item => ({...item, id: String(item.id)}));
+    }
+
+    function readMyListStorage() {
+      return _myListEntries(_myListRead(_myListKey(), []));
     }
 
     function writeMyListStorage(items) {
-      try { localStorage.setItem(_myListKey(), JSON.stringify(items)); } catch (e) {}
-      window.dispatchEvent(new CustomEvent('atenis:my-list-changed', { detail: items }));
-      _syncMyListToFirebase(items);
-    }
-    // Ronda 16: Mi Lista también vive en Firebase (users/{uid}/myList),
-    // como el progreso, para no perderla al cambiar de teléfono.
-    let _myListSyncTimer = null;
-    let _myListRestoreAt = 0;
-    function _syncMyListToFirebase(items) {
-      try {
-        const uid = _atenisCurrentUid();
-        if (!uid || !firebaseReady || !database) return;
-        clearTimeout(_myListSyncTimer);
-        const payload = (items || []).map(it => ({ id: String(it.id), addedAt: it.addedAt || new Date().toISOString() }));
-        _myListSyncTimer = setTimeout(() => {
-          database.ref(_myListFirebasePath(uid)).set(payload).catch(() => {});
-        }, 800);
-      } catch (e) {}
-    }
-    async function restoreMyListFromFirebase() {
-      try {
-        const uid = _atenisCurrentUid();
-        if (!uid || !firebaseReady || !database) return false;
-        if (Date.now() - _myListRestoreAt < 300000) return false;
-        _myListRestoreAt = Date.now();
-        const snap = await database.ref(_myListFirebasePath(uid)).once('value');
-        const remote = snap && snap.val();
-        if (!Array.isArray(remote) || !remote.length) return false;
-        const local = readMyListStorage();
-        const byId = new Map(local.map(it => [String(it.id), it]));
+      const key = _myListKey();
+      const uid = _atenisCurrentUid();
+      const previous = new Map(readMyListStorage().map(item => [item.id, item]));
+      const next = new Map(_myListEntries(items).map(item => [item.id, item]));
+      if (uid) {
+        const pending = new Map(_myListEntries(_myListRead(key + ':pending', [])).map(op => [op.id, op]));
+        const stamp = Math.max(Date.now(), Number(_myListRead(key + ':clock', 0)) + 1);
         let changed = false;
-        remote.forEach(it => {
-          if (!it || it.id == null) return;
-          const id = String(it.id);
-          if (!byId.has(id)) { byId.set(id, { id, addedAt: it.addedAt || new Date().toISOString(), seriesSnapshot: seriesDatabase[id] || null }); changed = true; }
+        next.forEach((item, id) => {
+          if (!previous.has(id)) { pending.set(id, { id, addedAt: item.addedAt, updatedAt: stamp }); changed = true; }
+        });
+        previous.forEach((item, id) => {
+          if (!next.has(id)) { pending.set(id, { id, removed: true, updatedAt: stamp }); changed = true; }
         });
         if (changed) {
-          const merged = Array.from(byId.values());
-          try { localStorage.setItem(_myListKey(), JSON.stringify(merged)); } catch (e) {}
-          refreshMyListViews();
-          return true;
+          _myListWrite(key + ':clock', stamp);
+          _myListWrite(key + ':pending', Array.from(pending.values()));
         }
-        return false;
-      } catch (e) { return false; }
+      }
+      _myListWrite(key, Array.from(next.values()));
+      window.dispatchEvent(new CustomEvent('atenis:my-list-changed', { detail: Array.from(next.values()) }));
+      restoreMyListFromFirebase(true).catch(() => {});
     }
+
+    function _mergeMyListChanges(entries, changes) {
+      const byId = new Map(entries.map(entry => [entry.id, entry]));
+      changes.forEach(change => {
+        const prev = byId.get(change.id);
+        const priorTime = Number(prev?.updatedAt) || Date.parse(prev?.addedAt) || 0;
+        const nextTime = Number(change.updatedAt) || Date.parse(change.addedAt) || 0;
+        if (!prev || nextTime > priorTime || (nextTime === priorTime && change.removed)) byId.set(change.id, change);
+      });
+      return Array.from(byId.values());
+    }
+
+    async function restoreMyListFromFirebase(force = false) {
+      const uid = _atenisCurrentUid();
+      if (!uid || !firebaseReady || !database) return false;
+      const key = _myListKey();
+      const pendingKey = key + ':pending';
+      const path = _myListFirebasePath(uid);
+      let state = _myListSyncByKey.get(key);
+      if (!state) {
+        state = { busy: false, retry: false, last: 0 };
+        _myListSyncByKey.set(key, state);
+      }
+      if (state.busy) {
+        if (force) state.retry = true;
+        return false;
+      }
+      if (!force && state.last && Date.now() - state.last < 30000) return false;
+      state.busy = true;
+      state.last = Date.now();
+      try {
+        const ref = database.ref(path);
+        const snap = await ref.once('value');
+        if (_atenisCurrentUid() !== uid) return false;
+        const remote = snap && snap.val();
+        const original = _myListEntries(remote?.version === 2 ? remote.entries : remote);
+        const local = _myListEntries(_myListRead(key, []));
+        const changes = _myListEntries(_myListRead(pendingKey, []));
+        // La lista local solo es semilla si aún no hay una copia remota;
+        // después, solo los cambios intencionales se aplican sobre la nube.
+        const initial = remote == null ? local.map(({id, addedAt}) => ({id, addedAt})) : original;
+        const merged = _mergeMyListChanges(initial, changes);
+        if (changes.length || (remote == null && merged.length)) {
+          await ref.set({ version: 2, entries: merged });
+          if (_atenisCurrentUid() !== uid) return false;
+          const sent = new Map(changes.map(op => [op.id, op.updatedAt]));
+          const remaining = _myListEntries(_myListRead(pendingKey, [])).filter(op => sent.get(op.id) !== op.updatedAt);
+          _myListWrite(pendingKey, remaining);
+        }
+        // Conserva un toque posterior mientras esperaba la red.
+        const remaining = _myListEntries(_myListRead(pendingKey, []));
+        const visible = _mergeMyListChanges(merged, remaining).filter(item => !item.removed);
+        const currentLocal = _myListEntries(_myListRead(key, []));
+        const localById = new Map(currentLocal.map(item => [item.id, item]));
+        const next = visible.map(({ id, addedAt }) => ({ id, addedAt, seriesSnapshot: localById.get(id)?.seriesSnapshot || seriesDatabase[id] || null }));
+        const greatest = merged.reduce((last, item) => Math.max(last, Number(item.updatedAt) || Date.parse(item.addedAt) || 0), 0);
+        if (greatest > Number(_myListRead(key + ':clock', 0))) _myListWrite(key + ':clock', greatest);
+        if (JSON.stringify(currentLocal) === JSON.stringify(next)) return false;
+        _myListWrite(key, next);
+        if (_myListKey() === key) {
+          refreshMyListViews();
+          updateMiniSaveButton();
+          updateDetailListButton();
+          _refreshMiniEndListBtn();
+        }
+        return true;
+      } catch (e) {
+        // El diario persiste si falla la red y se reintenta al volver a la app.
+        return false;
+      } finally {
+        state.busy = false;
+        if (state.retry) {
+          state.retry = false;
+          if (_atenisCurrentUid() === uid && _myListKey() === key) restoreMyListFromFirebase(true).catch(() => {});
+        }
+      }
+    }
+
+    window.addEventListener('online', () => { restoreMyListFromFirebase(true).catch(() => {}); });
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible') restoreMyListFromFirebase(true).catch(() => {});
+    });
 
     function getMyListItems() {
       return readMyListStorage()
@@ -9408,6 +9483,7 @@
       document.querySelectorAll('.bottom-nav button').forEach(btn => btn.classList.remove('active'));
       document.getElementById('navMyList')?.classList.add('active');
       renderMyListSection();
+      restoreMyListFromFirebase(true).catch(() => {});
     }
 
     function closeMyListSection() {

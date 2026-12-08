@@ -133,11 +133,13 @@
     signOut: function () { writeSession(null); emitAuth(); return Promise.resolve(); }
   };
 
-  function apiFetch(path, opts) {
+  function apiFetch(path, opts, expectedUid) {
     opts = opts || {};
     var u = sessionUser(readSession());
+    if (expectedUid && (!u || u.uid !== expectedUid)) return Promise.reject(new Error('Cambió la sesión'));
     var tokenP = u ? u.getIdToken() : Promise.resolve('');
     return tokenP.then(function (token) {
+      if (expectedUid && b64urlJson(String(token).split('.')[1] || '').sub !== expectedUid) throw new Error('Cambió la sesión');
       var headers = Object.assign({ 'content-type': 'application/json' }, opts.headers || {});
       if (token) headers.authorization = 'Bearer ' + token;
       return fetch(AWS_CFG.apiUrl + path, Object.assign({}, opts, { headers: headers }));
@@ -165,6 +167,49 @@
   }
   function getKind(kind) { return apiFetch('/me/' + kind).catch(function () { return null; }); }
   function putKind(kind, data) { return apiFetch('/me/' + kind, { method: 'PUT', body: JSON.stringify(data) }); }
+  // El registro AWS anterior era compartido: se conserva para Principal.
+  // Desde v2 cada perfil tiene su lista dentro de ese mismo registro.
+  var myListWrites = new Map();
+  function readMyListEnvelope(raw) {
+    if (raw && raw.version === 2 && raw.lists && typeof raw.lists === 'object') return raw.lists;
+    return raw == null ? {} : { main: raw };
+  }
+  function readProfileMyList(uid, slot) {
+    return apiFetch('/me/myList', {}, uid).then(function (raw) {
+      var lists = readMyListEnvelope(raw);
+      return Object.prototype.hasOwnProperty.call(lists, slot) ? lists[slot] : null;
+    });
+  }
+  function writeProfileMyList(uid, slot, value) {
+    var previous = myListWrites.get(uid) || Promise.resolve();
+    var write = previous.catch(function () {}).then(function () {
+      return apiFetch('/me/myList', {}, uid).then(function (raw) {
+        var lists = Object.assign({}, readMyListEnvelope(raw));
+        var latest = lists[slot];
+        // Conserva los cambios que aparecieron desde la primera lectura de la app.
+        if (value && value.version === 2 && value.entries) {
+          var byId = new Map();
+          function collect(entries) {
+            Object.values(entries || {}).forEach(function (item) {
+              if (!item || item.id == null) return;
+              var prev = byId.get(String(item.id));
+              var prevAt = prev && (Number(prev.updatedAt) || Date.parse(prev.addedAt) || 0);
+              var nowAt = Number(item.updatedAt) || Date.parse(item.addedAt) || 0;
+              if (!prev || nowAt > prevAt || (nowAt === prevAt && item.removed)) byId.set(String(item.id), item);
+            });
+          }
+          collect(latest && latest.version === 2 ? latest.entries : latest);
+          collect(value.entries);
+          lists[slot] = { version: 2, entries: Array.from(byId.values()) };
+        } else {
+          lists[slot] = value;
+        }
+        return apiFetch('/me/myList', { method: 'PUT', body: JSON.stringify({ version: 2, lists: lists }) }, uid);
+      });
+    });
+    myListWrites.set(uid, write);
+    return write.finally(function () { if (myListWrites.get(uid) === write) myListWrites.delete(uid); });
+  }
   function walk(obj, parts) {
     var cur = obj;
     for (var i = 0; i < parts.length; i++) { if (cur == null) return null; cur = cur[parts[i]]; }
@@ -195,9 +240,9 @@
         });
       }
       if (rest[0] === 'subscription') return getKind('subscription').then(function (d) { return walk(d, rest.slice(1)); });
-      if (rest[0] === 'myList') return getKind('myList').then(function (d) { return walk(d, rest.slice(1)); });
+      if (rest[0] === 'myList') return readProfileMyList(parts[1], 'main').then(function (d) { return walk(d, rest.slice(1)); });
       if (rest[0] === 'profiles') {
-        if (rest[2] === 'myList') return getKind('myList');
+        if (rest[2] === 'myList') return readProfileMyList(parts[1], 'profile:' + rest[1]).then(function (d) { return walk(d, rest.slice(3)); });
         return getKind('profiles').then(function (d) { return walk(d, rest.slice(1)); });
       }
       if (rest[0] === 'watchProgress') return getKind('history').then(function (d) { return walk(d || {}, rest.slice(1)); });
@@ -237,7 +282,8 @@
         if (rest.length === 1) return putKind('subscription', value);
         return getKind('subscription').then(function (d) { return putKind('subscription', setWalk(d || {}, rest.slice(1), value)); });
       }
-      if (rest[0] === 'myList' || (rest[0] === 'profiles' && rest[2] === 'myList')) return putKind('myList', value);
+      if (rest[0] === 'myList') return writeProfileMyList(parts[1], 'main', value);
+      if (rest[0] === 'profiles' && rest[2] === 'myList') return writeProfileMyList(parts[1], 'profile:' + rest[1], value);
       if (rest[0] === 'profiles') {
         return getKind('profiles').then(function (d) {
           var base = d || {};
