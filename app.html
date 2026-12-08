@@ -6857,8 +6857,8 @@
     </div>
 
     <!-- Ronda 16: error de video con reintento -->
-    <div class="mini-next-overlay mini-error-overlay" id="miniErrorOverlay">
-      <div class="mini-next-label">Sin conexión</div>
+    <div class="mini-next-overlay mini-error-overlay" id="miniErrorOverlay" aria-label="Error de reproducción">
+      <div class="mini-next-label" id="miniErrorReason" role="status" aria-live="polite"></div>
       <div class="mini-next-title">No se pudo cargar el video</div>
       <button class="mini-next-btn" type="button" onclick="retryMiniPlayback()"><i class="fas fa-redo"></i> <span>Reintentar</span></button>
     </div>
@@ -11962,10 +11962,7 @@
       const player = document.getElementById('miniPlayer');
       const vid = document.getElementById('miniPlayerVideo');
       if (!player || !vid) return;
-      if (vid && _miniResumeSeekHandler) {
-        vid.removeEventListener('loadedmetadata', _miniResumeSeekHandler);
-        _miniResumeSeekHandler = null;
-      }
+      _disposeMiniPlayback(vid);
       _miniPlayerMini = series;
       _miniPlayerEpIdx = -1;
       _miniTrailerMode = true;
@@ -11988,9 +11985,7 @@
       vid.controls = false;
       vid.loop = false;
       vid.onended = function() { closeMiniPlayer(); };
-      vid.src = normalizeMediaUrl(series.trailer);
-      try { vid.load(); } catch (e) {}
-      const p = vid.play(); if (p) p.catch(() => {});
+      _startMiniPlayback(vid, series.trailer, 0);
       _enterLandscapePlayback();
       _showMiniControls();
     }
@@ -15438,10 +15433,8 @@
 
     let _miniPlayerMini = null;
     let _miniTrailerMode = false;
-    let _miniFallbackUrls = [];
-    let _miniFallbackIdx = 0;
+    let _miniRecovery = null;
     let _miniPlayerResumeTime = 0;
-    let _miniResumeSeekHandler = null;
     let _miniPlayerEpIdx = 0;
     let _miniProgressInterval = null;
     let _miniLastHistorySaveAt = 0;
@@ -15729,34 +15722,6 @@
         document.getElementById('miniPlayerEpsBtnLabel').textContent = t('see_info');
       }
 
-      // Ronda 15 C3: spinner de carga y aviso si el vídeo no carga (una sola vez).
-      const _miniVid = document.getElementById('miniPlayerVideo');
-      if (_miniVid && !_miniVid.dataset.r15VideoBound) {
-        _miniVid.dataset.r15VideoBound = 'true';
-        _miniVid.addEventListener('waiting', () => { if (_miniVid.readyState < 3) _setMiniSpinner(true); const d = document.getElementById('miniDubbedAudio'); if (d && _miniDubActive()) d.pause(); });
-        _miniVid.addEventListener('stalled', () => { if (_miniVid.readyState < 3) _setMiniSpinner(true); });
-        _miniVid.addEventListener('playing', () => { _setMiniSpinner(false); const d = document.getElementById('miniDubbedAudio'); if (d && _miniDubActive()) { d.currentTime = _miniVid.currentTime; d.play().catch(() => {}); } });
-        _miniVid.addEventListener('canplay', () => _setMiniSpinner(false));
-        _miniVid.addEventListener('timeupdate', () => { if (!_miniVid.paused && _miniVid.readyState >= 3) _setMiniSpinner(false); });
-        _miniVid.addEventListener('play', () => updateMiniPlayBtn());
-        _miniVid.addEventListener('pause', () => { _setMiniSpinner(false); updateMiniPlayBtn(); });
-        _miniVid.addEventListener('error', () => {
-          _setMiniSpinner(false);
-          const player = document.getElementById('miniPlayer');
-          if (!player || !player.classList.contains('active') || !_miniPlayerMini) return;
-          if (Array.isArray(_miniFallbackUrls) && _miniFallbackIdx + 1 < _miniFallbackUrls.length) {
-            _miniFallbackIdx++;
-            _miniVid.src = _miniFallbackUrls[_miniFallbackIdx];
-            _miniVid.load();
-            _setMiniSpinner(true);
-            const pp = _miniVid.play(); if (pp) pp.catch(() => _setMiniSpinner(false));
-            return;
-          }
-          document.getElementById('miniErrorOverlay')?.classList.add('visible');
-        });
-        document.addEventListener('visibilitychange', () => { if (document.hidden) _saveMiniProgressNow(); });
-        window.addEventListener('pagehide', () => _saveMiniProgressNow());
-      }
       _playMiniEp(_miniPlayerEpIdx, _miniPlayerResumeTime);
       _miniPlayerResumeTime = 0;
       _enterLandscapePlayback();
@@ -15775,11 +15740,8 @@
       if (player) player.classList.remove('active');
 
       const vid = document.getElementById('miniPlayerVideo');
-      if (vid && _miniResumeSeekHandler) {
-        vid.removeEventListener('loadedmetadata', _miniResumeSeekHandler);
-        _miniResumeSeekHandler = null;
-      }
       _saveMiniProgressNow();
+      _disposeMiniPlayback(vid);
       flushWatchProgressSync();
       _resetMiniZoom();
       if (vid) { vid.pause(); vid.removeAttribute('src'); vid.load(); }
@@ -15819,7 +15781,9 @@
 
       _miniPlayerEpIdx = idx;
       const ep = eps[idx];
-      _resetMiniMediaTracks(document.getElementById('miniPlayerVideo'));
+      const vid = document.getElementById('miniPlayerVideo');
+      _disposeMiniPlayback(vid);
+      _resetMiniMediaTracks(vid);
 
       const total = eps.length;
       document.getElementById('miniPlayerEpLabel').textContent =
@@ -15829,7 +15793,6 @@
       const _playerEpsBtnEl = document.getElementById('playerEpsBtn');
       if (_playerEpsBtnEl) _playerEpsBtnEl.style.display = total > 1 ? '' : 'none';
 
-      const vid = document.getElementById('miniPlayerVideo');
       let rawUrl = ep.videoUrl || '';
       try {
         const _st = readAtenisSettings() || {};
@@ -15838,33 +15801,7 @@
         }
       } catch (e) {}
       if (rawUrl) {
-        _miniFallbackUrls = (typeof getMediaPlaybackUrls === 'function') ? getMediaPlaybackUrls(rawUrl) : [rawUrl];
-        _miniFallbackIdx = 0;
-        document.getElementById('miniErrorOverlay')?.classList.remove('visible');
-        document.getElementById('miniEndOverlay')?.classList.remove('visible');
-        vid.src = _miniFallbackUrls[0] || rawUrl;
-        vid.load();
-        _setMiniSpinner(true); // Ronda 15 C3: mostrar hasta que empiece a reproducir
-        // Reanudar desde el punto guardado (Continuar Viendo): solo al abrir, no al cambiar de episodio
-        if (_miniResumeSeekHandler) {
-          vid.removeEventListener('loadedmetadata', _miniResumeSeekHandler);
-          _miniResumeSeekHandler = null;
-        }
-        const resumeAt = Number(startTime);
-        if (Number.isFinite(resumeAt) && resumeAt > 0) {
-          _miniResumeSeekHandler = () => {
-            try {
-              if (Number.isFinite(vid.duration) && resumeAt < vid.duration) vid.currentTime = resumeAt;
-            } catch (e) {}
-            if (_miniResumeSeekHandler) {
-              vid.removeEventListener('loadedmetadata', _miniResumeSeekHandler);
-              _miniResumeSeekHandler = null;
-            }
-          };
-          vid.addEventListener('loadedmetadata', _miniResumeSeekHandler);
-        }
-        const p = vid.play();
-        if (p) p.catch(() => { _setMiniSpinner(false); }); // Ronda 15 C3: sin spinner infinito si play() falla
+        _startMiniPlayback(vid, rawUrl, startTime);
       } else {
         // Episodio sin video: detener el anterior para no seguir mostrando otro capítulo
         vid.pause();
@@ -15978,7 +15915,8 @@
       _updateMiniSubtitleOverlay();
 
       // Guardar progreso como mucho cada 5 s o si el cambio es >= 1%.
-      if (!_miniTrailerMode && _miniPlayerMini && Number.isFinite(vid.duration) && vid.duration > 0 && pct >= 1) {
+      if (!_miniTrailerMode && !_miniRecovery?.loading && !_miniRecovery?.failed &&
+          _miniPlayerMini && Number.isFinite(vid.duration) && vid.duration > 0 && pct >= 1) {
         const now = Date.now();
         if (now - _miniLastHistorySaveAt >= 5000 || Math.abs(pct - _miniLastHistoryPct) >= 1) {
           _miniLastHistorySaveAt = now;
@@ -16280,7 +16218,7 @@
       clearTimeout(_miniControlsTimer);
     }
     function _saveMiniProgressNow() {
-      if (_miniTrailerMode) return;
+      if (_miniTrailerMode || _miniRecovery?.loading || _miniRecovery?.failed) return;
       try {
         const vid = document.getElementById('miniPlayerVideo');
         if (vid && _miniPlayerMini && Number.isFinite(vid.duration) && vid.duration > 0) {
@@ -16323,10 +16261,154 @@
       closeMiniPlayer();
       if (id) showSeriesDetail(id);
     }
-    function retryMiniPlayback() {
+    function _disposeMiniPlayback(vid) {
+      const session = _miniRecovery;
+      if (session) {
+        clearTimeout(session.timer);
+        if (session.metadata) vid?.removeEventListener('loadedmetadata', session.metadata);
+      }
+      _miniRecovery = null;
       document.getElementById('miniErrorOverlay')?.classList.remove('visible');
+      _setMiniSpinner(false);
+    }
+
+    function _miniRememberPosition(vid, session) {
+      if (!session.loading && !session.failed && Number.isFinite(vid.currentTime)) {
+        session.position = Math.max(0, vid.currentTime);
+      }
+      return session.position;
+    }
+
+    function _miniReady(vid) {
+      const session = _miniRecovery;
+      if (!session || session.failed || session.metadata || vid.seeking || vid.readyState < 3) return;
+      clearTimeout(session.timer);
+      session.timer = null;
+      session.loading = false;
+      _miniRememberPosition(vid, session);
+      _setMiniSpinner(false);
+    }
+
+    function _miniWait(vid, session) {
+      if (_miniRecovery !== session || session.failed) return;
+      _setMiniSpinner(true);
+      if (session.timer != null) return;
+      session.timer = setTimeout(() => {
+        session.timer = null;
+        if (_miniRecovery !== session || session.failed) return;
+        if (vid.readyState < 3 || vid.seeking) _miniLoadFailed(vid, session, 'slow');
+        else _miniReady(vid);
+      }, 16000);
+    }
+
+    function _miniLoadFailed(vid, session, reason) {
+      if (_miniRecovery !== session || session.failed) return;
+      clearTimeout(session.timer);
+      session.timer = null;
+      const offline = navigator.onLine === false;
+      _miniRememberPosition(vid, session);
+      if (!offline && session.index + 1 < session.urls.length) {
+        _miniLoadSource(vid, session, session.index + 1);
+        return;
+      }
+      session.failed = true;
+      session.loading = false;
+      if (session.metadata) vid.removeEventListener('loadedmetadata', session.metadata);
+      session.metadata = null;
+      _setMiniSpinner(false);
+      vid.pause();
+      const label = document.getElementById('miniErrorReason');
+      if (label) label.textContent = offline ? 'Estás sin conexión' :
+        reason === 'slow' ? 'El video tarda en responder' : 'La fuente del video no está disponible';
+      document.getElementById('miniErrorOverlay')?.classList.add('visible');
+      _showMiniControls();
+    }
+
+    function _miniLoadSource(vid, session, index) {
+      clearTimeout(session.timer);
+      session.timer = null;
+      if (session.metadata) vid.removeEventListener('loadedmetadata', session.metadata);
+      session.index = index;
+      session.failed = false;
+      session.loading = true;
+      const attempt = ++session.attempt;
+      const target = session.position;
+      document.getElementById('miniErrorOverlay')?.classList.remove('visible');
+      session.metadata = () => {
+        if (_miniRecovery !== session || session.attempt !== attempt) return;
+        session.metadata = null;
+        if (target > 0 && Number.isFinite(vid.duration) && vid.duration > 0) {
+          try { vid.currentTime = Math.min(target, Math.max(0, vid.duration - 0.25)); } catch (e) {}
+        }
+        _miniReady(vid);
+      };
+      vid.addEventListener('loadedmetadata', session.metadata, { once: true });
+      vid.src = session.urls[index];
+      vid.load();
+      _miniWait(vid, session);
+      const pending = vid.play();
+      pending?.catch(error => {
+        if (_miniRecovery !== session || session.attempt !== attempt || error.name === 'AbortError') return;
+        if (error.name === 'NotAllowedError') {
+          clearTimeout(session.timer);
+          session.timer = null;
+          _setMiniSpinner(false);
+          _showMiniControls();
+        } else _miniLoadFailed(vid, session, 'source');
+      });
+    }
+
+    function _bindMiniPlayback(vid) {
+      if (vid.dataset.miniRecoveryBound) return;
+      vid.dataset.miniRecoveryBound = 'true';
+      const onWaiting = () => {
+        const session = _miniRecovery;
+        if (!session || session.failed || vid.readyState >= 3) return;
+        _miniWait(vid, session);
+        if (_miniDubActive()) document.getElementById('miniDubbedAudio')?.pause();
+      };
+      vid.addEventListener('waiting', onWaiting);
+      vid.addEventListener('stalled', onWaiting);
+      for (const event of ['canplay', 'timeupdate', 'seeked']) vid.addEventListener(event, () => _miniReady(vid));
+      vid.addEventListener('playing', () => {
+        _miniReady(vid);
+        const dub = document.getElementById('miniDubbedAudio');
+        if (dub && _miniDubActive()) {
+          try { dub.currentTime = vid.currentTime; } catch (e) {}
+          dub.play().catch(() => {});
+        }
+      });
+      vid.addEventListener('play', () => updateMiniPlayBtn());
+      vid.addEventListener('pause', () => {
+        if (!_miniRecovery?.loading) _setMiniSpinner(false);
+        updateMiniPlayBtn();
+      });
+      vid.addEventListener('error', () => {
+        if (_miniRecovery) _miniLoadFailed(vid, _miniRecovery, 'source');
+      });
+      document.addEventListener('visibilitychange', () => { if (document.hidden) _saveMiniProgressNow(); });
+      window.addEventListener('pagehide', () => _saveMiniProgressNow());
+    }
+
+    function _startMiniPlayback(vid, rawUrl, position) {
+      _disposeMiniPlayback(vid);
+      _bindMiniPlayback(vid);
+      const candidates = typeof getMediaPlaybackUrls === 'function' ? getMediaPlaybackUrls(rawUrl) : [rawUrl];
+      const urls = [...new Set((candidates || []).filter(Boolean))];
+      if (!urls.length) urls.push(rawUrl);
+      const seconds = Number(position);
+      const session = { urls, index: 0, position: Number.isFinite(seconds) && seconds > 0 ? seconds : 0, attempt: 0, timer: null, metadata: null };
+      _miniRecovery = session;
+      document.getElementById('miniEndOverlay')?.classList.remove('visible');
+      _miniLoadSource(vid, session, 0);
+    }
+
+    function retryMiniPlayback() {
       const vid = document.getElementById('miniPlayerVideo');
-      _playMiniEp(_miniPlayerEpIdx, vid ? vid.currentTime : 0);
+      const session = _miniRecovery;
+      if (!vid || !session?.failed) return;
+      if (_wifiGateBlocks()) { showSettingsMessage('Solo WiFi activado: conéctate a WiFi para ver.'); return; }
+      _miniLoadSource(vid, session, 0);
     }
     function updateMiniPlayBtn() {
       const vid = document.getElementById('miniPlayerVideo');
