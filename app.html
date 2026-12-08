@@ -5637,7 +5637,7 @@
     }
 
   </style>
-  <link rel="stylesheet" href="uber-theme.css?v=70">
+  <link rel="stylesheet" href="uber-theme.css?v=71">
 </head>
 <body>
   <div id="google_translate_element" style="display: none;"></div>
@@ -5899,58 +5899,46 @@
     </div>
   </div>
 
-  <!-- Sección de búsqueda - Pantalla completa DeepSeek -->
-  <div id="searchSection" class="search-section" aria-hidden="true">
-
-    <!-- Barra de búsqueda pill -->
-    <div class="search-input-shell">
-      <div class="search-wrapper search-section-wrapper">
-        <div class="search-icon">
-          <i class="fas fa-search"></i>
+  <!-- Buscar: cabecera fija y resultados en su propio espacio de desplazamiento. -->
+  <section id="searchSection" class="search-section" aria-labelledby="searchHeading" aria-hidden="true">
+    <header class="search-layout-header">
+      <h1 id="searchHeading">Buscar</h1>
+      <div class="search-input-shell">
+        <div class="search-wrapper search-section-wrapper">
+          <i class="fas fa-search search-icon" aria-hidden="true"></i>
+          <input type="search" id="searchSectionInput" placeholder="Títulos, géneros o reparto"
+            autocomplete="off" enterkeyhint="search" aria-label="Buscar en el catálogo">
+          <button type="button" class="search-btn search-clear-btn" id="searchClearBtn"
+            onclick="clearSearchInput()" aria-label="Borrar búsqueda" hidden>
+            <i class="fas fa-times" aria-hidden="true"></i>
+          </button>
         </div>
-        <input type="search" id="searchSectionInput" placeholder="Busca un título, género…" autocomplete="off" aria-label="Buscar">
-        <button class="search-btn search-clear-btn" id="searchClearBtn" onclick="clearSearchInput()" aria-label="Limpiar búsqueda" style="display:none;">
-          <i class="fas fa-times"></i>
-        </button>
-        <button class="search-btn" id="searchSectionBtn" onclick="performSearchFromSection()" aria-label="Buscar">
-          <i class="fas fa-arrow-right"></i>
-        </button>
       </div>
-    </div>
-
-      <div class="search-chips" id="searchChips">
-        <button type="button" class="search-chip active" data-search-type="all" onclick="setSearchTypeFilter(this,'all')">Todo</button>
-        <button type="button" class="search-chip" data-search-type="movie" onclick="setSearchTypeFilter(this,'movie')">Películas</button>
-        <button type="button" class="search-chip" data-search-type="tv" onclick="setSearchTypeFilter(this,'tv')">Series</button>
+      <div class="search-chips" id="searchChips" role="group" aria-label="Tipo de contenido">
+        <button type="button" class="search-chip active" data-search-type="all" aria-pressed="true" onclick="setSearchTypeFilter(this,'all')">Todo</button>
+        <button type="button" class="search-chip" data-search-type="movie" aria-pressed="false" onclick="setSearchTypeFilter(this,'movie')">Películas</button>
+        <button type="button" class="search-chip" data-search-type="tv" aria-pressed="false" onclick="setSearchTypeFilter(this,'tv')">Series</button>
         <select class="search-sort-select" id="searchSortFilter" aria-label="Ordenar resultados" onchange="setSearchSortFilter(this.value)">
           <option value="relevance">Relevancia</option>
           <option value="recent">Recientes</option>
           <option value="az">A–Z</option>
         </select>
       </div>
-      <div id="searchCount" class="search-count" style="display:none;"></div>
+    </header>
 
+    <div class="search-content-area" id="searchContentArea">
+      <div id="searchCount" class="search-count" role="status" aria-live="polite"></div>
       <div id="searchRecents" class="search-recents" style="display:none;"></div>
-
-      <div id="searchLoading" class="search-loading hidden">
-        <div class="search-loading-spinner"></div>
-        <div class="search-loading-text">Buscando...</div>
-      </div>
-
-      <div id="searchResultsGrid" class="search-results-grid" style="display:none;">
-      </div>
-
+      <div id="searchResultsGrid" class="search-results-grid"></div>
       <div id="searchNoResults" class="search-no-results hidden">
-        <i class="fas fa-search"></i>
-        <h3>Sin resultados</h3>
-        <p>Intenta con otro título o género.</p>
-        <button type="button" onclick="goRequestTitle()" style="margin-top:14px;background:#101828;color:#FFFFFF;border:0;border-radius:12px;padding:12px 20px;font-size:15px;font-weight:700;cursor:pointer;">Pedir este título</button>
+        <i class="fas fa-search" aria-hidden="true"></i>
+        <h3 id="searchEmptyTitle">Sin resultados</h3>
+        <p id="searchEmptyHint">Prueba con otro título, género o nombre del reparto.</p>
+        <button type="button" id="searchResetType" onclick="setSearchTypeFilter(document.querySelector('[data-search-type=all]'),'all')" hidden>Ver todo</button>
+        <button type="button" id="searchRequestTitle" onclick="goRequestTitle()" hidden>Pedir este título</button>
       </div>
     </div>
-
-  </div>
-
-
+  </section>
 
   <!-- Selector de perfiles estilo Disney+/Netflix -->
   <div id="profileSelector" class="profile-selector" aria-hidden="true">
@@ -7913,15 +7901,12 @@
       searchSection.classList.add('active');
       searchSection.setAttribute('aria-hidden', 'false');
 
-      document.getElementById('searchLoading').classList.add('hidden');
       document.getElementById('searchNoResults').classList.add('hidden');
       // No borrar la consulta anterior: el usuario vuelve a Buscar con su texto.
       resetBrowseFilters();
-      const _savedQuery = (document.getElementById('searchSectionInput').value || '').trim();
-      if (_savedQuery.length >= 2) performSearchFromSection();
-      else { renderBrowseCatalog(); renderSearchRecents(); }
-      if (window.matchMedia('(pointer:fine)').matches || window.innerWidth > 768) {
-        document.getElementById('searchSectionInput').focus();
+      renderBrowseCatalog(true);
+      if (window.matchMedia('(pointer:fine)').matches) {
+        document.getElementById('searchSectionInput').focus({ preventScroll: true });
       }
     }
 
@@ -7998,92 +7983,34 @@
     }
 
     let searchDebounceTimer = null;
-    let _searchResultTimer = null; // Ronda 6 (A14): timeout de 600 ms de performSearchFromSection
 
-    // Sistema de búsqueda
     function setupSearch() {
       const searchInput = document.getElementById('searchInput');
-      const searchBtn = document.getElementById('searchBtn');
-      const searchSectionInput = document.getElementById('searchSectionInput');
+      document.getElementById('searchBtn')?.addEventListener('click', performSearch);
+      searchInput?.addEventListener('keydown', e => { if (e.key === 'Enter') performSearch(); });
 
-      if (searchBtn) {
-        searchBtn.addEventListener('click', performSearch);
+      const input = document.getElementById('searchSectionInput');
+      input.addEventListener('keydown', e => {
+        if (e.key !== 'Enter' || e.isComposing) return;
+        e.preventDefault();
+        performSearchFromSection();
+        if (window.matchMedia('(pointer: coarse)').matches) input.blur();
+      });
+      function queueSearch(e) {
+        if (e.isComposing) return;
+        clearTimeout(searchDebounceTimer);
+        document.getElementById('searchClearBtn').hidden = !input.value;
+        if (!input.value.trim()) renderBrowseCatalog(true);
+        else searchDebounceTimer = setTimeout(() => {
+          if (document.getElementById('searchSection').classList.contains('active')) renderBrowseCatalog(true);
+        }, 110);
       }
-      
-      if (searchInput) {
-        searchInput.addEventListener('keypress', function(e) {
-          if (e.key === 'Enter') {
-            performSearch();
-          }
-        });
-      }
-
-      if (searchSectionInput) {
-        searchSectionInput.addEventListener('keypress', function(e) {
-          if (e.key === 'Enter') {
-            clearTimeout(searchDebounceTimer);
-            performSearchFromSection();
-          }
-        });
-        searchSectionInput.addEventListener('input', function() {
-          const _cb = document.getElementById('searchClearBtn');
-          if (_cb) _cb.style.display = this.value.trim() ? '' : 'none';
-          clearTimeout(searchDebounceTimer);
-          if (_searchResultTimer) { clearTimeout(_searchResultTimer); _searchResultTimer = null; }
-          if (this.value.trim() === '') {
-            if (browseState.status !== 'all' || browseState.genre) {
-              renderBrowseCatalog();
-            } else {
-              showSearchSuggestions();
-              document.getElementById('searchNoResults').classList.add('hidden');
-            }
-            renderSearchRecents();
-          } else if (this.value.trim().length < 2) {
-            showSearchSuggestions();
-            document.getElementById('searchNoResults').classList.add('hidden');
-            renderSearchRecents();
-          } else {
-            searchDebounceTimer = setTimeout(() => performSearchFromSection(), 320);
-          }
-        });
-      }
+      input.addEventListener('input', queueSearch);
+      input.addEventListener('compositionend', queueSearch);
     }
 
-    // Realizar búsqueda desde la sección de búsqueda
     function performSearchFromSection() {
-      if (_searchResultTimer) { clearTimeout(_searchResultTimer); _searchResultTimer = null; }
-      const query = document.getElementById('searchSectionInput').value.trim();
-      const genre = activeChipGenre || '';
-      // Ronda 16: la reciente se guarda solo si la búsqueda da resultados.
-      renderSearchRecents();
-
-      // Sin texto y sin chip → mostrar sugerencias
-      if (!query && !genre) {
-        showSearchSuggestions();
-        document.getElementById('searchNoResults').classList.add('hidden');
-        return;
-      }
-
-      hideSearchSuggestions();
-
-      // Mostrar loading
-      document.getElementById('searchLoading').classList.remove('hidden');
-      document.getElementById('searchResultsGrid').innerHTML = '';
-      document.getElementById('searchNoResults').classList.add('hidden');
-
-      {
-        let results = searchContent(query || genre);
-        if (query.length >= 2 && results.length) { saveRecentSearch(query); renderSearchRecents(); }
-        // Filtrar adicionalmente por género si hay chip activo
-        if (genre && query) {
-          results = results.filter(item => {
-            const g = (item.genre || item.genres || '').toLowerCase();
-            return g.includes(genre.replace('accion','acción').replace('animacion','animación'));
-          });
-        }
-        displaySearchResults(results, query || genre);
-        document.getElementById('searchLoading').classList.add('hidden');
-      }
+      renderBrowseCatalog(true, true);
     }
 
     // Realizar búsqueda (legado: el buscador activo es #searchSectionInput)
@@ -8097,21 +8024,19 @@
       performSearchFromSection();
     }
 
-    // Ronda 16: búsqueda por palabras, sin acentos y con ranking
-    // (título > género > descripción). «accion» encuentra «Acción» y
-    // «casa papel» encuentra «La casa de papel».
     let _searchTypeFilter = 'all';
     let _searchSortFilter = 'relevance';
     function setSearchTypeFilter(btn, type) {
       _searchTypeFilter = type || 'all';
-      document.querySelectorAll('[data-search-type]').forEach(b => b.classList.toggle('active', b === btn));
-      const q = document.getElementById('searchSectionInput')?.value.trim() || '';
-      if (q) performSearchFromSection(); else renderBrowseCatalog();
+      document.querySelectorAll('[data-search-type]').forEach(b => {
+        b.classList.toggle('active', b === btn);
+        b.setAttribute('aria-pressed', String(b === btn));
+      });
+      renderBrowseCatalog(true);
     }
     function setSearchSortFilter(v) {
       _searchSortFilter = v || 'relevance';
-      const q = document.getElementById('searchSectionInput')?.value.trim() || '';
-      if (q) performSearchFromSection();
+      renderBrowseCatalog(true);
     }
     function goRequestTitle() {
       if (!_planFeatures().requests) { showSettingsMessage('Pedir películas está en el plan Estándar y Premium.'); return; }
@@ -8121,85 +8046,146 @@
 
     function clearSearchInput() {
       const input = document.getElementById('searchSectionInput');
-      if (input) { input.value = ''; input.focus(); }
-      const clearBtn = document.getElementById('searchClearBtn');
-      if (clearBtn) clearBtn.style.display = 'none';
-      showSearchSuggestions();
-      document.getElementById('searchNoResults')?.classList.add('hidden');
-      renderSearchRecents();
+      input.value = '';
+      renderBrowseCatalog(true);
+      input.focus({ preventScroll: true });
     }
     function _searchTypeMatches(series) {
-      if (_searchTypeFilter === 'all') return true;
       const t = series.type || 'series';
       if (_searchTypeFilter === 'movie') return t === 'movie' || t === 'shortfilm';
-      if (_searchTypeFilter === 'tv') return t === 'tv';
-      if (_searchTypeFilter === 'mini') return t === 'series' || t === 'mini';
+      if (_searchTypeFilter === 'tv') return ['tv', 'series', 'mini'].includes(t);
       return true;
     }
-    function searchContent(query) {
-      const tokens = normalizeSearchText(query).split(/\s+/).filter(Boolean);
-      if (!tokens.length) return [];
+    function searchWords(value) {
+      return normalizeSearchText(value).replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+    }
+    function searchMetadata(value) {
+      if (Array.isArray(value)) return value.map(searchMetadata).filter(Boolean).join(' ');
+      if (value && typeof value === 'object') {
+        return searchMetadata(value.name || value.title || Object.values(value));
+      }
+      return typeof value === 'string' || typeof value === 'number' ? String(value) : '';
+    }
+    const _searchStopWords = new Set('a al de del el la las los en y un una unos unas con para the of and in on'.split(' '));
+    const _searchWordGroups = [
+      ['terror', 'horror'], ['suspenso', 'suspense', 'thriller'],
+      ['accion', 'action'], ['animacion', 'animation', 'animado', 'animada'],
+      ['comedia', 'comedy'], ['aventura', 'adventure'], ['ciencia ficcion', 'sci fi', 'scifi', 'science fiction'],
+      ['romance', 'romantica', 'romantico', 'romantic'], ['misterio', 'mystery'],
+      ['fantasia', 'fantasy'], ['documental', 'documentary'], ['familia', 'familiar', 'family']
+    ];
+    function searchGenreWords(value) {
+      const clean = searchWords(searchMetadata(value));
+      const phrase = ' ' + clean + ' ';
+      const aliases = _searchWordGroups.filter(group => group.some(word => phrase.includes(' ' + word + ' ')));
+      return (clean + ' ' + aliases.flat().join(' ')).trim();
+    }
+    // Distancia de una edición, incluyendo letras vecinas intercambiadas.
+    function searchOneEdit(a, b) {
+      if (Math.abs(a.length - b.length) > 1) return false;
+      let i = 0;
+      while (i < a.length && a[i] === b[i]) i++;
+      if (i === a.length && a.length === b.length) return false;
+      if (a.length === b.length) {
+        return a.slice(i + 1) === b.slice(i + 1) ||
+          (a[i] === b[i + 1] && a[i + 1] === b[i] && a.slice(i + 2) === b.slice(i + 2));
+      }
+      return a.length > b.length ? a.slice(i + 1) === b.slice(i) : a.slice(i) === b.slice(i + 1);
+    }
+    function searchContent(query, items) {
+      const phrase = searchWords(query);
+      if (!phrase) return [];
+      const allTokens = phrase.split(' ');
+      const meaningful = allTokens.filter(tok => !_searchStopWords.has(tok));
+      const tokens = [...new Set(meaningful.length ? meaningful : allTokens)];
       const scored = [];
-      Object.values(seriesDatabase).forEach(series => {
-        if (!_isAllowedByParental(series)) return;
-        const titleText = normalizeSearchText([series.title, series.spanishTitle, ...(series.searchAliases || [])].filter(Boolean).join(' '));
-        const genreText = normalizeSearchText(series.genre || '');
-        const descText = normalizeSearchText([series.description, series.descriptionEs, series.year].filter(Boolean).join(' '));
-        let score = 0;
+      (items || getBrowseItems()).forEach(series => {
+        const titles = [...new Set([
+          series.title, series.titleEs, series.spanishTitle, series.titleEn, series.originalTitle,
+          searchMetadata(series.alternateTitle), ...(Array.isArray(series.searchAliases) ? series.searchAliases : [series.searchAliases])
+        ].map(searchWords).filter(Boolean))];
+        const titleWords = new Set(titles.join(' ').split(' '));
+        const genres = new Set(searchGenreWords([series.genre, series.genres, series.tags, series.keywords]).split(' '));
+        const credits = new Set(searchWords(searchMetadata([series.cast, series.actors, series.director])).split(' '));
+        const description = new Set(searchWords(searchMetadata([
+          series.description, series.descriptionEs, series.descriptionEn, series.year
+        ])).split(' '));
+        let score = titles.includes(phrase) ? 1600 :
+          titles.some(t => t.startsWith(phrase)) ? 700 :
+          titles.some(t => (' ' + t + ' ').includes(' ' + phrase + ' ')) ? 380 : 0;
+        let typoUsed = false;
         for (const tok of tokens) {
-          if (titleText.includes(tok)) score += 10;
-          else if (genreText.includes(tok)) score += 5;
-          else if (descText.includes(tok)) score += 2;
-          else return;
+          const prefix = words => tok.length >= 2 && [...words].some(word => word.startsWith(tok));
+          if (titleWords.has(tok)) score += 120;
+          else if (prefix(titleWords)) score += 90;
+          else if (genres.has(tok)) score += 75;
+          else if (credits.has(tok)) score += 65;
+          else if (prefix(genres)) score += 55;
+          else if (prefix(credits)) score += 42;
+          else if (description.has(tok) && tok.length >= 3) score += 20;
+          else if (!typoUsed && tok.length >= 4 && !/\d/.test(tok) &&
+            ([...titleWords, ...genres, ...credits].some(word => word.length >= 4 && searchOneEdit(tok, word)))) {
+            score += 14;
+            typoUsed = true;
+          } else return;
         }
-        if (titleText.startsWith(tokens[0])) score += 3;
         scored.push({ series, score });
       });
-      scored.sort((a, b) => b.score - a.score);
+      scored.sort((a, b) => b.score - a.score ||
+        getBrowsePopularity(b.series) - getBrowsePopularity(a.series) ||
+        searchDisplayTitle(a.series).localeCompare(searchDisplayTitle(b.series), 'es'));
       return scored.map(x => x.series);
     }
+    function searchDisplayTitle(item) {
+      return item.spanishTitle || item.titleEs || item.title || item.titleEn || '';
+    }
     function searchResultCard(series) {
-      const card = document.createElement('div');
+      const card = document.createElement('button');
+      card.type = 'button';
       card.className = 'search-result-card';
-      card.setAttribute('role', 'button');
-      card.setAttribute('tabindex', '0');
-      const title = series.spanishTitle || series.title || '';
-      card.setAttribute('aria-label', title);
+      const title = searchDisplayTitle(series);
       card.onclick = () => showSeriesDetail(series.id);
-      card.onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); showSeriesDetail(series.id); } };
       const img = document.createElement('img');
-      img.src = safePosterUrl(series.poster) || ATENIS_POSTER_PLACEHOLDER;
+      img.src = safePosterUrl(series.poster || series.posterEs || series.posterOriginal) || ATENIS_POSTER_PLACEHOLDER;
       img.alt = '';
       img.loading = 'lazy';
       img.onerror = () => handlePosterError(img);
       card.appendChild(img);
-      appendTitleLogo(card, series);
+      const label = document.createElement('span');
+      label.className = 'search-result-title';
+      label.textContent = title || 'Sin título';
+      card.appendChild(label);
+      if (series.year) {
+        const year = document.createElement('span');
+        year.className = 'search-result-meta';
+        year.textContent = series.year;
+        card.appendChild(year);
+      }
       return card;
     }
 
-    // Mostrar resultados de búsqueda
-    function displaySearchResults(results, query) {
+    function displaySearchResults(list, query) {
       const resultsGrid = document.getElementById('searchResultsGrid');
       const noResults = document.getElementById('searchNoResults');
       const countEl = document.getElementById('searchCount');
-      hideSearchSuggestions();
-      if (!resultsGrid) return;
-      resultsGrid.innerHTML = '';
-      let list = (results || []).filter(_searchTypeMatches);
-      if (_searchSortFilter === 'recent') {
-        list = list.slice().sort((a, b) => (Number(new Date(b.createdAt || 0)) || 0) - (Number(new Date(a.createdAt || 0)) || 0));
-      } else if (_searchSortFilter === 'az') {
-        list = list.slice().sort((a, b) => String(a.spanishTitle || a.title || '').localeCompare(String(b.spanishTitle || b.title || ''), 'es'));
-      }
-      if (countEl) {
-        countEl.style.display = list.length ? '' : 'none';
-        countEl.textContent = list.length === 1 ? '1 resultado' : (list.length + ' resultados');
-      }
+      resultsGrid.replaceChildren();
+      countEl.textContent = query ? (list.length === 1 ? '1 resultado' : list.length + ' resultados') : '';
+      noResults.classList.toggle('hidden', list.length > 0);
       if (!list.length) {
-        if (noResults) noResults.classList.remove('hidden');
+        const filtered = _searchTypeFilter !== 'all';
+        document.getElementById('searchEmptyTitle').textContent = query ? 'No encontramos coincidencias' : 'No hay títulos para mostrar';
+        document.getElementById('searchEmptyHint').textContent = filtered ? 'Prueba buscando en todo el catálogo.' :
+          query ? 'Prueba con otro título, género o nombre del reparto.' : 'Vuelve más tarde para ver qué hay de nuevo.';
+        document.getElementById('searchResetType').hidden = !filtered;
+        document.getElementById('searchRequestTitle').hidden = !query || filtered || !_planFeatures().requests;
         return;
       }
-      if (noResults) noResults.classList.add('hidden');
+      if (!query) {
+        const heading = document.createElement('h2');
+        heading.className = 'browse-row-title';
+        heading.textContent = 'Explora el catálogo';
+        resultsGrid.appendChild(heading);
+      }
       const grid = document.createElement('div');
       grid.className = 'search-results-cards';
       list.forEach(series => grid.appendChild(searchResultCard(series)));
@@ -8286,81 +8272,6 @@
         box.appendChild(item);
       });
       box.style.display = 'block';
-    }
-
-    // Fila horizontal de solo-póster (Disney+): título de sección + carril
-    // con scroll horizontal; el tap en el póster abre el detalle.
-    function browsePosterCard(series) {
-      const card = document.createElement('div');
-      // Ronda 13 P1: películas y cortos en tarjeta apaisada 16:9 (Disney+);
-      // series y miniseries siguen verticales 2/3.
-      card.className = 'browse-poster-card';
-      card.setAttribute('role', 'button');
-      card.setAttribute('tabindex', '0');
-      card.setAttribute('aria-label', series.spanishTitle || series.title || '');
-      card.onclick = () => showSeriesDetail(series.id);
-      card.onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); showSeriesDetail(series.id); } };
-      // Ronda 14 F4: la tarjeta apaisada usa el backdrop 16:9 si existe;
-      // si no, recorta el póster como antes. Si el backdrop falla al cargar,
-      // se intenta el póster antes de caer al placeholder.
-      const img = document.createElement('img');
-      img.src = safePosterUrl(series.poster) || ATENIS_POSTER_PLACEHOLDER;
-      img.alt = '';
-      img.loading = 'lazy';
-      img.onerror = () => handlePosterError(img);
-      card.appendChild(img);
-      appendTitleLogo(card, series);
-      return card;
-    }
-
-    function browseRow(title, items) {
-      const section = document.createElement('section');
-      section.className = 'browse-row';
-      const heading = document.createElement('h2');
-      heading.className = 'browse-row-title';
-      heading.textContent = title;
-      const track = document.createElement('div');
-      track.className = 'browse-row-track';
-      const seen = new Set();
-      (items || []).forEach(item => {
-        if (!item || !item.id || seen.has(item.id)) return;
-        seen.add(item.id);
-        track.appendChild(browsePosterCard(item));
-      });
-      section.appendChild(heading);
-      section.appendChild(track);
-      return section;
-    }
-
-    // Filas de Explorar: solo con datos reales y solo las no vacías.
-    // "Todo el catálogo" siempre; por género solo con 2+ títulos (cada título
-    // va a la fila de su primer género); "Miniseries" solo con 2+ minis;
-    // "Películas" solo con 2+ películas (Ronda 13 P1).
-    function renderBrowseRows(items) {
-      const resultsGrid = document.getElementById('searchResultsGrid');
-      const noResults = document.getElementById('searchNoResults');
-      hideSearchSuggestions();
-      if (!resultsGrid) return;
-      resultsGrid.innerHTML = '';
-      const list = (items || []).filter(item => item && item.id);
-      if (list.length === 0) {
-        if (noResults) noResults.classList.remove('hidden');
-        return;
-      }
-      if (noResults) noResults.classList.add('hidden');
-      const _gridTitle = document.createElement('h2');
-      _gridTitle.className = 'browse-row-title';
-      _gridTitle.textContent = 'Todo el catálogo';
-      resultsGrid.appendChild(_gridTitle);
-      const _grid = document.createElement('div');
-      _grid.className = 'search-results-cards';
-      const _seen = new Set();
-      list.forEach(item => {
-        if (_seen.has(item.id)) return;
-        _seen.add(item.id);
-        _grid.appendChild(browsePosterCard(item));
-      });
-      resultsGrid.appendChild(_grid);
     }
 
     // Funciones para tabs de información
@@ -11333,6 +11244,7 @@
       _checkReleaseNotifications();
       _checkContinueReminder();
       _resumePendingUploads();
+      if (document.getElementById('searchSection').classList.contains('active')) renderBrowseCatalog();
     }
 
     function _parseReleaseDate(releaseDateValue) {
@@ -13169,16 +13081,15 @@
 
 
     // ── Explorador y chips de búsqueda ─────────────────────────────
-    let activeChipGenre = '';
     const browseState = { status: 'all', genre: '', sort: 'recent' };
 
     function getBrowseItems() {
       const items = [];
       const seen = new Set();
       Object.values(seriesDatabase || {}).forEach(item => {
-        if (item && item.id && isPublishedTitle(item) && !seen.has(item.id)) {
+        if (item && item.id && isPublishedTitle(item) && _isAllowedByParental(item) && !seen.has(item.id)) {
           seen.add(item.id);
-          items.push({ ...item, _isMini: false });
+          items.push(item);
         }
       });
       return items;
@@ -13204,8 +13115,8 @@
     function getBrowseResults() {
       let items = getBrowseItems();
       if (browseState.genre) {
-        const genre = browseState.genre.toLowerCase();
-        items = items.filter(item => String(item.genre || item.genres || '').toLowerCase().includes(genre));
+        const genre = ' ' + searchWords(browseState.genre) + ' ';
+        items = items.filter(item => (' ' + searchGenreWords([item.genre, item.genres]) + ' ').includes(genre));
       }
       if (browseState.status === 'new') {
         items = items.filter(isBrowseItemNew);
@@ -13232,17 +13143,23 @@
       return items;
     }
 
-    function renderBrowseCatalog() {
-      const query = document.getElementById('searchSectionInput')?.value.trim() || '';
-      if (query) {
-        let results = searchContent(query);
-        if (browseState.genre) {
-          results = results.filter(item => String(item.genre || item.genres || '').toLowerCase().includes(browseState.genre.toLowerCase()));
-        }
-        displaySearchResults(results, query);
-      } else {
-        renderBrowseRows(getBrowseResults().filter(_searchTypeMatches));
+    function renderBrowseCatalog(resetScroll = false, saveRecent = false) {
+      clearTimeout(searchDebounceTimer);
+      const input = document.getElementById('searchSectionInput');
+      const query = input.value.trim();
+      document.getElementById('searchClearBtn').hidden = !input.value;
+      let items = getBrowseResults().filter(_searchTypeMatches);
+      if (query) items = searchContent(query, items);
+      if (_searchSortFilter === 'recent') {
+        const added = item => Number(new Date(item.createdAt || item.releaseDate || 0)) || 0;
+        items.sort((a, b) => added(b) - added(a));
+      } else if (_searchSortFilter === 'az') {
+        items.sort((a, b) => searchDisplayTitle(a).localeCompare(searchDisplayTitle(b), 'es'));
       }
+      if (saveRecent && query.length >= 2 && items.length) saveRecentSearch(query);
+      renderSearchRecents();
+      displaySearchResults(items, query);
+      if (resetScroll) document.getElementById('searchContentArea').scrollTop = 0;
     }
 
     function setBrowseStatus(btn, status) {
@@ -13253,7 +13170,6 @@
 
     function setBrowseGenre(btn, genre) {
       browseState.genre = genre;
-      activeChipGenre = genre;
       document.querySelectorAll('[data-browse-genre]').forEach(item => item.classList.toggle('active', item === btn));
       renderBrowseCatalog();
     }
@@ -13267,7 +13183,6 @@
       browseState.status = 'all';
       browseState.genre = '';
       browseState.sort = 'recent';
-      activeChipGenre = '';
       // Ronda 11: NO vaciar el campo: el usuario vuelve a Buscar con su texto.
       const select = document.getElementById('searchSortSelect');
       if (select) select.value = 'recent';
@@ -13288,21 +13203,6 @@
       const input = document.getElementById('searchSectionInput');
       input.value = term;
       performSearchFromSection();
-    }
-
-    // Mostrar/ocultar sugerencias vs resultados — Ronda 8: sin sugerencias;
-    // siempre el catálogo en filas (Explorar) o la fila de resultados.
-    function showSearchSuggestions() {
-      const suggestions = document.getElementById('searchSuggestions');
-      if (suggestions) suggestions.style.display = 'none';
-      renderBrowseCatalog();
-    }
-
-    function hideSearchSuggestions() {
-      const suggestions = document.getElementById('searchSuggestions');
-      const grid = document.getElementById('searchResultsGrid');
-      if (suggestions) suggestions.style.display = 'none';
-      if (grid) grid.style.display = 'block';
     }
 
     document.addEventListener('keydown', (event) => {
@@ -17146,6 +17046,8 @@
   function syncVvh() {
     var h = window.visualViewport ? window.visualViewport.height : window.innerHeight;
     if (h > 200) document.documentElement.style.setProperty('--vvh', Math.round(h) + 'px');
+    const y = window.visualViewport ? window.visualViewport.offsetTop : 0;
+    document.documentElement.style.setProperty('--search-viewport-top', Math.round(y) + 'px');
     document.body.classList.toggle('keyboard-open', !!window.visualViewport && window.visualViewport.height < window.innerHeight - 120);
   }
   if (window.visualViewport) {
@@ -17156,7 +17058,7 @@
   window.addEventListener('orientationchange', function () { setTimeout(syncVvh, 120); });
   document.addEventListener('focusin', function (e) {
     var t = e.target;
-    if (t && /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName)) {
+    if (t && !t.closest('#searchSection') && /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName)) {
       setTimeout(function () { try { t.scrollIntoView({ block: 'center', behavior: 'smooth' }); } catch (err) {} }, 250);
     }
   });
