@@ -5637,7 +5637,7 @@
     }
 
   </style>
-  <link rel="stylesheet" href="uber-theme.css?v=71">
+  <link rel="stylesheet" href="uber-theme.css?v=72">
 </head>
 <body>
   <div id="google_translate_element" style="display: none;"></div>
@@ -6227,7 +6227,7 @@
         </div>
         <!-- Ronda 14 (F2): PIN parental — protege el contenido para adultos (R, +18).
              El PIN nunca se muestra en texto visible: solo inputs type=password. -->
-        <div class="settings-sub-group parental-pin-group">
+        <form class="settings-sub-group parental-pin-group" id="parentalPinForm" onsubmit="event.preventDefault(); saveParentalPin();">
           <div class="setting-item parental-pin-status-row">
             <div class="setting-info">
               <div class="setting-name">PIN parental</div>
@@ -6257,11 +6257,11 @@
             </div>
             <input type="password" class="parental-pin-input" id="parentalConfirmPin" inputmode="numeric" maxlength="4" autocomplete="off" placeholder="••••" aria-label="Confirmar PIN">
           </div>
-          <div class="parental-pin-msg hidden" id="parentalPinMsg" role="alert"></div>
-          <button class="settings-btn primary parental-pin-save" type="button" onclick="saveParentalPin()">
+          <div class="parental-pin-msg hidden" id="parentalPinMsg" role="status" aria-live="polite"></div>
+          <button class="settings-btn primary parental-pin-save" id="parentalPinSave" type="submit">
             <i class="fas fa-shield-alt"></i> Guardar PIN
           </button>
-        </div>
+        </form>
       </div>
     </div>
 
@@ -6422,18 +6422,19 @@
   <!-- Ronda 14 (F2): modal de PIN parental — pide el PIN antes de abrir el
        detalle o reproducir un título para adultos. Inputs type=password:
        el PIN nunca aparece en texto visible ni como valor legible. -->
-  <div id="pinModal" class="pin-modal" style="display:none;" role="dialog" aria-modal="true" aria-labelledby="pinModalTitle">
-    <div class="pin-modal-card">
+  <div id="pinModal" class="pin-modal" style="display:none;" role="dialog" aria-modal="true" aria-labelledby="pinModalTitle" aria-describedby="pinModalText">
+    <form class="pin-modal-card" onsubmit="event.preventDefault(); submitPinModal();">
       <div class="pin-modal-icon"><i class="fas fa-lock"></i></div>
-      <h3 class="pin-modal-title" id="pinModalTitle">Contenido para adultos</h3>
+      <h3 class="pin-modal-title" id="pinModalTitle" tabindex="-1">Contenido para adultos</h3>
       <p class="pin-modal-text" id="pinModalText">Introduce el PIN parental para continuar.</p>
-      <input type="password" class="pin-modal-input" id="pinModalInput" inputmode="numeric" maxlength="4" autocomplete="off" placeholder="••••" aria-label="PIN parental" onkeydown="if(event.key==='Enter')submitPinModal()">
+      <input type="password" class="pin-modal-input" id="pinModalInput" inputmode="numeric" maxlength="4" autocomplete="off" placeholder="••••" aria-label="PIN parental" aria-describedby="pinModalError" oninput="clearPinModalError()">
       <div class="pin-modal-error hidden" id="pinModalError" role="alert">PIN incorrecto. Inténtalo de nuevo.</div>
       <div class="pin-modal-actions">
         <button class="settings-btn secondary" type="button" onclick="closePinModal()">Cancelar</button>
-        <button class="settings-btn primary" type="button" onclick="submitPinModal()">Desbloquear</button>
+        <button class="settings-btn primary" id="pinModalSubmit" type="submit">Desbloquear</button>
       </div>
-    </div>
+      <button class="pin-modal-remove" id="pinModalRemove" type="button" onclick="submitPinModal(true)" hidden>Quitar PIN del perfil</button>
+    </form>
   </div>
 
   <!-- Sección de Calendario / Próximamente (Ronda 16: viva de nuevo) -->
@@ -8494,19 +8495,16 @@
     async function _saveProfilePin(profile, pin) {
       const rec = pin ? { salt: _makePinSalt(), hash: '' } : null;
       if (rec) rec.hash = _pinHash(pin, rec.salt);
-      const user = currentFirebaseUser;
-      if (profile.id === 'main') {
-        _mainProfilePin = rec;
-        if (user && user.uid) {
-          try { if (rec) await database.ref('users/' + user.uid + '/mainProfilePin').set(rec); else await database.ref('users/' + user.uid + '/mainProfilePin').remove(); } catch (e) {}
-        }
-      } else {
-        const target = _extraProfiles.find(x => x.id === profile.id);
-        if (target) target.pin = rec;
-        if (user && user.uid) {
-          try { if (rec) await database.ref('users/' + user.uid + '/profiles/' + profile.id + '/pin').set(rec); else await database.ref('users/' + user.uid + '/profiles/' + profile.id + '/pin').remove(); } catch (e) {}
-        }
-      }
+      const uid = _atenisCurrentUid();
+      const isMain = profile.id === 'main';
+      const target = isMain ? null : _extraProfiles.find(x => x.id === profile.id);
+      if (!uid || (!isMain && !target)) throw new Error('Perfil no disponible');
+      const ref = database.ref('users/' + uid + (isMain ? '/mainProfilePin' : '/profiles/' + profile.id + '/pin'));
+      if (rec) await ref.set(rec);
+      else await ref.remove();
+      if (uid !== _atenisCurrentUid()) return;
+      if (isMain) _mainProfilePin = rec;
+      else target.pin = rec;
       if (rec) _profileUnlocked[profile.id] = true; else delete _profileUnlocked[profile.id];
       renderProfileSelector();
       renderSettingsProfiles();
@@ -9025,18 +9023,25 @@
       } catch (e) { return 's' + Math.random().toString(36).slice(2) + Date.now().toString(36); }
     }
 
-    // Guarda el PIN (hash + sal): local por usuario siempre, Firebase si
-    // hay sesión. Si Firebase falla, el PIN local sigue valiendo.
+    // Guarda el PIN en la cuenta. Si no hay conexión, conserva la copia local
+    // y distingue ese resultado de un guardado confirmado en la cuenta.
     async function saveParentalPinRecord(pin) {
       const salt = _makePinSalt();
-      const rec = { salt: salt, hash: _pinHash(pin, salt) };
-      try { localStorage.setItem(_parentalPinLocalKey(), JSON.stringify(rec)); } catch (e) {}
-      _parentalPinCache = rec;
+      const rec = { salt, hash: _pinHash(pin, salt) };
       const uid = _atenisCurrentUid();
+      const key = _parentalPinLocalKey();
+      let synced = false;
       if (uid && firebaseReady && database) {
-        try { await database.ref('users/' + uid + '/parentalPin').set(rec); } catch (e) { console.warn('No se pudo guardar el PIN en Firebase:', e); }
+        try {
+          await database.ref('users/' + uid + '/parentalPin').set(rec);
+          synced = true;
+        } catch (e) { /* puede guardarse en este dispositivo */ }
       }
-      return rec;
+      if (uid !== _atenisCurrentUid()) throw new Error('La sesión cambió');
+      try { localStorage.setItem(key, JSON.stringify(rec)); }
+      catch (e) { if (!synced) throw e; }
+      _parentalPinCache = rec;
+      return { synced };
     }
 
     // Carga el PIN remoto una vez por sesión (al autenticar) y lo deja en
@@ -9096,17 +9101,11 @@
       openPinModal(series, onUnlocked);
     }
 
+    let _pinModalTrigger = null;
     function openPinModal(series, onUnlocked) {
-      _pinPending = { series: series, onUnlocked: onUnlocked };
-      const modal = document.getElementById('pinModal');
-      const input = document.getElementById('pinModalInput');
-      const err = document.getElementById('pinModalError');
-      const text = document.getElementById('pinModalText');
-      if (text) text.textContent = '«' + (series.spanishTitle || series.title || 'Este título') + '» es contenido para adultos. Introduce el PIN parental para continuar.';
-      if (err) err.classList.add('hidden');
-      if (input) { input.value = ''; }
-      if (modal) modal.style.display = 'flex';
-      if (input) setTimeout(() => { try { input.focus(); } catch (e) {} }, 50);
+      _pinPending = { series, onUnlocked };
+      const title = series.spanishTitle || series.title || 'Este título';
+      _pinModalSet('Control parental', 'Introduce el PIN parental para abrir «' + title + '».', 'Desbloquear');
     }
 
     function closePinModal() {
@@ -9115,21 +9114,32 @@
       const input = document.getElementById('pinModalInput');
       if (input) input.value = '';
       if (modal) modal.style.display = 'none';
+      const trigger = _pinModalTrigger;
+      _pinModalTrigger = null;
+      if (trigger?.isConnected) trigger.focus({ preventScroll: true });
     }
 
-    function _pinModalSet(title, text, btnText) {
-      const t = document.getElementById('pinModalTitle');
-      const x = document.getElementById('pinModalText');
-      const btn = document.querySelector('#pinModal .pin-modal-actions .primary');
+    function clearPinModalError() {
       const err = document.getElementById('pinModalError');
-      const input = document.getElementById('pinModalInput');
-      if (t) t.textContent = title;
-      if (x) x.textContent = text;
-      if (btn) btn.textContent = btnText;
-      if (err) err.classList.add('hidden');
-      if (input) { input.value = ''; setTimeout(() => { try { input.focus(); } catch (e) {} }, 50); }
+      if (err) { err.classList.add('hidden'); err.textContent = ''; }
+      document.getElementById('pinModalInput')?.removeAttribute('aria-invalid');
+    }
+
+    function _pinModalSet(title, text, btnText, canRemove = false) {
       const modal = document.getElementById('pinModal');
-      if (modal) modal.style.display = 'flex';
+      const heading = document.getElementById('pinModalTitle');
+      const input = document.getElementById('pinModalInput');
+      const wasOpen = modal.style.display === 'flex';
+      if (!wasOpen) _pinModalTrigger = document.activeElement;
+      heading.textContent = title;
+      document.getElementById('pinModalText').textContent = text;
+      document.getElementById('pinModalSubmit').textContent = btnText;
+      document.getElementById('pinModalRemove').hidden = !canRemove;
+      clearPinModalError();
+      input.value = '';
+      modal.style.display = 'flex';
+      if (wasOpen || window.matchMedia('(pointer: fine)').matches) input.focus({ preventScroll: true });
+      else heading.focus({ preventScroll: true });
     }
     function openProfilePinModal(profile, onUnlocked) {
       _pinPending = { profile: profile, onUnlocked: onUnlocked, profileMode: 'enter' };
@@ -9156,9 +9166,9 @@
       const err = document.getElementById('pinModalError');
       const input = document.getElementById('pinModalInput');
       if (err) { err.textContent = text; err.classList.remove('hidden'); }
-      if (input) { input.value = ''; try { input.focus(); } catch (e) {} }
+      if (input) { input.value = ''; input.setAttribute('aria-invalid', 'true'); input.focus({ preventScroll: true }); }
     }
-    async function _submitProfilePin(pin) {
+    async function _submitProfilePin(pin, remove) {
       const pending = _pinPending;
       const profile = pending.profile;
       if (pending.profileMode === 'enter') {
@@ -9172,12 +9182,14 @@
       if (pending.profileMode === 'verify') {
         if (!_verifyProfilePin(profile, pin)) { _pinModalError('PIN incorrecto. Inténtalo de nuevo.'); return; }
         pending.profileMode = 'new';
-        _pinModalSet('PIN del perfil', 'Escribe el PIN nuevo de «' + profile.name + '». Déjalo vacío para quitar el PIN.', 'Continuar');
+        pending.allowRemove = true;
+        _pinModalSet('PIN del perfil', 'Escribe el PIN nuevo de «' + profile.name + '».', 'Continuar', true);
         return;
       }
       if (pending.profileMode === 'new') {
-        if (!pin) {
+        if (remove && pending.allowRemove) {
           await _saveProfilePin(profile, null);
+          if (_pinPending !== pending) return;
           closePinModal();
           showSettingsMessage('PIN quitado de «' + profile.name + '»');
           return;
@@ -9191,24 +9203,30 @@
       if (pending.profileMode === 'confirm') {
         if (pin !== pending.newPin) { _pinModalError('Los PIN no coinciden.'); return; }
         await _saveProfilePin(profile, pin);
+        if (_pinPending !== pending) return;
         closePinModal();
         showSettingsMessage('PIN guardado para «' + profile.name + '»');
       }
     }
 
-    function submitPinModal() {
+    let _pinSubmitting = false;
+    async function submitPinModal(remove = false) {
       const input = document.getElementById('pinModalInput');
-      const err = document.getElementById('pinModalError');
-      const pin = input ? input.value.trim() : '';
-      if (!_pinPending) { closePinModal(); return; }
-      if (_pinPending.profileMode) { _submitProfilePin(pin); return; }
-      if (!_verifyParentalPin(pin)) {
-        if (err) err.classList.remove('hidden');
-        if (input) { input.value = ''; try { input.focus(); } catch (e) {} }
+      const pin = input.value.trim();
+      const pending = _pinPending;
+      if (_pinSubmitting || !pending) return;
+      if (remove && !(pending.profileMode === 'new' && pending.allowRemove)) return;
+      if (pending.profileMode) {
+        const buttons = [...document.querySelectorAll('#pinModal button')];
+        _pinSubmitting = true;
+        buttons.forEach(btn => { btn.disabled = true; });
+        try { await _submitProfilePin(pin, remove); }
+        catch (e) { if (_pinPending === pending) _pinModalError('No se pudo guardar el cambio. Revisa tu conexión e inténtalo de nuevo.'); }
+        finally { _pinSubmitting = false; buttons.forEach(btn => { btn.disabled = false; }); }
         return;
       }
-      const pending = _pinPending;
-      if (pending.series && pending.series.id) _parentalUnlocked[pending.series.id] = true;
+      if (!_verifyParentalPin(pin)) { _pinModalError('PIN incorrecto. Inténtalo de nuevo.'); return; }
+      if (pending.series?.id) _parentalUnlocked[pending.series.id] = true;
       closePinModal();
       try { pending.onUnlocked(); } catch (e) { console.error('Error tras desbloquear con PIN:', e); }
     }
@@ -9226,40 +9244,49 @@
       if (msg) { msg.classList.add('hidden'); msg.textContent = ''; }
       ['parentalCurrentPin', 'parentalNewPin', 'parentalConfirmPin'].forEach(id => {
         const el = document.getElementById(id);
-        if (el) el.value = '';
+        if (el) { el.value = ''; el.removeAttribute('aria-invalid'); }
       });
     }
 
-    function _parentalPinMsg(text, isError) {
+    function _parentalPinMsg(text, isError, input) {
       const msg = document.getElementById('parentalPinMsg');
       if (!msg) return;
       msg.textContent = text;
       msg.classList.remove('hidden');
       msg.classList.toggle('parental-pin-msg--error', !!isError);
+      if (input) { input.setAttribute('aria-invalid', 'true'); input.focus({ preventScroll: true }); }
     }
 
     async function saveParentalPin() {
+      const submit = document.getElementById('parentalPinSave');
+      if (submit.disabled) return;
       if (!_planFeatures().parental) { _parentalPinMsg('El control parental está en el plan Estándar y Premium.', true); return; }
       const currentEl = document.getElementById('parentalCurrentPin');
       const newEl = document.getElementById('parentalNewPin');
       const confirmEl = document.getElementById('parentalConfirmPin');
-      const current = currentEl ? currentEl.value.trim() : '';
-      const next = newEl ? newEl.value.trim() : '';
-      const confirm = confirmEl ? confirmEl.value.trim() : '';
-      if (!/^\d{4}$/.test(next)) { _parentalPinMsg('El PIN debe tener 4 dígitos.', true); return; }
-      if (next !== confirm) { _parentalPinMsg('Los PIN no coinciden. Revísalos.', true); return; }
+      for (const field of [currentEl, newEl, confirmEl]) field.removeAttribute('aria-invalid');
+      const current = currentEl.value.trim();
+      const next = newEl.value.trim();
+      const confirm = confirmEl.value.trim();
+      if (!/^\d{4}$/.test(next)) { _parentalPinMsg('El PIN debe tener 4 dígitos.', true, newEl); return; }
+      if (next !== confirm) { _parentalPinMsg('Los PIN no coinciden. Revísalos.', true, confirmEl); return; }
       if (hasParentalPin()) {
-        if (!current) { _parentalPinMsg('Introduce el PIN actual para cambiarlo.', true); return; }
-        if (!_verifyParentalPin(current)) { _parentalPinMsg('El PIN actual no es correcto.', true); return; }
+        if (!current) { _parentalPinMsg('Introduce el PIN actual para cambiarlo.', true, currentEl); return; }
+        if (!_verifyParentalPin(current)) { _parentalPinMsg('El PIN actual no es correcto.', true, currentEl); return; }
       }
+      submit.disabled = true;
+      _parentalPinMsg('Guardando PIN…', false);
       try {
-        await saveParentalPinRecord(next);
+        const { synced } = await saveParentalPinRecord(next);
         refreshParentalPinUI();
-        _parentalPinMsg('PIN guardado correctamente.', false);
-        showSettingsMessage('PIN parental guardado');
+        if (document.getElementById('settingsSubParental').classList.contains('open')) {
+          _parentalPinMsg(synced ? 'PIN guardado.' : 'PIN guardado en este dispositivo. No se pudo sincronizar con tu cuenta.', false);
+        }
       } catch (e) {
-        _parentalPinMsg('No se pudo guardar el PIN. Inténtalo de nuevo.', true);
-      }
+        if (document.getElementById('settingsSubParental').classList.contains('open')) {
+          _parentalPinMsg('No se pudo guardar el PIN. Inténtalo de nuevo.', true);
+        }
+      } finally { submit.disabled = false; }
     }
 
     function _myListKey() {
@@ -13282,7 +13309,27 @@
     }
 
     document.addEventListener('keydown', (event) => {
+      const pinModal = document.getElementById('pinModal');
+      if (pinModal.style.display === 'flex') {
+        if (event.key === 'Escape') {
+          event.preventDefault();
+          if (!_pinSubmitting) closePinModal();
+        } else if (event.key === 'Tab') {
+          const items = [...pinModal.querySelectorAll('input, button')].filter(el => !el.hidden && !el.disabled);
+          const start = items[0], end = items[items.length - 1];
+          if (!start) return;
+          if (!items.includes(document.activeElement) ||
+              (event.shiftKey && document.activeElement === start) ||
+              (!event.shiftKey && document.activeElement === end)) {
+            event.preventDefault();
+            (event.shiftKey ? end : start).focus({ preventScroll: true });
+          }
+        }
+        return;
+      }
       if (event.key === 'Escape') {
+        const sub = document.querySelector('.settings-sub.open');
+        if (sub) { sub.querySelector('.settings-sub-back')?.click(); return; }
         // Ronda 11: Escape también cierra el reproductor y el detalle.
         const _miniTracks = document.getElementById('miniTracksModal');
         if (_miniTracks && _miniTracks.classList.contains('active')) { closeMiniTracksModal(); return; }
@@ -16821,7 +16868,11 @@
     // ════════════════════════════════════════════════════════════════════════
 
     function closeAllSettingsSubs() {
-      document.querySelectorAll('.settings-sub.open').forEach(el => el.classList.remove('open'));
+      document.querySelectorAll('.settings-sub.open').forEach(el => {
+        el.classList.remove('open');
+        if (el.id === 'settingsSubParental') refreshParentalPinUI();
+      });
+      document.querySelector('#settingsSection > .settings-content').inert = false;
     }
 
     function openSettingsSub(name) {
@@ -16850,7 +16901,12 @@
         if (emailEl && mainEmail) emailEl.textContent = mainEmail.textContent;
       }
       const el = document.getElementById(id);
-      if (el) el.classList.add('open');
+      if (el) {
+        el.classList.add('open');
+        el.scrollTop = 0;
+        el.querySelector('.settings-sub-back')?.focus({ preventScroll: true });
+        document.querySelector('#settingsSection > .settings-content').inert = true;
+      }
       if (name === 'subtitulos') loadAdminSubtitles();
       if (name === 'parental') refreshParentalPinUI(); // Ronda 14 (F2)
       if (name === 'series') loadAdminSeries();
@@ -16870,7 +16926,10 @@
       const id = idMap[name];
       if (!id) return;
       const el = document.getElementById(id);
-      if (el) el.classList.remove('open');
+      if (el?.classList.contains('open')) {
+        closeAllSettingsSubs();
+        document.querySelector(`.settings-nav-row[onclick="openSettingsSub('${name}')"]`)?.focus({ preventScroll: true });
+      }
     }
 
     // Keep for backwards compat (no-op now)
@@ -17124,6 +17183,7 @@
     if (h > 200) document.documentElement.style.setProperty('--vvh', Math.round(h) + 'px');
     const y = window.visualViewport ? window.visualViewport.offsetTop : 0;
     document.documentElement.style.setProperty('--search-viewport-top', Math.round(y) + 'px');
+    document.documentElement.style.setProperty('--pin-viewport-height', Math.round(h) + 'px');
     document.body.classList.toggle('keyboard-open', !!window.visualViewport && window.visualViewport.height < window.innerHeight - 120);
   }
   if (window.visualViewport) {
@@ -17135,7 +17195,10 @@
   document.addEventListener('focusin', function (e) {
     var t = e.target;
     if (t && !t.closest('#searchSection') && /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName)) {
-      setTimeout(function () { try { t.scrollIntoView({ block: 'center', behavior: 'smooth' }); } catch (err) {} }, 250);
+      setTimeout(function () {
+        if (document.activeElement !== t) return;
+        try { t.scrollIntoView({ block: 'nearest' }); } catch (err) {}
+      }, 250);
     }
   });
   syncVvh();
