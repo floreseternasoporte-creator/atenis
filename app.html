@@ -6198,6 +6198,7 @@
             <select class="setting-select" id="audioLanguage">
               <option value="es">Español</option>
               <option value="en">English</option>
+              <option value="pt">Português</option>
               <option value="original">Original</option>
             </select>
           </div>
@@ -10132,7 +10133,7 @@
       localStorage.setItem('atenis_language', storedLang);
       setValue('interfaceLanguage', storedLang);
       setValue('audioLanguage', settings.preferredAudio || 'original');
-      setChecked('defaultSubtitles', settings.defaultSubtitles || false);
+      setChecked('defaultSubtitles', _getMiniSubtitleDefault(settings));
       setValue('subtitleSize', settings.subtitleSize || 'medium');
       setChecked('releaseNotifications', settings.releaseNotifications !== false);
       setChecked('reminderNotifications', settings.reminderNotifications !== false);
@@ -10371,9 +10372,13 @@
       // Subtítulos por defecto - Cambio en tiempo real
       document.getElementById('defaultSubtitles')?.addEventListener('change', function() {
         const settings = readAtenisSettings();
-        settings.defaultSubtitles = this.checked;
+        setMiniDefaultSubtitles(settings, this.checked);
         writeAtenisSettings(settings);
-        
+        if (document.getElementById('miniPlayer')?.classList.contains('active') && !_miniTrailerMode) {
+          setMiniSubtitle(_chooseMiniTracks(settings, _miniDubbedAudioUrls, _miniAvailableSubs, currentLanguage).subtitle);
+          _refreshMiniTracksIfOpen();
+        }
+
         // Aplicar inmediatamente si hay video
         if (videoElement && videoElement.textTracks) {
           const textTracks = videoElement.textTracks;
@@ -10398,14 +10403,16 @@
         const settings = readAtenisSettings();
         settings.preferredAudio = this.value;
         writeAtenisSettings(settings);
-        if (typeof _setMiniAudioTrack === 'function' && document.getElementById('miniPlayer')?.classList.contains('active')) {
+        if (document.getElementById('miniPlayer')?.classList.contains('active') && !_miniTrailerMode) {
           _setMiniAudioTrack(this.value);
+          _refreshMiniTracksIfOpen();
         }
         
         const audioNames = {
           'original': 'Audio Original',
           'es': 'Español',
-          'en': 'English'
+          'en': 'English',
+          'pt': 'Português'
         };
         
         showSettingsMessage(`Audio: ${audioNames[this.value] || this.value}`);
@@ -11976,10 +11983,9 @@
       document.getElementById('miniPlayerTitle').textContent = 'Tráiler · ' + (series.spanishTitle || series.title || '');
       document.getElementById('miniPlayerGenreTag').textContent = series.genre || '';
       updateMiniSaveButton();
-      const dub = document.getElementById('miniDubbedAudio');
-      if (dub) { try { dub.pause(); } catch (e) {} }
+      _resetMiniMediaTracks(vid);
+      closeMiniTracksModal();
       vid.controls = false;
-      vid.muted = false;
       vid.loop = false;
       vid.onended = function() { closeMiniPlayer(); };
       vid.src = normalizeMediaUrl(series.trailer);
@@ -15724,12 +15730,6 @@
       }
 
       // Ronda 15 C3: spinner de carga y aviso si el vídeo no carga (una sola vez).
-      // Ronda 16: preferencias de audio/subtítulos entre sesiones
-      try {
-        const _prefs = readAtenisSettings() || {};
-        if (['original','es','en','pt'].includes(_prefs.preferredAudio)) _miniCurrentAudioLang = _prefs.preferredAudio;
-        if (_prefs.miniSubLangChosen && typeof _prefs.miniSubLang === 'string') { _miniCurrentSubLang = _prefs.miniSubLang; _miniSubLangChosen = true; }
-      } catch (e) {}
       const _miniVid = document.getElementById('miniPlayerVideo');
       if (_miniVid && !_miniVid.dataset.r15VideoBound) {
         _miniVid.dataset.r15VideoBound = 'true';
@@ -15789,8 +15789,8 @@
       const _skipB = document.getElementById('miniSkipIntroBtn');
       if (_skipB) _skipB.style.display = 'none';
       if (player) player.classList.remove('controls-hidden');
-      _miniSubtitleCuesByLang = {};
-      _clearMiniSubtitleOverlay();
+      _resetMiniMediaTracks(vid);
+      closeMiniTracksModal();
 
       clearInterval(_miniProgressInterval);
       _cancelMiniAutoplay(); // Ronda 14 (F1): sin temporizador colgado al cerrar
@@ -15819,6 +15819,7 @@
 
       _miniPlayerEpIdx = idx;
       const ep = eps[idx];
+      _resetMiniMediaTracks(document.getElementById('miniPlayerVideo'));
 
       const total = eps.length;
       document.getElementById('miniPlayerEpLabel').textContent =
@@ -15988,7 +15989,6 @@
     }
 
     let _miniCurrentSubLang = 'off';
-    let _miniSubLangChosen = false; // Ronda 11: true cuando el usuario elige idioma a mano
     let _miniSubtitleCuesByLang = {};
 
     function _normalizeManualSubtitleCues(data) {
@@ -16043,123 +16043,79 @@
 
     let _miniSubtitleBlobUrls = [];
 
-    async function _loadMiniSubtitles(vid, ep, mini) {
-      // Revocar los blobs de subtítulos del episodio anterior antes de crear otros.
+    function _getMiniSubtitleDefault(settings) {
+      return settings.miniSubLangChosen && typeof settings.miniSubLang === 'string'
+        ? settings.miniSubLang !== 'off' : settings.defaultSubtitles === true;
+    }
+
+    function setMiniDefaultSubtitles(settings, enabled) {
+      settings.defaultSubtitles = enabled;
+      // Encender y apagar desde Ajustes no borra el idioma elegido.
+      if (settings.miniSubLang === 'off') delete settings.miniSubLang;
+      settings.miniSubLangChosen = enabled && !!settings.miniSubLang;
+    }
+
+    function _chooseMiniTracks(settings, dubs, subs, uiLanguage) {
+      const prefAudio = settings.preferredAudio;
+      const audio = prefAudio !== 'original' && Object.hasOwn(dubs, prefAudio) && dubs[prefAudio] ? prefAudio : 'original';
+      let subtitle = 'off';
+      if (_getMiniSubtitleDefault(settings)) {
+        const locales = [settings.miniSubLang, String(uiLanguage || '').split('-')[0], 'es', 'en', 'original', ...Object.keys(subs)];
+        subtitle = locales.find(lang => lang && lang !== 'off' && Object.hasOwn(subs, lang)) || 'off';
+      }
+      return { audio, subtitle };
+    }
+
+    function _resetMiniMediaTracks(vid) {
+      _setMiniAudioTrack('original');
+      _miniDubbedAudioUrls = Object.create(null);
+      _miniAvailableSubs = Object.create(null);
+      _miniSubtitleCuesByLang = Object.create(null);
+      _miniCurrentSubLang = 'off';
+      _clearMiniSubtitleOverlay();
+      vid?.querySelectorAll('track').forEach(track => track.remove());
       _miniSubtitleBlobUrls.forEach(url => { try { URL.revokeObjectURL(url); } catch (e) {} });
       _miniSubtitleBlobUrls = [];
-      // Remove all existing tracks
-      Array.from(vid.querySelectorAll('track')).forEach(t => t.remove());
-      // NOTA: no se resetean _miniCurrentSubLang/_miniCurrentAudioLang aquí:
-      // la preferencia del usuario persiste entre episodios y se re-aplica abajo si existe.
-      _miniSubtitleCuesByLang = {};
-      _miniAvailableSubs = {};
-      _clearMiniSubtitleOverlay();
+      for (const id of ['miniAudioSubBtn', 'miniTracksBtn']) {
+        const button = document.getElementById(id);
+        if (button) button.style.display = 'none';
+      }
+    }
 
-      const rawSubs = (ep && ep.subtitles) ? ep.subtitles : {};
-      const subs = {};
-      Object.entries(rawSubs).forEach(([lang, data]) => {
+    function _loadMiniSubtitles(vid, ep, mini) {
+      const subs = Object.create(null);
+      const langLabels = { es: 'Español', en: 'Inglés', pt: 'Portugués', original: mini?.originalLang || 'Original' };
+      for (const [lang, data] of Object.entries(ep?.subtitles || {})) {
         const cues = _normalizeManualSubtitleCues(data)
-          .map(cue => ({
-            start: cue.start || '',
-            end: cue.end || '',
-            text: cue.text || '',
-            _startSeconds: _subtitleTimeToSeconds(cue.start),
-            _endSeconds: _subtitleTimeToSeconds(cue.end)
-          }))
+          .map(cue => ({ text: cue.text || '', _startSeconds: _subtitleTimeToSeconds(cue.start), _endSeconds: _subtitleTimeToSeconds(cue.end) }))
           .filter(cue => cue.text && cue._endSeconds > cue._startSeconds);
         if (cues.length) {
+          // Los cues manuales ya se dibujan en el reproductor, no como pista nativa.
           _miniSubtitleCuesByLang[lang] = cues;
-          subs[lang] = cues;
-        } else if (typeof data === 'string' && data) {
-          subs[lang] = data;
-        }
-      });
-      const hasSubs = Object.keys(subs).length > 0;
-
-      // Load dubbed audio URLs for this episode (from mini.dubbedAudio[epIdx])
-      _miniDubbedAudioUrls = {};
-      if (_miniPlayerMini && _miniPlayerMini.dubbedAudio) {
-        const dubMap = _miniPlayerMini.dubbedAudio[_miniPlayerEpIdx] || {};
-        Object.assign(_miniDubbedAudioUrls, dubMap);
+        } else if (typeof data === 'string' && data.trim()) {
+          const track = document.createElement('track');
+          track.kind = 'subtitles';
+          track.label = langLabels[lang] || lang;
+          track.srclang = lang === 'original' ? 'orig' : lang;
+          track.src = data;
+          vid.appendChild(track);
+        } else continue;
+        subs[lang] = langLabels[lang] || lang;
       }
-      const dubAudio = document.getElementById('miniDubbedAudio');
-      if (dubAudio) { dubAudio.pause(); dubAudio.src = ''; }
-      const vid2 = document.getElementById('miniPlayerVideo');
-      if (vid2) vid2.muted = false;
-      updateMiniMuteBtn();
-
-      const hasDubs = Object.keys(_miniDubbedAudioUrls).some(k => _miniDubbedAudioUrls[k]);
+      _miniAvailableSubs = subs;
+      for (const [lang, url] of Object.entries(mini?.dubbedAudio?.[_miniPlayerEpIdx] || {})) {
+        if (lang !== 'original' && typeof url === 'string' && url.trim()) _miniDubbedAudioUrls[lang] = url;
+      }
+      const hasTracks = Object.keys(subs).length || Object.keys(_miniDubbedAudioUrls).length;
       const audioSubBtn = document.getElementById('miniAudioSubBtn');
-      if (audioSubBtn) audioSubBtn.style.display = (hasSubs || hasDubs) ? 'flex' : 'none';
       const tracksBtn = document.getElementById('miniTracksBtn');
-      if (tracksBtn) tracksBtn.style.display = (hasSubs || hasDubs) ? '' : 'none';
+      if (audioSubBtn) audioSubBtn.style.display = hasTracks ? 'flex' : 'none';
+      if (tracksBtn) tracksBtn.style.display = hasTracks ? '' : 'none';
 
-      if (!hasSubs) {
-        _clearMiniSubtitleOverlay();
-        if (!hasDubs) return;
-      }
-
-      const origLabel = (mini && mini.originalLang) ? mini.originalLang : 'Original';
-      const langLabels = { es: 'Español', en: 'Inglés', original: origLabel };
-
-      await Promise.all(Object.entries(subs).map(async ([lang, data]) => {
-        if (!data) return;
-        // Ronda 11: los cues manuales se muestran SOLO en el overlay propio.
-        // Crear además una pista nativa duplicaba cada línea en pantalla.
-        if (Array.isArray(data)) return;
-        let trackUrl = null;
-        if (typeof data === 'string') {
-          trackUrl = data;
-        }
-        if (!trackUrl) return;
-        const track = document.createElement('track');
-        track.kind = 'subtitles';
-        track.label = langLabels[lang] || lang;
-        track.srclang = lang === 'original' ? 'orig' : lang;
-        track.src = trackUrl;
-        track.default = false;
-        vid.appendChild(track);
-      }));
-
-      // Disable all tracks initially
-      Array.from(vid.textTracks).forEach(t => { t.mode = 'disabled'; });
-
-      // ── Store available subs in global so the tracks modal can read them ──
-      const origLabel2 = (mini && mini.originalLang) ? mini.originalLang : 'Original';
-      _miniAvailableSubs = {};
-      Object.keys(subs).forEach(lang => {
-        const labels = { es: 'Español', en: 'English', original: origLabel2 };
-        _miniAvailableSubs[lang] = labels[lang] || lang;
-      });
-
-      // Build CC menu (now a no-op — modal uses _miniAvailableSubs)
-      _buildMiniSubMenu(subs, mini);
-
-      // Re-aplicar la preferencia del usuario si el episodio nuevo la soporta
-      const prefAudio = _miniCurrentAudioLang;
-      if (prefAudio && prefAudio !== 'original' && _miniDubbedAudioUrls[prefAudio]) {
-        _setMiniAudioTrack(prefAudio);
-      } else {
-        _setMiniAudioTrack('original');
-      }
-      const prefSub = _miniCurrentSubLang;
-      if (prefSub && prefSub !== 'off' && _miniAvailableSubs[prefSub]) {
-        setMiniSubtitle(prefSub);
-      } else if (!_miniSubLangChosen) {
-        // Ronda 11: respetar "Subtítulos por defecto" de Ajustes en el reproductor real.
-        let _defSub = false;
-        try { _defSub = !!(readAtenisSettings() || {}).defaultSubtitles; } catch (e) {}
-        if (_defSub) {
-          const _subOrder = [currentLanguage, 'es', 'en', 'original'];
-          const _pick = _subOrder.find(l => l && _miniAvailableSubs[l]);
-          if (_pick) setMiniSubtitle(_pick);
-          else setMiniSubtitle('off');
-        } else {
-          setMiniSubtitle('off');
-        }
-      } else {
-        setMiniSubtitle('off');
-      }
+      const prefs = _chooseMiniTracks(readAtenisSettings() || {}, _miniDubbedAudioUrls, subs, currentLanguage);
+      _setMiniAudioTrack(prefs.audio);
+      setMiniSubtitle(prefs.subtitle);
+      _refreshMiniTracksIfOpen();
     }
 
     // ── Mini Tracks Modal ────────────────────────────────────────────────────
@@ -16194,7 +16150,9 @@
         const btn = document.createElement('button');
         btn.type = 'button';
         btn.className = 'mini-track-option' + (_miniCurrentAudioLang === lang ? ' active' : '');
-        btn.innerHTML = `<span>${audioLabels[lang] || lang}</span><i class="fas fa-check mto-check"></i>`;
+        btn.innerHTML = '<span></span><i class="fas fa-check mto-check" aria-hidden="true"></i>';
+        btn.querySelector('span').textContent = audioLabels[lang] || lang;
+        btn.setAttribute('aria-pressed', String(_miniCurrentAudioLang === lang));
         btn.onclick = () => { _setMiniAudioTrack(lang, true); _renderMiniTracksModal(); };
         audioContainer.appendChild(btn);
       });
@@ -16214,7 +16172,8 @@
       const offBtn = document.createElement('button');
       offBtn.type = 'button';
       offBtn.className = 'mini-track-option' + (_miniCurrentSubLang === 'off' ? ' active' : '');
-      offBtn.innerHTML = '<span>Apagado</span><i class="fas fa-check mto-check"></i>';
+      offBtn.innerHTML = '<span>Desactivados</span><i class="fas fa-check mto-check" aria-hidden="true"></i>';
+      offBtn.setAttribute('aria-pressed', String(_miniCurrentSubLang === 'off'));
       offBtn.onclick = () => { setMiniSubtitle('off', true); _renderMiniTracksModal(); };
       subContainer.appendChild(offBtn);
 
@@ -16229,65 +16188,71 @@
           btn.type = 'button';
           btn.className = 'mini-track-option' + (_miniCurrentSubLang === lang ? ' active' : '');
           const label = _miniAvailableSubs[lang] || lang;
-          btn.innerHTML = `<span>${label}</span><i class="fas fa-check mto-check"></i>`;
+          btn.innerHTML = '<span></span><i class="fas fa-check mto-check" aria-hidden="true"></i>';
+          btn.querySelector('span').textContent = label;
+          btn.setAttribute('aria-pressed', String(_miniCurrentSubLang === lang));
           btn.onclick = () => { setMiniSubtitle(lang, true); _renderMiniTracksModal(); };
           subContainer.appendChild(btn);
         });
       }
     }
 
+    function _refreshMiniTracksIfOpen() {
+      if (document.getElementById('miniTracksModal')?.classList.contains('active')) _renderMiniTracksModal();
+    }
+
     function _setMiniAudioTrack(lang, fromUser) {
-      _miniCurrentAudioLang = lang;
-      if (fromUser) { try { const st = readAtenisSettings() || {}; st.preferredAudio = lang; writeAtenisSettings(st); } catch (e) {} }
       const vid = document.getElementById('miniPlayerVideo');
       const dubAudio = document.getElementById('miniDubbedAudio');
       if (!vid || !dubAudio) return;
-
-      if (lang === 'original') {
-        dubAudio.pause();
-        dubAudio.src = '';
-        vid.muted = false;
-        vid.onseeked = null;
-      } else {
-        const url = _miniDubbedAudioUrls[lang];
-        if (!url) { vid.muted = false; return; }
-        vid.muted = true;
-        dubAudio.src = url;
-        dubAudio.currentTime = vid.currentTime;
-        if (!vid.paused) dubAudio.play().catch(() => {});
-        // Keep audio in sync
-        vid.onplay  = () => { updateMiniPlayBtn(); dubAudio.play().catch(() => {}); };
-        vid.onpause = () => { updateMiniPlayBtn(); dubAudio.pause(); };
-        vid.onseeked = () => { dubAudio.currentTime = vid.currentTime; };
+      const muted = _miniDubActive() ? dubAudio.muted : vid.muted;
+      const dubUrl = lang !== 'original' && Object.hasOwn(_miniDubbedAudioUrls, lang) ? _miniDubbedAudioUrls[lang] : '';
+      _miniCurrentAudioLang = dubUrl ? lang : 'original';
+      if (fromUser && (dubUrl || lang === 'original')) {
+        const prefs = readAtenisSettings() || {};
+        prefs.preferredAudio = lang;
+        writeAtenisSettings(prefs);
       }
-      closeMiniTracksModal();
-    }
-
-    function _buildMiniSubMenu(subs, mini) {
-      // Populate subtitle section of the new tracks modal when it opens
-      // (The modal renders dynamically via _renderMiniTracksModal)
-      // Kept for compatibility — shows/hides the Audio button instead
+      dubAudio.onerror = null;
+      dubAudio.pause();
+      if (!dubUrl) {
+        if (dubAudio.hasAttribute('src')) {
+          dubAudio.removeAttribute('src');
+          dubAudio.load();
+        }
+        vid.muted = muted;
+      } else {
+        dubAudio.muted = muted;
+        vid.muted = true;
+        dubAudio.src = dubUrl;
+        dubAudio.onerror = () => {
+          _setMiniAudioTrack('original');
+          _refreshMiniTracksIfOpen();
+          showSettingsMessage('El doblaje no está disponible. Seguimos con el audio original.');
+        };
+        dubAudio.playbackRate = vid.playbackRate;
+        try { dubAudio.currentTime = vid.currentTime; } catch (e) {}
+        if (!vid.paused) dubAudio.play().catch(() => {});
+      }
+      updateMiniMuteBtn();
     }
 
     function setMiniSubtitle(lang, fromUser) {
       if (fromUser) {
-        _miniSubLangChosen = true;
-        try { const st = readAtenisSettings() || {}; st.miniSubLang = lang; st.miniSubLangChosen = true; writeAtenisSettings(st); } catch (e) {}
+        const prefs = readAtenisSettings() || {};
+        if (lang !== 'off') prefs.miniSubLang = lang;
+        setMiniDefaultSubtitles(prefs, lang !== 'off');
+        writeAtenisSettings(prefs);
       }
       _miniCurrentSubLang = lang;
       const vid = document.getElementById('miniPlayerVideo');
       if (!vid) return;
 
       Array.from(vid.textTracks).forEach(track => {
-        if (lang === 'off') {
-          track.mode = 'disabled';
-        } else {
-          const trackLang = track.srclang === 'orig' ? 'original' : track.srclang;
-          track.mode = (trackLang === lang) ? 'showing' : 'disabled';
-        }
+        const trackLang = track.srclang === 'orig' ? 'original' : track.srclang;
+        track.mode = trackLang === lang ? 'showing' : 'disabled';
       });
       _updateMiniSubtitleOverlay();
-      closeMiniTracksModal();
     }
 
     function toggleMiniSubMenu() { openMiniTracksModal(); }
