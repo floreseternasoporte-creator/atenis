@@ -6957,6 +6957,9 @@
         <button class="detail-play-btn" id="detailPlayBtn" onclick="playDetailTitle()">
           <i class="fas fa-play"></i><span id="detailPlayLabel">Reproducir</span>
         </button>
+        <button type="button" class="detail-share-btn" id="detailRestartBtn" onclick="restartDetailPlayback()" style="display:none;">
+          <i class="fas fa-rotate-left" aria-hidden="true"></i><span id="detailRestartLabel">Desde el principio</span>
+        </button>
         <button class="detail-list-btn" id="detailListBtn" onclick="toggleDetailMyList()" aria-label="Mi Lista">
           <i class="fas fa-plus"></i><span data-i18n="detail_mylist">Mi Lista</span>
         </button>
@@ -9794,8 +9797,10 @@
     // Llamadas repetidas solo mueven el contenido pendiente, nunca crean
     // más de un temporizador ni escriben a cada segundo.
     function queueWatchProgressSync(historyItem) {
-      if (!historyItem || !historyItem.seriesId) return;
+      const uid = _atenisCurrentUid();
+      if (!historyItem || !historyItem.seriesId || !uid) return;
       _watchSyncPending = {
+        uid: uid,
         seriesId: historyItem.seriesId,
         type: historyItem.type || 'series',
         progress: historyItem.progress,
@@ -9823,18 +9828,18 @@
       const item = _watchSyncPending;
       _watchSyncPending = null;
       if (!item) return;
-      if (!_watchSyncAvailable()) return;
+      if (!_watchSyncAvailable() || item.uid !== _atenisCurrentUid()) return;
       const payload = {
         progress: Math.round(Number(item.progress) || 0),
         currentTimeSec: Number(item.currentTimeSec) || 0,
         durationSec: Number(item.durationSec) || 0,
         episodeIdx: Number.isInteger(item.episodeIdx) ? item.episodeIdx : 0,
         type: item.type || 'series',
-        updatedAt: Date.now()
+        updatedAt: Date.parse(item.watchedAt) || Date.now()
       };
       _watchSyncLastWriteAt = Date.now();
       try {
-        const ref = database.ref('users/' + _atenisCurrentUid()
+        const ref = database.ref('users/' + item.uid
           + '/watchProgress/' + item.seriesId + '/'
           + _watchSyncEpisodeId(item.seriesId, item.episodeIdx));
         const p = ref.set(payload);
@@ -9856,6 +9861,7 @@
       if (!force && _watchSyncRestoredAt
           && Date.now() - _watchSyncRestoredAt < WATCH_SYNC_RESTORE_MIN_MS) return false;
       _watchSyncRestoredAt = Date.now();
+      const uid = _atenisCurrentUid();
       // Ronda 15 (A3): marcador de borrado remoto (número = borrado total,
       // objeto = borrado por serie). El progreso anterior al marcador no se
       // reimporta. El marcador local de sesión cubre el caso en que el
@@ -9863,15 +9869,15 @@
       let _deletedAtRemote = null;
       try {
         const _delSnap = await withFirebaseTimeout(
-          database.ref('users/' + _atenisCurrentUid() + '/watchProgressDeletedAt').once('value'),
+          database.ref('users/' + uid + '/watchProgressDeletedAt').once('value'),
           'watchProgressDeletedAt', 8000);
         if (_delSnap) _deletedAtRemote = _delSnap.val();
       } catch (e) { _deletedAtRemote = null; }
       try {
         const snap = await withFirebaseTimeout(
-          database.ref('users/' + _atenisCurrentUid() + '/watchProgress').once('value'),
+          database.ref('users/' + uid + '/watchProgress').once('value'),
           'watchProgress', 8000);
-        if (!snap) return false;
+        if (!snap || uid !== _atenisCurrentUid()) return false;
         let remote = snap.val();
         let _migratedLegacy = false;
         if (!remote || typeof remote !== 'object' || !Object.keys(remote).length) {
@@ -9879,7 +9885,7 @@
           // settings; si el kind 'history' está vacío, se importa de ahí.
           try {
             const _oldSnap = await withFirebaseTimeout(
-              database.ref('users/' + _atenisCurrentUid()).once('value'),
+              database.ref('users/' + uid).once('value'),
               'watchProgressLegacy', 8000);
             const _old = _oldSnap && _oldSnap.val();
             if (_old && _old.watchProgress && typeof _old.watchProgress === 'object'
@@ -9889,7 +9895,7 @@
             }
           } catch (e) { /* sin progreso viejo: nada que migrar */ }
         }
-        if (!remote || typeof remote !== 'object') return false;
+        if (!remote || typeof remote !== 'object' || uid !== _atenisCurrentUid()) return false;
         const history = readAtenisHistory();
         let changed = false;
         Object.keys(remote).forEach(seriesId => {
@@ -9940,7 +9946,7 @@
           writeAtenisHistory(history);
         }
         if (_migratedLegacy && changed) {
-          try { database.ref('users/' + _atenisCurrentUid() + '/watchProgress').set(remote); } catch (e) {}
+          try { database.ref('users/' + uid + '/watchProgress').set(remote); } catch (e) {}
         }
         return changed;
       } catch (err) {
@@ -9961,19 +9967,21 @@
       if (firstPlayable < 0) return { epIdx: 0, startTime: 0, hasProgress: false };
       if (!item) return { epIdx: firstPlayable, startTime: 0, hasProgress: false };
       const savedEp = Number.isInteger(item.episodeIdx) ? item.episodeIdx : 0;
-      let epIdx = Math.max(0, Math.min(savedEp, eps.length - 1));
+      if (savedEp < 0 || savedEp >= eps.length) return { epIdx: firstPlayable, startTime: 0, hasProgress: false };
+      const epIdx = savedEp;
       if (!isEpisodePlayable(series, eps[epIdx])) return { epIdx: firstPlayable, startTime: 0, hasProgress: false };
       const t = Number(item.currentTimeSec) || 0;
       const d = Number(item.durationSec) || 0;
       const pct = Number(item.progress) || 0;
-      const finishedEp = pct >= 95 || (d > 0 && t >= d - 10);
+      const finishedEp = pct >= 95 || (d > 0 && t >= Math.max(d * 0.9, d - 10));
       if (finishedEp) {
         const nextIdx = nextPlayableEpisodeIdx(series, epIdx);
         if (nextIdx >= 0) return { epIdx: nextIdx, startTime: 0, hasProgress: true };
         return { epIdx: firstPlayable, startTime: 0, hasProgress: false };
       }
-      const hasProgress = pct >= 3 || t > 5;
-      return { epIdx, startTime: (t > 5 ? t : 0), hasProgress };
+      const shouldSeek = t > (d > 0 ? Math.min(5, d * 0.05) : 5);
+      const hasProgress = pct >= 3 || shouldSeek;
+      return { epIdx, startTime: shouldSeek ? t : 0, hasProgress };
     }
     function resumeSeriesFromHistory(seriesId) {
       const series = seriesDatabase[seriesId];
@@ -9982,8 +9990,6 @@
       const history = readAtenisHistory();
       const item = history.find(h => h.seriesId === seriesId);
       const target = _resumeTargetFor(series, item);
-      hideAllSections();
-      setTopBarMode(true);
       showMiniPlayer(seriesId, target.epIdx, target.startTime);
     }
 
@@ -10005,20 +10011,12 @@
       const prunedHistory = history.filter(item => seriesDatabase[item.seriesId]);
       if (prunedHistory.length !== history.length) writeAtenisHistory(prunedHistory);
 
-      // Ronda 16: en curso (3–99%) más el episodio terminado que ya
-      // tiene siguiente listo (la tarjeta avanza, no desaparece).
+      // La tarjeta y Play comparten el mismo destino, también al acabar
+      // un episodio o cuando cambia su disponibilidad.
       const inProgress = prunedHistory
-        .filter(item => {
-          const pct = Number(item.progress) || 0;
-          if (pct >= 3 && pct <= 99) return true;
-          if (pct > 99) {
-            const s2 = seriesDatabase[item.seriesId];
-            const eps2 = (s2 && s2.episodes) || [];
-            return eps2.length > 1 && nextPlayableEpisodeIdx(s2, Number(item.episodeIdx) || 0) >= 0;
-          }
-          return false;
-        })
-        .sort((a, b) => new Date(b.watchedAt) - new Date(a.watchedAt))
+        .map(item => ({ item, target: _resumeTargetFor(seriesDatabase[item.seriesId], item) }))
+        .filter(({ target }) => target.hasProgress)
+        .sort((a, b) => new Date(b.item.watchedAt) - new Date(a.item.watchedAt))
         .slice(0, 10);
 
       if (inProgress.length === 0) {
@@ -10029,15 +10027,19 @@
       carousel.innerHTML = '';
 
       let renderedCount = 0;
-      inProgress.forEach(item => {
+      inProgress.forEach(({ item, target }) => {
         const series = seriesDatabase[item.seriesId];
         if (!series) return;
         renderedCount++;
 
-        const timeLeftSec = item.durationSec > 0
+        const willPlayNext = target.epIdx !== item.episodeIdx && target.startTime === 0;
+        const shownProgress = willPlayNext ? 0 : Math.round(Math.max(0, Math.min(100, Number(item.progress) || 0)));
+        const timeLeftSec = !willPlayNext && item.durationSec > 0
           ? Math.max(0, item.durationSec - (item.currentTimeSec || 0))
           : 0;
-        const timeLeftLabel = timeLeftSec > 60
+        const timeLeftLabel = willPlayNext
+          ? (currentLanguage === 'en' ? 'Next episode' : 'Siguiente episodio')
+          : timeLeftSec > 60
           ? `${Math.round(timeLeftSec / 60)} min restantes`
           : timeLeftSec > 0
             ? `${Math.round(timeLeftSec)} seg restantes`
@@ -10050,10 +10052,9 @@
         const contTitle = series.spanishTitle || series.title || '';
         card.setAttribute('aria-label', 'Continuar viendo ' + contTitle);
         card.onclick = () => resumeSeriesFromHistory(series.id);
-        card.onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); resumeSeriesFromHistory(series.id); } };
+        card.onkeydown = (e) => { if (e.target === card && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); resumeSeriesFromHistory(series.id); } };
         const _epsCount = (series.episodes || []).length;
-        const _target = _resumeTargetFor(series, item);
-        const _epLabel = _epsCount > 1 ? ('EP ' + (_target.epIdx + 1)) : '';
+        const _epLabel = _epsCount > 1 ? ('EP ' + (target.epIdx + 1)) : '';
         const _poster = safePosterUrl(series.backdrop || series.poster) || ATENIS_POSTER_PLACEHOLDER;
         card.innerHTML = `
           <img src="${escapeAttr(_poster)}" alt="${escapeAttr(contTitle)}" loading="lazy" onerror="handlePosterError(this)">
@@ -10063,7 +10064,7 @@
             <div class="continue-title">${escapeHtml(contTitle)}</div>
             ${_epLabel ? `<div class="continue-ep-label">${escapeHtml(_epLabel)}</div>` : ''}
             <div class="continue-progress-bar">
-              <div class="continue-progress-fill" style="width:${Math.round(Math.min(100, Number(item.progress) || 0))}%"></div>
+              <div class="continue-progress-fill" style="width:${shownProgress}%"></div>
             </div>
             ${timeLeftLabel ? `<div class="continue-time-left">${escapeHtml(timeLeftLabel)}</div>` : ''}
           </div>
@@ -11939,6 +11940,10 @@
       const player = document.getElementById('miniPlayer');
       const vid = document.getElementById('miniPlayerVideo');
       if (!player || !vid) return;
+      if (vid && _miniResumeSeekHandler) {
+        vid.removeEventListener('loadedmetadata', _miniResumeSeekHandler);
+        _miniResumeSeekHandler = null;
+      }
       _miniPlayerMini = series;
       _miniPlayerEpIdx = -1;
       _miniTrailerMode = true;
@@ -12099,6 +12104,8 @@
           notifyBtn.innerHTML = inList ? '<i class="fas fa-check"></i><span>Aviso puesto</span>' : '<i class="fas fa-bell"></i><span>Avísame</span>';
         }
       };
+      const restartBtn = document.getElementById('detailRestartBtn');
+      if (restartBtn) restartBtn.style.display = 'none';
       if (!series) { if (playBtn) playBtn.classList.add('detail-play-locked'); setNotify(false); return; }
       const locked = !!(series.releaseDate && !isMovieAvailable(series));
       if (locked) {
@@ -12113,6 +12120,11 @@
         const history = readDetailHistory();
         const item = history.find(h => h.seriesId === _detailSeriesId);
         const target = _resumeTargetFor(series, item);
+        if (restartBtn && target.startTime > 0) {
+          restartBtn.style.display = '';
+          const restartLabel = document.getElementById('detailRestartLabel');
+          if (restartLabel) restartLabel.textContent = currentLanguage === 'en' ? 'Start over' : 'Desde el principio';
+        }
         label.textContent = target.hasProgress
           ? (currentLanguage === 'en' ? 'Continue' : 'Continuar')
           : (currentLanguage === 'en' ? 'Watch now' : 'Ver ahora');
@@ -12151,13 +12163,16 @@
         if (_sched) showEpisodeLockedMessage(_sched.ep); else showSettingsMessage(t('no_episodes'));
         return;
       }
-      _detailStack = [];
-      closeDetailView();
-      if (target.hasProgress) {
-        resumeSeriesFromHistory(seriesId);
-        return;
-      }
-      showMiniPlayer(seriesId, target.epIdx);
+      showMiniPlayer(seriesId, target.epIdx, target.startTime);
+    }
+
+    function restartDetailPlayback() {
+      const id = _detailSeriesId;
+      const series = id && seriesDatabase[id];
+      if (!series) return;
+      const item = readDetailHistory().find(h => h.seriesId === id);
+      const target = _resumeTargetFor(series, item);
+      if (target.startTime > 0) showMiniPlayer(id, target.epIdx, 0);
     }
 
     function playDetailEpisode(flatIdx) {
@@ -15643,12 +15658,15 @@
       if (!mini) return;
 
       // Cerrar el detalle si está abierto (evita z-index latente).
-      if (document.getElementById('detailView')?.classList.contains('active')) closeDetailView();
+      if (document.getElementById('detailView')?.classList.contains('active')) {
+        _detailStack = [];
+        closeDetailView();
+      }
 
       _miniPlayerMini = mini;
       _miniTrailerMode = false;
       _miniPlayerEpIdx = epIdx || 0;
-      _miniPlayerResumeTime = Number(startTime) > 5 ? Number(startTime) : 0;
+      _miniPlayerResumeTime = Number.isFinite(Number(startTime)) && Number(startTime) > 0 ? Number(startTime) : 0;
 
       const player = document.getElementById('miniPlayer');
       if (!player) return;
@@ -15734,15 +15752,11 @@
       if (player) player.classList.remove('active');
 
       const vid = document.getElementById('miniPlayerVideo');
-      // Guardar progreso final antes de cerrar
-      if (vid && _miniPlayerMini && vid.duration) {
-        const pct = (vid.currentTime / vid.duration) * 100;
-        if (pct >= 1) {
-          saveToHistory(_miniPlayerMini.id, pct, vid.currentTime, vid.duration, (_miniPlayerMini.type || 'series'), _miniPlayerEpIdx);
-        }
+      if (vid && _miniResumeSeekHandler) {
+        vid.removeEventListener('loadedmetadata', _miniResumeSeekHandler);
+        _miniResumeSeekHandler = null;
       }
-      // Ronda 14 F3: subir el progreso final ya (el saveToHistory de
-      // arriba lo dejó encolado; el flush lo escribe sin esperar).
+      _saveMiniProgressNow();
       flushWatchProgressSync();
       _resetMiniZoom();
       if (vid) { vid.pause(); vid.removeAttribute('src'); vid.load(); }
@@ -15813,10 +15827,10 @@
           _miniResumeSeekHandler = null;
         }
         const resumeAt = Number(startTime);
-        if (Number.isFinite(resumeAt) && resumeAt > 5) {
+        if (Number.isFinite(resumeAt) && resumeAt > 0) {
           _miniResumeSeekHandler = () => {
             try {
-              if (vid.duration && resumeAt < vid.duration - 5) vid.currentTime = resumeAt;
+              if (Number.isFinite(vid.duration) && resumeAt < vid.duration) vid.currentTime = resumeAt;
             } catch (e) {}
             if (_miniResumeSeekHandler) {
               vid.removeEventListener('loadedmetadata', _miniResumeSeekHandler);
@@ -15864,6 +15878,8 @@
       vid.onseeked = () => { const d = document.getElementById('miniDubbedAudio'); if (d && _miniDubActive()) d.currentTime = vid.currentTime; };
       applyMiniSpeed(getMiniSpeed());
       vid.onended = function() {
+        _cancelMiniAutoplay();
+        _saveMiniProgressNow();
         let _autoplayOff = false;
         try { _autoplayOff = (readAtenisSettings() || {}).autoplay === false; } catch (e) {}
         const nextIdx = nextPlayableEpisodeIdx(_miniPlayerMini, _miniPlayerEpIdx);
@@ -15872,7 +15888,7 @@
           vid.classList.add('mini-ending');
           const nextEp = eps[nextIdx];
           const titleEl = document.getElementById('miniNextTitle');
-          if (titleEl) titleEl.textContent = nextEp.title || ('Episodio ' + (_miniPlayerEpIdx + 2));
+          if (titleEl) titleEl.textContent = nextEp.title || ('Episodio ' + (nextIdx + 1));
           // Ronda 15 (A7): en PiP la cuenta atrás correría invisible y sin
           // forma de cancelarla: salir de PiP para que se vea el overlay.
           try { if (typeof _miniIsInPip === 'function' && _miniIsInPip()) _exitMiniPip(); } catch (e) {}
@@ -15896,7 +15912,6 @@
           }, 1000);
         } else {
           // Ronda 16: pantalla final con Reproducir de nuevo / Mi Lista / Más como esto.
-          _saveMiniProgressNow();
           updateMiniPlayBtn();
           _showMiniEndOverlay();
         }
@@ -15939,7 +15954,7 @@
       _updateMiniSubtitleOverlay();
 
       // Guardar progreso como mucho cada 5 s o si el cambio es >= 1%.
-      if (_miniPlayerMini && vid.duration && pct >= 1) {
+      if (!_miniTrailerMode && _miniPlayerMini && Number.isFinite(vid.duration) && vid.duration > 0 && pct >= 1) {
         const now = Date.now();
         if (now - _miniLastHistorySaveAt >= 5000 || Math.abs(pct - _miniLastHistoryPct) >= 1) {
           _miniLastHistorySaveAt = now;
@@ -16280,7 +16295,7 @@
       if (_miniTrailerMode) return;
       try {
         const vid = document.getElementById('miniPlayerVideo');
-        if (vid && _miniPlayerMini && vid.duration) {
+        if (vid && _miniPlayerMini && Number.isFinite(vid.duration) && vid.duration > 0) {
           const pct = (vid.currentTime / vid.duration) * 100;
           if (pct >= 1) saveToHistory(_miniPlayerMini.id, pct, vid.currentTime, vid.duration, (_miniPlayerMini.type || 'series'), _miniPlayerEpIdx);
           flushWatchProgressSync();
@@ -16621,10 +16636,7 @@
 
     function _skipToNextMiniEp() {
       _cancelMiniAutoplay();
-      const eps = (_miniPlayerMini && _miniPlayerMini.episodes) || [];
-      if (_miniPlayerEpIdx < eps.length - 1) {
-        _playMiniEp(_miniPlayerEpIdx + 1);
-      }
+      nextMiniEpisode();
     }
 
     let _miniInfoSheetOpen = false;
