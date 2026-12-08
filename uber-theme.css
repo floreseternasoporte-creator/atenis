@@ -4034,3 +4034,71 @@ body.keyboard-open #searchSection .search-content-area {
   font-weight: 650;
   cursor: pointer;
 }
+
+/* Configuración y PIN: los botones oscuros necesitan texto claro. */
+#settingsSection .settings-btn.primary,
+#pinModal .settings-btn.primary {
+  background: #101828 !important;
+  color: #fff !important;
+  border-color: #101828 !important;
+}
+#settingsSection .settings-btn.primary:hover,
+#pinModal .settings-btn.primary:hover {
+  background: #243042 !important;
+  border-color: #243042 !important;
+}
+#settingsSection .settings-btn:disabled,
+#pinModal button:disabled { opacity: .65; cursor: wait; }
+#settingsSection :is(button, [role="button"], input, select):focus-visible,
+#pinModal :is(button, input):focus-visible {
+  outline: 2px solid #1859B9 !important;
+  outline-offset: 2px;
+}
+#settingsSection .settings-sub-topbar { min-height: calc(58px + env(safe-area-inset-top, 0px)) !important; }
+#settingsSection .settings-sub-topbar-title { overflow-wrap: anywhere; }
+#settingsSection .settings-sub-back { min-width: 44px; min-height: 44px; }
+body.settings-open.keyboard-open .bottom-nav { display: none !important; }
+body.keyboard-open #settingsSection .settings-sub-body { padding-bottom: 20px !important; }
+#parentalPinForm {
+  box-sizing: border-box;
+  padding: 0 16px 20px;
+  overflow: visible;
+}
+#parentalPinForm .setting-item { padding-inline: 0; gap: 12px; }
+#parentalPinForm .setting-info { min-width: 0; }
+#parentalPinForm .parental-pin-hint { margin-top: 12px !important; }
+#parentalPinForm .parental-pin-input {
+  min-height: 44px;
+  width: clamp(76px, 24vw, 110px) !important;
+}
+#parentalPinForm .parental-pin-msg {
+  padding: 10px 12px;
+  margin: 12px 0 !important;
+  border-radius: 8px;
+  background: #F0F7F2;
+  color: #20553A !important;
+}
+#parentalPinForm .parental-pin-msg--error { background: #FFF1EF; color: #8D210E !important; }
+#parentalPinSave { margin-top: 14px; }
+#pinModal {
+  top: var(--search-viewport-top, 0px) !important;
+  bottom: auto !important;
+  height: var(--pin-viewport-height, 100dvh);
+  overflow-y: auto;
+  box-sizing: border-box;
+  padding: max(12px, env(safe-area-inset-top, 0px)) 16px max(12px, env(safe-area-inset-bottom, 0px)) !important;
+  align-items: flex-start !important;
+  overscroll-behavior-y: contain;
+}
+#pinModal .pin-modal-card { margin-block: auto; }
+#pinModal .pin-modal-input { min-height: 44px; }
+#pinModal .pin-modal-error { color: #8D210E !important; overflow-wrap: anywhere; }
+#pinModal .settings-btn { min-height: 48px; min-width: 0; white-space: normal; }
+#pinModal .pin-modal-remove {
+  margin-top: 12px;
+  padding: 10px 8px;
+  min-height: 44px;
+  background: #FFF1EF;
+  color: #8D210E;
+  cursor: pointer;
+}
