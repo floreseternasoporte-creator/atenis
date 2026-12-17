@@ -5637,7 +5637,7 @@
     }
 
   </style>
-  <link rel="stylesheet" href="uber-theme.css?v=78">
+  <link rel="stylesheet" href="uber-theme.css?v=79">
 </head>
 <body>
   <div id="google_translate_element" style="display: none;"></div>
@@ -5734,6 +5734,16 @@
           <h2 class="section-title">Top 10 de hoy</h2>
         </div>
         <div class="trending-numbered" id="trendingNumbered"></div>
+      </div>
+
+      <!-- En emisión: series que se publican poco a poco -->
+      <div class="section" id="airingSection" style="display:none;">
+        <div class="section-header">
+          <h2 class="section-title">En emisión</h2>
+        </div>
+        <div class="carousel-container">
+          <div class="carousel" id="airingCarousel"></div>
+        </div>
       </div>
 
       <!-- Anime -->
@@ -6787,6 +6797,15 @@
           <div class="mini-field-hint">Con tráiler ya se publica; el video se podrá ver en su fecha de estreno.</div>
         </div>
         <div class="mini-form-group">
+          <label>Emisión</label>
+          <select id="miniAiringStatus">
+            <option value="">Automático</option>
+            <option value="airing">En emisión</option>
+            <option value="complete">Completa</option>
+          </select>
+          <div class="mini-field-hint">En emisión: se publica poco a poco y sale en el carrusel «En emisión». Completa: sin etiqueta. Automático: se detecta con episodios de fecha futura.</div>
+        </div>
+        <div class="mini-form-group">
           <label>Destacado</label>
           <div class="mini-lang-checkboxes">
             <label class="mini-lang-check"><input type="checkbox" id="miniFeatured"> Destacado</label>
@@ -7283,6 +7302,15 @@
           <option value="draft">Borrador (solo tú lo ves)</option>
         </select>
         <div class="mini-field-hint">Sin video se guarda como borrador automáticamente.</div>
+      </div>
+      <div class="mini-form-group">
+        <label>Emisión</label>
+        <select id="meditAiringStatus">
+          <option value="">Automático</option>
+          <option value="airing">En emisión</option>
+          <option value="complete">Completa</option>
+        </select>
+        <div class="mini-field-hint">En emisión: se está publicando poco a poco y sale en el carrusel «En emisión» con su etiqueta. Completa: la etiqueta desaparece. Automático: se detecta si hay episodios con fecha futura.</div>
       </div>
 
       <!-- Featured / Trending toggles -->
@@ -11174,6 +11202,16 @@
       setTimeout(() => { _top10IdsCache = null; }, 60000);
       return _top10IdsCache;
     }
+    // En emisión: la serie se está publicando poco a poco. El admin puede
+    // marcarla En emisión o Completa en el editor; en Automático se
+    // detecta sola si tiene episodios con fecha futura. Al marcarla
+    // Completa, la etiqueta desaparece.
+    function _isAiring(series) {
+      if (!series || series.type !== 'tv') return false;
+      if (series.airingStatus === 'complete') return false;
+      if (series.airingStatus === 'airing') return true;
+      return !!nextScheduledEpisode(series);
+    }
     function _cardLabel(series) {
       if (!series) return '';
       if (series.isLocked) return 'No disponible';
@@ -11190,6 +11228,7 @@
       const updated = Number(new Date(series.updatedAt || 0)) || 0;
       if (series.type === 'tv' && maxSeason > 1 && recentEp) return 'Nueva temporada';
       if (series.type === 'tv' && recentEp) return 'Nuevo episodio';
+      if (_isAiring(series)) return 'En emisión';
       const created = Number(new Date(series.createdAt || 0)) || 0;
       if (created && (now - created) <= 14 * day) return 'Recién agregado';
       if (series.type === 'tv' && maxSeason > 1 && updated && (now - updated) <= 30 * day) return 'Nueva temporada';
@@ -11406,6 +11445,24 @@
       });
     }
 
+    function renderAiringSection() {
+      const section = document.getElementById('airingSection');
+      const carousel = document.getElementById('airingCarousel');
+      if (!section || !carousel) return;
+      const items = Object.values(seriesDatabase)
+        .filter(x => x && x.id && isPublishedTitle(x) && _isAllowedByParental(x) && _isAiring(x))
+        .sort((a, b) => {
+          const na = nextScheduledEpisode(a), nb = nextScheduledEpisode(b);
+          if (na && nb) return na.date - nb.date;
+          if (na) return -1;
+          if (nb) return 1;
+          return _homeScore(b) - _homeScore(a);
+        });
+      carousel.innerHTML = '';
+      section.style.display = items.length ? '' : 'none';
+      items.forEach(series => carousel.appendChild(createContentCard(series)));
+    }
+
     function renderFlavorsGrid(options = {}) {
       const container = document.getElementById('flavorsGrid');
       const section = document.getElementById('flavorsSection');
@@ -11528,6 +11585,7 @@
       renderWatchAgain();
       renderCollections();
       renderTrendingNumbered();
+      renderAiringSection();
       renderFlavorsGrid();
       renderMyListCarousel();
       _checkReleaseNotifications();
@@ -11928,6 +11986,7 @@
         }
       }
       if (series.genre) metaParts.push(`<span>${escapeHtml(series.genre)}</span>`);
+      if (_isAiring(series)) metaParts.push('<span class="rating-badge">En emisión</span>');
       const metaEl = document.getElementById('detailMeta');
       if (metaEl) metaEl.innerHTML = metaParts.join('');
 
@@ -14030,6 +14089,8 @@ ${_audioTracksSectionHtml('edit', i, ep.audioTracks)}
       document.getElementById('meditFeatured').checked = !!m.isFeatured;
       document.getElementById('meditTrending').checked = !!m.isTrending;
       document.getElementById('meditLocked').checked   = !!m.isLocked;
+      const meditAiring = document.getElementById('meditAiringStatus');
+      if (meditAiring) meditAiring.value = m.airingStatus || '';
       document.getElementById('meditCoverMsg').textContent = '';
 
       // Load saved font style
@@ -14293,6 +14354,7 @@ ${_audioTracksSectionHtml('edit', i, ep.audioTracks)}
           isFeatured:     document.getElementById('meditFeatured').checked,
           isTrending:     document.getElementById('meditTrending').checked,
           isLocked:       document.getElementById('meditLocked').checked,
+          airingStatus:   (document.getElementById('meditAiringStatus') || {}).value || '',
           releaseDate:    releaseDateVal,
           titleFont,
           episodes:       _miniEditEpisodes,
@@ -15135,7 +15197,7 @@ ${_audioTracksSectionHtml('edit', i, ep.audioTracks)}
     function _meditFormSnapshot() {
       const ids = ['meditTitle', 'meditTitleEs', 'meditTitleEn', 'meditGenre', 'meditYear',
         'meditType', 'meditDuration', 'meditPart', 'meditTrailer', 'meditLogo', 'meditReleaseDate',
-        'meditDescEs', 'meditDescEn', 'meditRating', 'meditOrigLang', 'meditPublishStatus'];
+        'meditDescEs', 'meditDescEn', 'meditRating', 'meditOrigLang', 'meditPublishStatus', 'meditAiringStatus'];
       const values = ids.map(id => _fieldValue(id));
       const checks = ['meditSubEs', 'meditSubEn', 'meditSubOrig', 'meditFeatured', 'meditTrending', 'meditLocked']
         .map(id => !!(document.getElementById(id) || {}).checked);
@@ -15369,6 +15431,7 @@ ${_audioTracksSectionHtml('edit', i, ep.audioTracks)}
       const _mf = document.getElementById('miniFeatured'); if (_mf) _mf.checked = false;
       const _mt = document.getElementById('miniTrending'); if (_mt) _mt.checked = false;
       const _ml = document.getElementById('miniLocked'); if (_ml) _ml.checked = false;
+      const _ma = document.getElementById('miniAiringStatus'); if (_ma) _ma.value = '';
       const _mr = document.getElementById('miniReleaseInput'); if (_mr) _mr.value = '';
       document.getElementById('miniSubEs').checked = false;
       document.getElementById('miniSubEn').checked = false;
@@ -16432,6 +16495,7 @@ ${_audioTracksSectionHtml('new', idx, [])}
           isTrending:     !!(document.getElementById('miniTrending') && document.getElementById('miniTrending').checked),
           releaseDate:    (document.getElementById('miniReleaseInput') && document.getElementById('miniReleaseInput').value) || '',
           isLocked:       !!(document.getElementById('miniLocked') && document.getElementById('miniLocked').checked),
+          airingStatus:   (document.getElementById('miniAiringStatus') || {}).value || '',
           publishStatus:  wantDraft ? 'draft' : 'published',
           titleFont,
           episodes,
