@@ -5637,7 +5637,7 @@
     }
 
   </style>
-  <link rel="stylesheet" href="uber-theme.css?v=80">
+  <link rel="stylesheet" href="uber-theme.css?v=81">
 </head>
 <body>
   <div id="google_translate_element" style="display: none;"></div>
@@ -8198,6 +8198,25 @@
       return typeof value === 'string' || typeof value === 'number' ? String(value) : '';
     }
     const _searchStopWords = new Set('a al de del el la las los en y un una unos unas con para the of and in on'.split(' '));
+    // Como suena: b/v, c/k/qu, z/s, ll/y, h muda, g/j. Así «kevin»,
+    // «quevin» o «yuvia» encuentran lo mismo.
+    function _searchPhonetic(word) {
+      return String(word || '')
+        .replace(/qu/g, 'k').replace(/c(?=[aou])/g, 'k').replace(/c/g, 's')
+        .replace(/z/g, 's').replace(/v/g, 'b').replace(/ll/g, 'y')
+        .replace(/h/g, '').replace(/g(?=[ei])/g, 'j').replace(/y/g, 'i')
+        .replace(/(.)\1+/g, '$1');
+    }
+    const _searchSynonyms = {
+      miedo: 'terror', susto: 'terror', risa: 'comedia', gracioso: 'comedia',
+      amor: 'romance', romantica: 'romance', romantico: 'romance',
+      ninos: 'familiar', infantil: 'familiar', familia: 'familiar',
+      dibujos: 'animacion', caricatura: 'animacion', caricaturas: 'animacion',
+      magia: 'fantasia', magico: 'fantasia', espacio: 'ciencia ficcion',
+      guerra: 'accion', pelea: 'accion', crimen: 'misterio', detective: 'misterio',
+      triste: 'drama', llorar: 'drama'
+    };
+    const _searchNumbers = { uno: '1', una: '1', dos: '2', tres: '3', cuatro: '4', cinco: '5', seis: '6', siete: '7', ocho: '8', nueve: '9', diez: '10' };
     const _searchWordGroups = [
       ['terror', 'horror'], ['suspenso', 'suspense', 'thriller'],
       ['accion', 'action'], ['animacion', 'animation', 'animado', 'animada'],
@@ -8228,7 +8247,8 @@
       if (!phrase) return [];
       const allTokens = phrase.split(' ');
       const meaningful = allTokens.filter(tok => !_searchStopWords.has(tok));
-      const tokens = [...new Set(meaningful.length ? meaningful : allTokens)];
+      const tokens = [...new Set((meaningful.length ? meaningful : allTokens)
+        .map(tok => _searchNumbers[tok] || tok))];
       const scored = [];
       (items || getBrowseItems()).forEach(series => {
         const titles = [...new Set([
@@ -8238,28 +8258,51 @@
         const titleWords = new Set(titles.join(' ').split(' '));
         const genres = new Set(searchGenreWords([series.genre, series.genres, series.tags, series.keywords]).split(' '));
         const credits = new Set(searchWords(searchMetadata([series.cast, series.actors, series.director])).split(' '));
+        const episodeTitles = (series.episodes || []).map(ep => ep && (ep.title || ep.name)).filter(Boolean);
         const description = new Set(searchWords(searchMetadata([
-          series.description, series.descriptionEs, series.descriptionEn, series.year
+          series.description, series.descriptionEs, series.descriptionEn, series.year, episodeTitles
         ])).split(' '));
+        const titleJoined = titles.map(t => t.replace(/ /g, ''));
+        const titlePhonetic = new Set([...titleWords].map(_searchPhonetic));
+        const genrePhonetic = new Set([...genres].map(_searchPhonetic));
+        const creditPhonetic = new Set([...credits].map(_searchPhonetic));
         let score = titles.includes(phrase) ? 1600 :
           titles.some(t => t.startsWith(phrase)) ? 700 :
           titles.some(t => (' ' + t + ' ').includes(' ' + phrase + ' ')) ? 380 : 0;
         let typoUsed = false;
-        for (const tok of tokens) {
+        let matched = 0;
+        for (const rawTok of tokens) {
+          const tok = _searchSynonyms[rawTok] || rawTok;
+          const tokParts = tok.split(' ');
           const prefix = words => tok.length >= 2 && [...words].some(word => word.startsWith(tok));
-          if (titleWords.has(tok)) score += 120;
-          else if (prefix(titleWords)) score += 90;
-          else if (genres.has(tok)) score += 75;
-          else if (credits.has(tok)) score += 65;
-          else if (prefix(genres)) score += 55;
-          else if (prefix(credits)) score += 42;
-          else if (description.has(tok) && tok.length >= 3) score += 20;
+          const infix = words => tok.length >= 3 && [...words].some(word => word.includes(tok));
+          const phon = _searchPhonetic(tok);
+          if (titleWords.has(tok)) { score += 120; matched++; }
+          else if (tokParts.length > 1 && tokParts.every(part => genres.has(part))) { score += 75; matched++; }
+          else if (prefix(titleWords)) { score += 90; matched++; }
+          else if (genres.has(tok)) { score += 75; matched++; }
+          else if (credits.has(tok)) { score += 65; matched++; }
+          else if (prefix(genres)) { score += 55; matched++; }
+          else if (prefix(credits)) { score += 42; matched++; }
+          else if (titleJoined.some(t => tok.length >= 3 && t.includes(tok))) { score += 70; matched++; }
+          else if (infix(titleWords)) { score += 60; matched++; }
+          else if (titlePhonetic.has(phon)) { score += 58; matched++; }
+          else if (genrePhonetic.has(phon) || creditPhonetic.has(phon)) { score += 40; matched++; }
+          else if (description.has(tok) && tok.length >= 3) { score += 20; matched++; }
+          else if (infix(description)) { score += 12; matched++; }
           else if (!typoUsed && tok.length >= 4 && !/\d/.test(tok) &&
             ([...titleWords, ...genres, ...credits].some(word => word.length >= 4 && searchOneEdit(tok, word)))) {
             score += 14;
             typoUsed = true;
-          } else return;
+            matched++;
+          }
         }
+        // Con varias palabras basta que la mayoría coincida; una sola
+        // palabra tiene que coincidir sí o sí.
+        if (!matched || matched < Math.ceil(tokens.length * 0.6)) return;
+        if (matched < tokens.length) score -= (tokens.length - matched) * 45;
+        score += (typeof _homeScore === 'function') ? Math.min(24, _homeScore(series) * 0.22) : 0;
+        if (series.isLocked) score -= 30;
         scored.push({ series, score });
       });
       scored.sort((a, b) => b.score - a.score ||
@@ -10852,7 +10895,8 @@
 
       function buildFeaturedHero() {
         heroItems = Object.values(seriesDatabase)
-          .filter(s => _isCatalogVisible(s) && (s.isFeatured || s.isTrending));
+          .filter(s => _isCatalogVisible(s) && (s.isFeatured || s.isTrending))
+          .sort((a, b) => _homeScore(b) - _homeScore(a)).slice(0, 8);
         if (!heroItems.length) {
           document.getElementById('featuredHero').style.display = 'none';
           return;
@@ -11252,13 +11296,53 @@
         wrap.appendChild(ribbon);
       }
     }
-    // Puntaje para ordenar filas: tendencia, destacado, vistas y frescura.
+    // Perfil de gustos: géneros y tipos que el usuario ve, guarda y
+    // califica, con más peso para lo reciente y lo que termina.
+    let _tasteCache = null;
+    function _tasteProfile() {
+      if (_tasteCache) return _tasteCache;
+      const genres = {}, types = {}, watched = new Set(), listed = new Set();
+      const add = (series, w) => {
+        if (!series) return;
+        String(series.genre || '').split(',').forEach(g => {
+          const k = g.trim().toLowerCase();
+          if (k) genres[k] = (genres[k] || 0) + w;
+        });
+        if (series.type) types[series.type] = (types[series.type] || 0) + w;
+      };
+      readAtenisHistory().forEach((h, i) => {
+        const s2 = seriesDatabase[h.seriesId];
+        if (!s2) return;
+        watched.add(h.seriesId);
+        const recency = Math.max(0.4, 1.6 - i * 0.12);
+        const done = (Number(h.progress) || 0) >= 90 ? 1.5 : 1;
+        add(s2, 3 * recency * done);
+      });
+      try { getMyListItems().forEach(({ series }) => { listed.add(series.id); add(series, 2); }); } catch (e) {}
+      _tasteCache = { genres, types, watched, listed };
+      setTimeout(() => { _tasteCache = null; }, 30000);
+      return _tasteCache;
+    }
+    // Puntaje del inicio: gustos del usuario + tendencia + destacado +
+    // vistas + frescura + emisión, y baja lo ya visto.
     function _homeScore(series) {
+      const taste = _tasteProfile();
+      let affinity = 0;
+      String(series.genre || '').split(',').forEach(g => {
+        affinity += Math.min(18, (taste.genres[g.trim().toLowerCase()] || 0) * 2.2);
+      });
+      affinity += Math.min(8, (taste.types[series.type] || 0) * 0.8);
       const created = Number(new Date(series.createdAt || 0)) || 0;
       const ageDays = created ? (Date.now() - created) / 86400000 : 999;
-      return (series.isTrending ? 40 : 0) + (series.isFeatured ? 25 : 0) +
+      const rating = Number(series.ratingAvg) || 0;
+      return affinity +
+        (series.isTrending ? 34 : 0) + (series.isFeatured ? 22 : 0) +
         Math.min(30, Math.log10(1 + getBrowsePopularity(series)) * 10) +
-        Math.max(0, 20 - ageDays / 3);
+        Math.max(0, 22 - ageDays / 2.5) +
+        (_isAiring(series) ? 10 : 0) +
+        (rating ? rating * 2 : 0) +
+        (taste.listed.has(series.id) ? 6 : 0) -
+        (taste.watched.has(series.id) ? 26 : 0);
     }
 
     function createContentCard(series, opts = {}) {
@@ -11485,10 +11569,8 @@
       const items = Object.values(seriesDatabase)
         .filter(s2 => s2 && s2.id && _isCatalogVisible(s2) && !_busy.has(s2.id) && _isAllowedByParental(s2))
         .map(s2 => {
-          let sc = 0;
-          String(s2.genre || '').split(',').forEach(g => { sc += _genreScore[g.trim().toLowerCase()] || 0; });
-          if (s2.isTrending) sc += 1;
-          if (s2.isFeatured) sc += 1;
+          let sc = _homeScore(s2);
+          String(s2.genre || '').split(',').forEach(g => { sc += (_genreScore[g.trim().toLowerCase()] || 0) * 4; });
           return { s2, sc };
         })
         .sort((a, b) => b.sc - a.sc)
