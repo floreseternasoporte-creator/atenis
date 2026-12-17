@@ -5637,7 +5637,7 @@
     }
 
   </style>
-  <link rel="stylesheet" href="uber-theme.css?v=92">
+  <link rel="stylesheet" href="uber-theme.css?v=93">
 </head>
 <body>
   <div id="google_translate_element" style="display: none;"></div>
@@ -11277,13 +11277,17 @@
     function _rankScore(x) {
       const created = Number(new Date(x.createdAt || 0)) || 0;
       const ageDays = created ? Math.max(1, (Date.now() - created) / 86400000) : 365;
-      return (_rankSignals(x) / Math.sqrt(ageDays + 3)) * 10 +
-        (Number(x.ratingAvg) || 0) * 1.5;
+      const signals = _rankSignals(x);
+      const maturity = Math.min(6, ageDays / 15);
+      const complete = (x.poster ? 1 : 0) + (x.backdrop ? 1 : 0) + (x.logo ? 0.5 : 0);
+      return (signals > 0 ? 1000 : 0) +
+        (signals / Math.sqrt(ageDays + 3)) * 10 +
+        (Number(x.ratingAvg) || 0) * 1.5 + maturity + complete;
     }
     function _top10Ids() {
       if (_top10IdsCache) return _top10IdsCache;
       const ranked = Object.values(seriesDatabase || {})
-        .filter(x => x && x.id && _isCatalogVisible(x) && _rankSignals(x) > 0)
+        .filter(x => x && x.id && _isCatalogVisible(x))
         .sort((a, b) => _rankScore(b) - _rankScore(a))
         .slice(0, 10);
       _top10IdsCache = new Map(ranked.map((x, i) => [x.id, i + 1]));
@@ -11547,7 +11551,7 @@
       if (!container) return;
       // Ronda 20: Top 10 real por popularidad (vistas + tendencia/destacado).
       const items = Object.values(seriesDatabase)
-        .filter(s => s && s.id && _isCatalogVisible(s) && _isAllowedByParental(s) && _rankSignals(s) > 0)
+        .filter(s => s && s.id && _isCatalogVisible(s) && _isAllowedByParental(s))
         .sort((a, b) => _rankScore(b) - _rankScore(a))
         .slice(0, 10);
       container.innerHTML = '';

@@ -4534,3 +4534,6 @@ body.detail-open .skiptranslate, body.detail-open .goog-te-banner-frame { displa
 
 /* R144: el banner desactivado no debe asomar */
 .live-banner[style*="display: none"] { display: none !important; }
+
+/* R145: insignias ocultas de verdad, sin píldoras vacías */
+.detail-top-badge[style*="display: none"] { display: none !important; }
