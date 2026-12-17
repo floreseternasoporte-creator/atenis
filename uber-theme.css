@@ -4347,3 +4347,24 @@ body.keyboard-open #settingsSection .settings-sub-body { padding-bottom: 20px !i
   .audio-track-row .at-remove-btn { grid-column: 2 !important; }
   .audio-track-row .at-upload-btn { grid-column: 1 / -1 !important; }
 }
+
+/* R134: nada se sale de la pantalla; aviso de contenido no disponible */
+.mini-upload-container, .mini-edit-container { overflow-x: hidden !important; }
+.mini-upload-container *, .mini-edit-container * { min-width: 0 !important; }
+.mini-lang-checkboxes { align-items: flex-start !important; }
+.mini-lang-check { flex: 0 1 auto !important; height: auto !important; align-self: flex-start !important; }
+.mini-field-hint { overflow-wrap: anywhere !important; }
+.detail-blocked-notice {
+  display: flex !important; gap: 14px !important; align-items: flex-start !important;
+  background: #F9FAFB !important; border: 1px solid #EAECF0 !important; border-radius: 16px !important;
+  padding: 16px !important; margin-bottom: 16px !important;
+}
+.detail-blocked-notice > i {
+  flex: 0 0 auto !important; width: 42px !important; height: 42px !important; border-radius: 50% !important;
+  background: #101828 !important; color: #FFFFFF !important; font-size: 16px !important;
+  display: flex !important; align-items: center !important; justify-content: center !important;
+}
+.detail-blocked-notice strong { display: block !important; font-size: 15px !important; font-weight: 800 !important; color: #101828 !important; margin-bottom: 3px !important; }
+.detail-blocked-notice span { display: block !important; font-size: 13px !important; line-height: 1.5 !important; color: #667085 !important; }
+.detail-view.is-blocked .detail-episode-list { opacity: .45 !important; }
+.detail-view.is-blocked #detailTrailerBtn, .detail-view.is-blocked #detailRestartBtn { display: none !important; }

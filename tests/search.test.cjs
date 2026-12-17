@@ -34,7 +34,7 @@ const ids = (ctx, query) => Array.from(ctx.searchContent(query), item => item.id
 
 test('prioriza el título exacto sobre descripciones y popularidad', () => {
   const ctx = context();
-  assert.deepEqual(ids(ctx, 'La casa de papel'), ['paper', 'doc']);
+  assert.deepEqual(ids(ctx, 'La casa de papel'), ['paper', 'lockedTitle', 'doc']);
   assert.equal(ids(ctx, 'casa papel')[0], 'paper');
   assert.deepEqual(ids(ctx, 'money-heist'), ['paper']);
 });
@@ -54,15 +54,15 @@ test('admite prefijos y un error razonable sin corregir números o devolver ruid
   assert.deepEqual(ids(ctx, 'zzzz zzzz'), []);
   assert.deepEqual(ids(ctx, '?#'), []);
 });
-test('excluye borradores y títulos bloqueados tanto al explorar como al escribir', () => {
+test('excluye borradores y control parental; el bloqueado se ve y se bloquea en el detalle', () => {
   const ctx = context();
-  assert.deepEqual(Array.from(ctx.getBrowseItems(), item => item.id), ['paper','doc','train','cosmos','classic']);
-  assert.deepEqual(ids(ctx, 'la casa de papel'), ['paper','doc']);
+  assert.deepEqual(Array.from(ctx.getBrowseItems(), item => item.id), ['paper','doc','train','cosmos','classic','lockedTitle']);
+  assert.deepEqual(ids(ctx, 'la casa de papel'), ['paper','lockedTitle','doc']);
 });
 test('el filtro Series incluye series y miniseries sin incluir películas', () => {
   const ctx = context();
   ctx._searchTypeFilter = 'tv';
-  assert.deepEqual(Array.from(ctx.getBrowseItems().filter(ctx._searchTypeMatches), item => item.id), ['paper','doc','cosmos','classic']);
+  assert.deepEqual(Array.from(ctx.getBrowseItems().filter(ctx._searchTypeMatches), item => item.id), ['paper','doc','cosmos','classic','lockedTitle']);
   ctx._searchTypeFilter = 'movie';
   assert.deepEqual(Array.from(ctx.getBrowseItems().filter(ctx._searchTypeMatches), item => item.id), ['train']);
 });

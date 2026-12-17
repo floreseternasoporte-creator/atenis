@@ -5637,7 +5637,7 @@
     }
 
   </style>
-  <link rel="stylesheet" href="uber-theme.css?v=73">
+  <link rel="stylesheet" href="uber-theme.css?v=74">
 </head>
 <body>
   <div id="google_translate_element" style="display: none;"></div>
@@ -6985,6 +6985,13 @@
       </div>
     </div>
     <div class="detail-body">
+      <div class="detail-blocked-notice" id="detailBlockedNotice" style="display:none;">
+        <i class="fas fa-lock" aria-hidden="true"></i>
+        <div>
+          <strong>Este contenido no está disponible</strong>
+          <span>No se puede reproducir por ahora. Vuelve más tarde o explora el resto del catálogo.</span>
+        </div>
+      </div>
       <div class="detail-actions">
         <button class="detail-play-btn" id="detailPlayBtn" onclick="playDetailTitle()">
           <i class="fas fa-play"></i><span id="detailPlayLabel">Reproducir</span>
@@ -7279,12 +7286,12 @@
       </div>
 
       <!-- Featured / Trending toggles -->
-      <div style="display:flex;gap:12px;margin-bottom:12px;">
+      <div class="mini-lang-checkboxes" style="margin-bottom:4px;">
         <label class="mini-lang-check"><input type="checkbox" id="meditFeatured"> Destacado</label>
         <label class="mini-lang-check"><input type="checkbox" id="meditTrending"> En tendencias</label>
         <label class="mini-lang-check"><input type="checkbox" id="meditLocked"> Bloqueado</label>
-        <div class="mini-field-hint">Bloqueado: nadie más lo ve en el catálogo ni puede abrirlo; le sale «Este título no está disponible». Tú sí lo ves para desbloquearlo.</div>
       </div>
+      <div class="mini-field-hint" style="margin-bottom:12px;">Bloqueado: el título se ve, pero en su detalle, en vez de Reproducir, sale «Este contenido no está disponible» y nadie puede verlo.</div>
 
       <!-- Episodes management section -->
 <div class="mini-edit-section-label" id="meditEpisodesLabel">Episodios y pistas de audio</div>
@@ -8251,12 +8258,10 @@
       label.className = 'search-result-title';
       label.textContent = title || 'Sin título';
       card.appendChild(label);
-      if (series.year) {
-        const year = document.createElement('span');
-        year.className = 'search-result-meta';
-        year.textContent = series.year;
-        card.appendChild(year);
-      }
+      const meta = document.createElement('span');
+      meta.className = 'search-result-meta';
+      meta.textContent = series.isLocked ? 'No disponible' : (series.year || '');
+      if (meta.textContent) card.appendChild(meta);
       return card;
     }
 
@@ -11171,8 +11176,7 @@
       } else if (isTop10) {
         badgeHtml = `<div class="nr-badge top10">TOP 10</div>`;
       } else if (!opts.newRelease && !opts.flavor) {
-        const blockedMark = series.isLocked && isSeriesAdmin();
-        badgeHtml = `<div class="${isLocked || blockedMark ? 'premiere-badge' : 'movie-badge'}">${blockedMark ? 'Bloqueado' : isLocked ? 'Estreno' : getContentTypeLabel(series)}</div>`;
+        badgeHtml = `<div class="${series.isLocked || isLocked ? 'premiere-badge' : 'movie-badge'}">${series.isLocked ? 'No disponible' : isLocked ? 'Estreno' : getContentTypeLabel(series)}</div>`;
       }
 
       card.innerHTML = `
@@ -11395,18 +11399,15 @@
       });
     }
 
-    // R133: «Bloqueado» en el editor bloquea de verdad. Para quien no es
-    // admin el título desaparece del catálogo, la búsqueda y Continuar
-    // viendo; si llega por un enlace o historial, ve «no disponible».
-    // El admin lo sigue viendo para poder desbloquearlo.
+    // R133/R134: «Bloqueado» en el editor bloquea de verdad. El título se
+    // sigue viendo en el catálogo y la búsqueda, pero en su detalle, en
+    // vez de Reproducir, sale «Este contenido no está disponible» y el
+    // reproductor lo rechaza para todos, admin incluido (para verlo hay
+    // que desbloquearlo en el editor).
     function _isBlockedForViewer(s) {
-      return !!(s && s.isLocked && !isSeriesAdmin());
+      return !!(s && s.isLocked);
     }
-    function isPublishedTitle(s) {
-      if (!s) return true;
-      if (s.publishStatus === 'draft') return false;
-      return !_isBlockedForViewer(s);
-    }
+    function isPublishedTitle(s) { return !s || s.publishStatus !== 'draft'; }
     function showTitleUnavailable() {
       document.getElementById('titleUnavailableOverlay')?.remove();
       const overlay = document.createElement('div');
@@ -11737,7 +11738,6 @@
     function showSeriesDetail(seriesId) {
       const series = seriesDatabase[seriesId];
       if (!series) return;
-      if (_isBlockedForViewer(series)) { showTitleUnavailable(); return; }
       requirePinForSeries(series, () => _showSeriesDetailInner(seriesId));
     }
 
@@ -11809,7 +11809,10 @@
     function openDetailView(seriesId) {
       const series = seriesDatabase[seriesId];
       if (!series) return;
-      if (_isBlockedForViewer(series)) { showTitleUnavailable(); return; }
+      const _detailViewEl = document.getElementById('detailView');
+      if (_detailViewEl) _detailViewEl.classList.toggle('is-blocked', !!series.isLocked);
+      const _blockedNotice = document.getElementById('detailBlockedNotice');
+      if (_blockedNotice) _blockedNotice.style.display = series.isLocked ? '' : 'none';
       _setThemeColor('#000000');
       _detailSeriesId = seriesId;
       // Ronda 16: abrir en la temporada donde va el usuario.
@@ -11829,7 +11832,7 @@
       if (hero) hero.style.backgroundImage = _detailBg ? `url("${encodeURI(_detailBg)}")` : 'linear-gradient(135deg, #232F3E 0%, #131921 100%)';
       if (hero) hero.style.backgroundColor = '#131921'; // Ronda 15 C4: fondo marino si el póster está roto
       // Ronda 21: avance silencioso en el detalle si el título trae tráiler.
-      _setupDetailTrailer(series);
+      if (!series.isLocked) _setupDetailTrailer(series);
 
       const badge = document.getElementById('detailTypeBadge');
       if (badge) badge.textContent = getDetailTypeLabel(series);
@@ -12245,6 +12248,16 @@
       const restartBtn = document.getElementById('detailRestartBtn');
       if (restartBtn) restartBtn.style.display = 'none';
       if (!series) { if (playBtn) playBtn.classList.add('detail-play-locked'); setNotify(false); return; }
+      const playIcon = playBtn ? playBtn.querySelector('i') : null;
+      if (series.isLocked) {
+        label.textContent = 'No disponible';
+        if (playIcon) playIcon.className = 'fas fa-lock';
+        if (playBtn) { playBtn.classList.add('detail-play-locked'); playBtn.setAttribute('aria-disabled', 'true'); }
+        setNotify(false);
+        return;
+      }
+      if (playIcon) playIcon.className = 'fas fa-play';
+      if (playBtn) playBtn.removeAttribute('aria-disabled');
       const locked = !!(series.releaseDate && !isMovieAvailable(series));
       if (locked) {
         label.textContent = 'Disponible el ' + formatReleaseDate(series.releaseDate);
@@ -12290,6 +12303,7 @@
       const seriesId = _detailSeriesId;
       const series = seriesDatabase[seriesId];
       if (!series) return;
+      if (series.isLocked) { showSettingsMessage('Este contenido no está disponible.'); return; }
       if (series.releaseDate && !isMovieAvailable(series)) { showLockedMessage(series); return; }
       const history = readDetailHistory();
       const item = history.find(h => h.seriesId === seriesId);
@@ -12318,6 +12332,7 @@
       const id = _detailSeriesId;
       const series = seriesDatabase[id];
       if (!series) return;
+      if (series.isLocked) { showSettingsMessage('Este contenido no está disponible.'); return; }
       if (series.releaseDate && !isMovieAvailable(series)) { showLockedMessage(series); return; }
       const _detailEps = series.episodes || [];
       const _detailEp = _detailEps[flatIdx] || null;
@@ -14676,6 +14691,12 @@ ${_audioTracksSectionHtml('edit', i, ep.audioTracks)}
         const btn = row.querySelector('.at-upload-btn');
         if (btn) btn.innerHTML = '<i class="fas fa-check-circle"></i> Cambiar';
         if (status) status.textContent = 'Pista lista. Se oirá en vez del audio original.';
+        // Como los videos: al subir una pista en una ficha nueva, la ficha
+        // se guarda sola como borrador con la pista ya puesta.
+        if (scope === 'new') {
+          if (!miniUploadData.draftId) miniUploadData.draftId = 'serie-' + Date.now() + '-' + Math.random().toString(36).slice(2, 7);
+          _ensureCreateDraftSaved();
+        }
         if (fill) fill.style.width = '100%';
       } catch (err) {
         if (status) {
@@ -15333,7 +15354,8 @@ ${_audioTracksSectionHtml('edit', i, ep.audioTracks)}
     }
 
     function closeSeriesUpload(force) {
-      const uploadingNow = (miniUploadData.episodes || []).some(e => e && e.uploading);
+      const uploadingNow = (miniUploadData.episodes || []).some(e => e && e.uploading) ||
+        !!document.querySelector('#miniUploadModal [data-audio-row][data-uploading="1"]');
       if (!force && !uploadingNow) {
         const state = _editorState('new');
         const dirty = state.title || state.cover || state.desc || state.logo || state.trailer ||
@@ -16236,7 +16258,7 @@ ${_audioTracksSectionHtml('new', idx, [])}
       }
       for (const ep of miniUploadData.episodes) {
         const audioCheck = _collectAudioTracks('new', ep.id);
-        if (audioCheck.error) {
+        if (audioCheck.error && !opts.silent) {
           if (!opts.silent) alert(audioCheck.error);
           goToMiniStep(3);
           return;
