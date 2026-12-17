@@ -11,6 +11,7 @@ const ALLOWED_ORIGINS = (process.env.ALLOWED_ORIGINS || 'https://floreseternasop
 const MAX_SINGLE_PUT_BYTES = 5 * 1024 * 1024 * 1024;
 const MAX_VIDEO_BYTES = 20 * 1024 * 1024 * 1024;
 const MAX_IMAGE_BYTES = 25 * 1024 * 1024;
+const MAX_AUDIO_BYTES = 2 * 1024 * 1024 * 1024;
 const MIN_PART_BYTES = 16 * 1024 * 1024;
 const JWKS_URL = 'https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com';
 const COGNITO_POOL_ID = process.env.COGNITO_POOL_ID || 'us-east-1_NbV5HFTli';
@@ -22,6 +23,7 @@ let jwksCache = { keys: null, expiresAt: 0 };
 
 const VIDEO_TYPES = new Set(['video/mp4', 'video/webm', 'video/quicktime', 'video/x-m4v']);
 const IMAGE_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp', 'image/gif']);
+const AUDIO_TYPES = new Set(['audio/mpeg', 'audio/mp4', 'audio/aac', 'audio/wav', 'audio/ogg', 'audio/opus', 'audio/flac']);
 
 function corsHeaders(event) {
   const origin = event.headers?.origin || event.headers?.Origin || '';
@@ -94,7 +96,7 @@ function safeFileName(name) {
 
 function makeKey(kind, fileName) {
   const now = new Date();
-  const prefix = kind === 'video' ? 'videos' : 'images';
+  const prefix = kind === 'video' ? 'videos' : kind === 'audio' ? 'audio' : 'images';
   return `${prefix}/${now.getUTCFullYear()}/${String(now.getUTCMonth() + 1).padStart(2, '0')}/${crypto.randomUUID()}-${safeFileName(fileName)}`;
 }
 function validVideoKey(key) {
@@ -115,7 +117,7 @@ export async function handler(event) {
 
     const body = JSON.parse(event.body || '{}');
     const action = String(body.action || 'single');
-    const kind = body.kind === 'image' ? 'image' : 'video';
+    const kind = body.kind === 'image' ? 'image' : body.kind === 'audio' ? 'audio' : 'video';
     const contentType = String(body.contentType || '').toLowerCase();
     const size = Number(body.size || 0);
 
@@ -156,9 +158,10 @@ export async function handler(event) {
       return reply(event, 200, { ok: true });
     }
 
-    const allowed = kind === 'video' ? VIDEO_TYPES : IMAGE_TYPES;
+    const allowed = kind === 'video' ? VIDEO_TYPES : kind === 'audio' ? AUDIO_TYPES : IMAGE_TYPES;
     if (!allowed.has(contentType)) return reply(event, 400, { error: 'Tipo de archivo no permitido' });
     if (kind === 'image' && size > MAX_IMAGE_BYTES) return reply(event, 413, { error: 'La imagen supera 25 MB' });
+    if (kind === 'audio' && size > MAX_AUDIO_BYTES) return reply(event, 413, { error: 'El audio supera 2 GB' });
     if (size > MAX_SINGLE_PUT_BYTES) return reply(event, 413, { error: 'El archivo supera 5 GB; usa la subida por partes' });
 
     const key = makeKey(kind, body.fileName);

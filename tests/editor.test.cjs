@@ -1,0 +1,83 @@
+'use strict';
+const vm = require('node:vm');
+const { readFileSync } = require('node:fs');
+const { join } = require('node:path');
+const assert = require('node:assert/strict');
+const test = require('node:test');
+
+const html = readFileSync(join(__dirname, '..', 'app.html'), 'utf8');
+function fn(name) {
+  const m = new RegExp('^    function ' + name + '\\([^\\n]*(?:\\n[\\s\\S]*?^    })?', 'm').exec(html);
+  assert.ok(m, name);
+  if (m[0].split('\n')[0].trim().endsWith('}')) return m[0].split('\n')[0];
+  return m[0];
+}
+const ctx = vm.createContext({});
+vm.runInContext([
+  '_audioTrackKey', '_audioTrackLabelForKey', '_normalizeAudioTracks',
+  '_buildDubbedAudioMap', '_audioContentType', '_validateAudioFile',
+  '_isValidEditorYear', '_editorCompleteness', '_adminSeriesMissing',
+  '_adminSeriesMatches'
+].map(fn).join('\n'), ctx);
+
+test('el nombre de la pista se normaliza a clave de idioma', () => {
+  assert.equal(ctx._audioTrackKey('Español'), 'es');
+  assert.equal(ctx._audioTrackKey('Inglés'), 'en');
+  assert.equal(ctx._audioTrackKey('Portugués'), 'pt');
+  assert.equal(ctx._audioTrackKey('Português (Brasil)'), 'portugues-brasil');
+  assert.equal(ctx._audioTrackKey('  Coreano '), 'ko');
+});
+
+test('pistas nuevas y legadas se unen sin duplicar idioma', () => {
+  const tracks = ctx._normalizeAudioTracks(
+    { audioTracks: [{ label: 'Español', url: 'https://x/es.mp3' }, { label: 'Portugués', url: 'https://x/pt.mp3' }] },
+    { es: 'https://viejo/es.mp3', en: 'https://x/en.mp3' });
+  assert.deepEqual(JSON.parse(JSON.stringify(tracks)), [
+    { label: 'Español', url: 'https://x/es.mp3' },
+    { label: 'Portugués', url: 'https://x/pt.mp3' },
+    { label: 'Inglés', url: 'https://x/en.mp3' }
+  ]);
+});
+
+test('el mapa legado dubbedAudio se construye por episodio', () => {
+  const map = ctx._buildDubbedAudioMap([
+    { audioTracks: [{ label: 'Español', url: 'a' }] },
+    { audioTracks: [] },
+    { audioTracks: [{ label: 'Inglés', url: 'b' }, { label: 'Portugués', url: 'c' }] }
+  ]);
+  assert.deepEqual(JSON.parse(JSON.stringify(map)), { 0: { es: 'a' }, 2: { en: 'b', pt: 'c' } });
+});
+
+test('validación de archivos de audio', () => {
+  assert.equal(ctx._validateAudioFile({ name: 'doblaje.mp3', type: '', size: 1000 }), '');
+  assert.equal(ctx._validateAudioFile({ name: 'doblaje.m4a', type: 'audio/x-m4a', size: 1000 }), '');
+  assert.match(ctx._validateAudioFile({ name: 'foto.png', type: 'image/png', size: 1000 }), /MP3/);
+  assert.match(ctx._validateAudioFile({ name: 'x.mp3', type: 'audio/mpeg', size: 0 }), /vacío/);
+});
+
+test('año del editor y ficha completa', () => {
+  assert.equal(ctx._isValidEditorYear('2013'), true);
+  assert.equal(ctx._isValidEditorYear('213'), false);
+  assert.equal(ctx._isValidEditorYear('abcd'), false);
+  const full = ctx._editorCompleteness({
+    type: 'tv', cover: 'c', titleEs: 'a', titleEn: 'b', desc: 'd',
+    genre: 'Fantasía', year: '2013', logo: 'l', backdrop: 'w', trailer: 't', video: true
+  });
+  assert.equal(full.pct, 100);
+  const empty = ctx._editorCompleteness({ type: 'tv' });
+  assert.equal(empty.pct, 0);
+  assert.equal(empty.items.length, 9);
+});
+
+test('catálogo admin: buscar sin acentos y filtrar incompletas', () => {
+  const mako = {
+    titleEs: 'Las sirenas de Mako', titleEn: 'Mako Mermaids', genre: 'Fantasía',
+    year: '2013', type: 'tv', publishStatus: 'draft', poster: 'p', episodes: []
+  };
+  assert.equal(ctx._adminSeriesMatches(mako, 'sirenas fantasia', 'all'), true);
+  assert.equal(ctx._adminSeriesMatches(mako, 'mermaids', 'draft'), true);
+  assert.equal(ctx._adminSeriesMatches(mako, '', 'published'), false);
+  assert.equal(ctx._adminSeriesMatches(mako, '', 'incomplete'), true);
+  assert.ok(ctx._adminSeriesMissing(mako).includes('Sin logo'));
+  assert.ok(ctx._adminSeriesMissing(mako).includes('Sin video'));
+});

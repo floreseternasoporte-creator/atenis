@@ -5637,7 +5637,7 @@
     }
 
   </style>
-  <link rel="stylesheet" href="uber-theme.css?v=72">
+  <link rel="stylesheet" href="uber-theme.css?v=73">
 </head>
 <body>
   <div id="google_translate_element" style="display: none;"></div>
@@ -6332,11 +6332,26 @@
       </div>
       <div class="settings-sub-body">
         <div class="settings-sub-group">
-          <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;padding:4px 4px 12px;">
-            <p style="margin:0;color:#9aa4bc;font-size:13px;line-height:1.45;">Publica, edita o elimina las series que se muestran en el catálogo.</p>
-            <button class="settings-btn primary" type="button" onclick="openSeriesUpload()" style="width:auto;white-space:nowrap;padding:9px 13px;"><i class="fas fa-plus"></i> Nueva</button>
+          <div class="admin-series-head">
+            <div>
+              <p class="admin-series-sub">Publica, edita o elimina lo que se muestra en el catálogo.</p>
+              <p class="admin-series-count" id="adminSeriesCount"></p>
+            </div>
+            <button class="settings-btn primary admin-new-btn" type="button" onclick="openSeriesUpload()"><i class="fas fa-plus"></i> Nueva</button>
           </div>
-          <div id="adminSeriesList" style="display:flex;flex-direction:column;gap:8px;"></div>
+          <div class="admin-search">
+            <i class="fas fa-search" aria-hidden="true"></i>
+            <input type="search" id="adminSeriesSearch" placeholder="Buscar por título, género o año" oninput="onAdminSeriesSearch(this.value)" aria-label="Buscar en el catálogo">
+          </div>
+          <div class="admin-filter-row" id="adminFilterRow" role="tablist" aria-label="Filtrar catálogo">
+            <button type="button" class="admin-chip active" data-filter="all" onclick="setAdminSeriesFilter('all')">Todo</button>
+            <button type="button" class="admin-chip" data-filter="published" onclick="setAdminSeriesFilter('published')">Publicado</button>
+            <button type="button" class="admin-chip" data-filter="draft" onclick="setAdminSeriesFilter('draft')">Borradores</button>
+            <button type="button" class="admin-chip" data-filter="tv" onclick="setAdminSeriesFilter('tv')">Series</button>
+            <button type="button" class="admin-chip" data-filter="movie" onclick="setAdminSeriesFilter('movie')">Películas</button>
+            <button type="button" class="admin-chip" data-filter="incomplete" onclick="setAdminSeriesFilter('incomplete')">Incompletas</button>
+          </div>
+          <div id="adminSeriesList" class="admin-series-list"></div>
         </div>
       </div>
     </div>
@@ -6480,24 +6495,28 @@
         <h2>Nueva Serie</h2>
         <button class="mini-publish-header-btn" id="miniPublishHeaderBtn" onclick="saveSeries()">Publicar</button>
       </div>
-      <div class="mini-steps-indicator">
-        <div class="mini-step-dot active" id="miniStepDot1">1</div>
+      <div class="mini-steps-indicator" role="tablist" aria-label="Pasos del editor">
+        <button type="button" class="mini-step-item active" id="miniStepItem1" onclick="goToMiniStep(1)"><span class="mini-step-dot active" id="miniStepDot1">1</span><span class="mini-step-name">Portadas</span></button>
         <div class="mini-step-line"></div>
-        <div class="mini-step-dot" id="miniStepDot2">2</div>
+        <button type="button" class="mini-step-item" id="miniStepItem2" onclick="goToMiniStep(2)"><span class="mini-step-dot" id="miniStepDot2">2</span><span class="mini-step-name">Detalles</span></button>
         <div class="mini-step-line"></div>
-        <div class="mini-step-dot" id="miniStepDot3">3</div>
+        <button type="button" class="mini-step-item" id="miniStepItem3" onclick="goToMiniStep(3)"><span class="mini-step-dot" id="miniStepDot3">3</span><span class="mini-step-name">Videos</span></button>
       </div>
+      <div class="editor-progress" aria-hidden="true"><div class="editor-progress-fill" id="editorProgressFill"></div></div>
 
       <!-- Paso 1: Portadas por idioma -->
       <div class="mini-upload-step" id="miniStep1">
-        <p style="font-size:13px;color:#565959;margin-bottom:14px;text-align:center;" data-i18n="upload_covers_hint">Sube las portadas de tu serie por idioma</p>
+        <div class="editor-step-intro">
+          <h3>Portadas limpias, sin logo</h3>
+          <p>La imagen va sin letras: el logo se sube aparte en Detalles y Atenis lo pone encima solo.</p>
+        </div>
+        <div class="editor-cover-grid">
 
         <!-- Original cover (required) -->
         <div class="mini-cover-lang-block">
           <div class="mini-cover-lang-label">
             
-            <span data-i18n="cover_original">Portada Original</span>
-            <span style="color:#1D6FF2;margin-left:2px">*</span>
+<span class="lang-chip">OG</span><span>Original</span><span class="editor-required">*</span>
           </div>
           <div class="mini-cover-picker mini-cover-sm" id="miniCoverPickerOrig" onclick="document.getElementById('miniCoverInputOrig').click()">
             <img id="miniCoverPreview_orig" style="display:none;width:100%;height:100%;object-fit:contain;background:#000;">
@@ -6509,16 +6528,14 @@
           <input type="file" id="miniCoverInputOrig" accept="image/*" style="display:none;" onchange="handleMiniCoverUpload(this,'orig')">
           <div class="mini-upload-prog hidden" id="coverUploadProg_orig"><div class="mini-upload-prog-fill" id="coverProgFill_orig"></div></div>
           <p class="mini-upload-prog-text hidden" id="coverProgText_orig"></p>
+          <button type="button" class="editor-remove-btn hidden" id="miniCoverRemove_orig" onclick="removeMiniCover('orig')">Quitar</button>
         </div>
 
-        <hr class="mini-cover-lang-divider">
 
         <!-- Spanish cover -->
         <div class="mini-cover-lang-block">
           <div class="mini-cover-lang-label">
-            <span>🇪🇸</span>
-            <span data-i18n="cover_es">Portada en Español</span>
-            <span style="color:#666;font-size:11px;margin-left:4px" data-i18n="optional">(opcional)</span>
+<span class="lang-chip">ES</span><span>Español</span>
           </div>
           <div class="mini-cover-picker mini-cover-sm" id="miniCoverPickerEs" onclick="document.getElementById('miniCoverInputEs').click()">
             <img id="miniCoverPreview_es" style="display:none;width:100%;height:100%;object-fit:contain;background:#000;">
@@ -6530,16 +6547,14 @@
           <input type="file" id="miniCoverInputEs" accept="image/*" style="display:none;" onchange="handleMiniCoverUpload(this,'es')">
           <div class="mini-upload-prog hidden" id="coverUploadProg_es"><div class="mini-upload-prog-fill" id="coverProgFill_es"></div></div>
           <p class="mini-upload-prog-text hidden" id="coverProgText_es"></p>
+          <button type="button" class="editor-remove-btn hidden" id="miniCoverRemove_es" onclick="removeMiniCover('es')">Quitar</button>
         </div>
 
-        <hr class="mini-cover-lang-divider">
 
         <!-- English cover -->
         <div class="mini-cover-lang-block">
           <div class="mini-cover-lang-label">
-            <span>🇺🇸</span>
-            <span data-i18n="cover_en">Portada en Inglés</span>
-            <span style="color:#666;font-size:11px;margin-left:4px" data-i18n="optional">(opcional)</span>
+<span class="lang-chip">EN</span><span>Inglés</span>
           </div>
           <div class="mini-cover-picker mini-cover-sm" id="miniCoverPickerEn" onclick="document.getElementById('miniCoverInputEn').click()">
             <img id="miniCoverPreview_en" style="display:none;width:100%;height:100%;object-fit:contain;background:#000;">
@@ -6551,17 +6566,18 @@
           <input type="file" id="miniCoverInputEn" accept="image/*" style="display:none;" onchange="handleMiniCoverUpload(this,'en')">
           <div class="mini-upload-prog hidden" id="coverUploadProg_en"><div class="mini-upload-prog-fill" id="coverProgFill_en"></div></div>
           <p class="mini-upload-prog-text hidden" id="coverProgText_en"></p>
+          <button type="button" class="editor-remove-btn hidden" id="miniCoverRemove_en" onclick="removeMiniCover('en')">Quitar</button>
         </div>
 
-        <hr class="mini-cover-lang-divider">
+
+        </div>
 
         <!-- Ronda 14 F4: imagen apaisada (16:9) opcional para películas y
              cortos. Si existe, la tarjeta horizontal la usa en vez de
              recortar el póster. Misma validación que la portada. -->
         <div class="mini-cover-lang-block">
           <div class="mini-cover-lang-label">
-            <span data-i18n="backdrop_label">Imagen apaisada (16:9)</span>
-            <span style="color:#666;font-size:11px;margin-left:4px" data-i18n="optional">(opcional)</span>
+<span>Imagen apaisada 16:9</span><span class="editor-optional">Opcional</span>
           </div>
           <div class="mini-cover-picker mini-cover-picker--backdrop" id="miniCoverPickerBackdrop" onclick="document.getElementById('miniCoverInputBackdrop').click()">
             <img id="miniCoverPreview_backdrop" style="display:none;width:100%;height:100%;object-fit:cover;background:#000;">
@@ -6588,28 +6604,33 @@
             <div class="logo-part-row"><img id="editorPreviewLogo" alt="" style="display:none;max-width:220px;max-height:64px;object-fit:contain;"><span class="part-num" id="editorPreviewPartNum" style="display:none"></span></div>
             <div class="editor-preview-title" id="editorPreviewTitle">Sin título</div>
             <div class="editor-preview-meta" id="editorPreviewMeta">Serie</div>
+            <div class="editor-preview-desc" id="editorPreviewDesc"></div>
           </div>
+          <span class="editor-status-pill" id="editorPreviewStatus">Borrador</span>
         </div>
+        <div class="editor-checklist" id="editorChecklistNew"></div>
 
         <!-- Titles section: one source of truth for every language -->
         <div class="mini-edit-section-label" data-i18n="titles_section">Títulos</div>
         <div class="mini-form-group">
           <label id="miniTitleLabel">Título *</label>
-          <input type="text" id="miniTitleInput" data-i18n-ph="ph_title_new" placeholder="Escribe el título una sola vez" oninput="updateMiniTitlePreview('new')">
-          <div class="mini-field-hint">Se usará automáticamente en español, inglés y portada si no agregas una traducción aparte.</div>
+<input type="text" id="miniTitleInput" placeholder="Título principal" autocomplete="off" oninput="updateMiniTitlePreview('new')">
+          <div class="mini-field-hint">Cada idioma va en su casilla. Si dejas una vacía, se usa este título.</div>
+          <div class="editor-duplicate-warn hidden" id="miniDuplicateWarn"></div>
+          <button type="button" class="editor-inline-btn" onclick="copyTitleToLangs('new')">Usar este título en español e inglés</button>
         </div>
         <div class="mini-form-group mini-advanced-title-field">
-          <label>🇪🇸 <span data-i18n="title_es">Título en Español</span></label>
+          <label><span class="lang-chip">ES</span> Título en español</label>
           <input type="text" id="miniTitleEsInput" placeholder="Título en español">
         </div>
         <div class="mini-form-group mini-advanced-title-field">
-          <label>🇺🇸 <span data-i18n="title_en">Title in English</span></label>
+          <label><span class="lang-chip">EN</span> Title in English</label>
           <input type="text" id="miniTitleEnInput" placeholder="Title in English">
         </div>
 
         <!-- Title font style selector -->
         <div class="mini-form-group" style="margin-top:14px;">
-          <label style="font-size:13px;font-weight:600;color:#aab;">Tipo de Texto en Portada</label>
+          <label>Tipo de texto en portada</label>
           <div class="mini-font-selector" id="miniFontSelectorNew">
             <div class="mini-font-option active" data-font="elegant" onclick="selectMiniFont('new','elegant')">
               <div class="mini-font-option-preview mf-elegant">Aa</div>
@@ -6649,15 +6670,22 @@
               <option value="Drama">Drama</option>
               <option value="Romance">Romance</option>
               <option value="Acción">Acción</option>
+              <option value="Aventura">Aventura</option>
               <option value="Comedia">Comedia</option>
               <option value="Suspenso">Suspenso</option>
+              <option value="Misterio">Misterio</option>
               <option value="Terror">Terror</option>
+              <option value="Fantasía">Fantasía</option>
+              <option value="Ciencia ficción">Ciencia ficción</option>
+              <option value="Familiar">Familiar</option>
+              <option value="Animación">Animación</option>
               <option value="Anime">Anime</option>
+              <option value="Documental">Documental</option>
             </select>
           </div>
           <div class="mini-form-group">
             <label data-i18n="year">Año</label>
-            <input type="text" id="miniYearInput" value="2026" maxlength="4" oninput="updateEditorPreview()">
+            <input type="text" id="miniYearInput" maxlength="4" inputmode="numeric" autocomplete="off" placeholder="2026" oninput="updateEditorPreview()">
           </div>
         </div>
 
@@ -6689,38 +6717,44 @@
         <div class="mini-form-group">
           <label>Tráiler (opcional)</label>
           <input type="url" id="miniTrailerInput" placeholder="URL del tráiler o sube el archivo" oninput="updateEditorPreview()">
-          <button type="button" class="mini-add-episode-btn" style="margin-top:8px;" onclick="document.getElementById('miniTrailerFile').click()"><i class="fas fa-upload"></i> Subir tráiler</button>
+<div class="editor-btn-row"><button type="button" class="mini-add-episode-btn" onclick="document.getElementById('miniTrailerFile').click()"><i class="fas fa-upload"></i> Subir tráiler</button><button type="button" class="editor-remove-btn hidden" id="miniTrailerClear" onclick="clearEditorMedia('new','trailer')">Quitar</button></div>
           <input type="file" id="miniTrailerFile" accept="video/*" style="display:none;" onchange="handleTrailerUpload(this,'new')">
           <div class="mini-field-hint" id="miniTrailerHint">Se reproduce solo, sin sonido, en la parte de arriba del detalle.</div>
         </div>
         <div class="mini-form-group">
           <label>Logo del título (opcional)</label>
           <input type="url" id="miniLogoInput" placeholder="URL del logo o sube el archivo" oninput="updateEditorPreview()">
-          <button type="button" class="mini-add-episode-btn" style="margin-top:8px;" onclick="document.getElementById('miniLogoFile').click()"><i class="fas fa-upload"></i> Subir logo</button>
+<div class="editor-btn-row"><button type="button" class="mini-add-episode-btn" onclick="document.getElementById('miniLogoFile').click()"><i class="fas fa-upload"></i> Subir logo</button><button type="button" class="editor-remove-btn hidden" id="miniLogoClear" onclick="clearEditorMedia('new','logo')">Quitar</button></div>
           <input type="file" id="miniLogoFile" accept="image/png,image/webp" style="display:none;" onchange="handleLogoUpload(this,'new')">
-          <img id="miniLogoPreview" alt="" style="display:none;max-width:180px;max-height:70px;object-fit:contain;margin-top:8px;">
+          <div class="editor-logo-preview-wrap hidden" id="miniLogoPreviewWrap"><img id="miniLogoPreview" alt=""></div>
           <div class="mini-field-hint" id="miniLogoHint">Sube el logo en PNG con fondo transparente. Aparece en el detalle en vez del título.</div>
         </div>
 
         <!-- Descriptions section -->
         <div class="mini-edit-section-label" data-i18n="descriptions_section">Descripción</div>
         <div class="mini-form-group">
-          <label>🇪🇸 <span data-i18n="desc_es">Descripción en Español</span></label>
-          <textarea id="miniDescInput" data-i18n-ph="ph_desc" placeholder="Describe de qué trata la serie..." rows="3"></textarea>
+          <label><span class="lang-chip">ES</span> Descripción en español</label>
+          <textarea id="miniDescInput" placeholder="De qué trata, en una o dos frases..." rows="3" maxlength="600"></textarea><div class="editor-char-count" id="miniDescCount"></div>
         </div>
         <div class="mini-form-group">
-          <label>🇺🇸 <span data-i18n="desc_en">Description in English</span></label>
-          <textarea id="miniDescEnInput" data-i18n-ph="ph_desc_en" placeholder="Describe the series in English..." rows="3"></textarea>
+          <label><span class="lang-chip">EN</span> Description in English</label>
+          <textarea id="miniDescEnInput" placeholder="What it is about, in one or two sentences..." rows="3" maxlength="600"></textarea>
         </div>
 
         <!-- Rating / Original Language -->
         <div class="mini-form-group">
-          <label>Rating</label>
+          <label>Clasificación</label>
           <select id="miniRatingInput">
-            <option value="G">G</option>
-            <option value="PG">PG</option>
+            <option value="TV-Y">TV-Y · Niños</option>
+            <option value="G">G · Todo público</option>
+            <option value="TV-G">TV-G · Todo público</option>
+            <option value="PG">PG · Guía de padres</option>
+            <option value="TV-PG">TV-PG · Guía de padres</option>
             <option value="PG-13" selected>PG-13</option>
-            <option value="R">R</option>
+            <option value="TV-14">TV-14</option>
+            <option value="R">R · Adultos</option>
+            <option value="TV-MA">TV-MA · Adultos</option>
+            <option value="NC-17">NC-17 · Adultos</option>
           </select>
         </div>
         <div class="mini-form-group">
@@ -6754,8 +6788,8 @@
         <div class="mini-form-group">
           <label>Destacado</label>
           <div class="mini-lang-checkboxes">
-            <label class="mini-lang-check"><input type="checkbox" id="miniFeatured"> Featured</label>
-            <label class="mini-lang-check"><input type="checkbox" id="miniTrending"> Trending</label>
+            <label class="mini-lang-check"><input type="checkbox" id="miniFeatured"> Destacado</label>
+            <label class="mini-lang-check"><input type="checkbox" id="miniTrending"> En tendencias</label>
           </div>
         </div>
         <div class="mini-step-btns">
@@ -6766,11 +6800,17 @@
 
       <!-- Paso 3: Episodios -->
       <div class="mini-upload-step hidden" id="miniStep3">
-        <p id="miniStep3Text" style="font-size:13px;color:#565959;margin-bottom:14px;">Agrega los episodios. Cada video se sube automáticamente.</p>
+<div class="editor-step-intro">
+          <h3 id="miniStep3Title">Videos</h3>
+          <p id="miniStep3Text">Agrega los episodios. Cada video se sube automáticamente.</p>
+        </div>
+        <div class="editor-ep-summary" id="miniEpSummary"></div>
         <div id="miniEpisodesList"></div>
-        <button class="mini-add-episode-btn" id="miniAddEpisodeBtn" onclick="addMiniEpisodeRow()">
-          <i class="fas fa-plus"></i> Agregar episodio
-        </button>
+        <div class="editor-bulk-row" id="miniBulkRow">
+          <button type="button" class="mini-add-episode-btn" id="miniAddEpisodeBtn" onclick="addMiniEpisodeRow()"><i class="fas fa-plus"></i> Episodio</button>
+          <button type="button" class="editor-bulk-btn" onclick="addMiniEpisodeRows(5)">+5</button>
+          <button type="button" class="editor-bulk-btn" onclick="addMiniEpisodeRows(10)">+10</button>
+        </div>
         <div class="mini-step-btns" style="margin-top:16px;">
           <button class="mini-back-step-btn" onclick="goToMiniStep(2)">← Atrás</button>
           <button class="mini-back-step-btn" onclick="saveSeries(true)">Guardar borrador</button>
@@ -6992,13 +7032,30 @@
        ═══════════════════════════════════════════════════════════════════════ -->
   <div id="miniEditModal" class="mini-edit-modal">
     <div class="mini-edit-container">
-      <div class="mini-edit-header">
-        <div class="mini-edit-title" data-i18n="edit_mini">Editar Serie</div>
+<div class="mini-edit-header">
         <button class="mini-edit-close" onclick="closeSeriesEdit()" aria-label="Cerrar"><i class="fas fa-times"></i></button>
+        <div class="mini-edit-title" id="meditHeaderTitle">Editar ficha</div>
+        <button type="button" class="mini-publish-header-btn ready" onclick="saveSeriesEdit()">Guardar</button>
+      </div>
+      <div class="editor-preview" id="meditPreview">
+        <img id="meditPreviewImg" alt="">
+        <div class="editor-preview-info">
+          <div class="editor-preview-kicker">Vista previa</div>
+          <div class="logo-part-row"><img id="meditPreviewLogo" alt="" style="display:none;max-width:220px;max-height:64px;object-fit:contain;"><span class="part-num" id="meditPreviewPartNum" style="display:none"></span></div>
+          <div class="editor-preview-title" id="meditPreviewTitle">Sin título</div>
+          <div class="editor-preview-meta" id="meditPreviewMeta"></div>
+          <div class="editor-preview-desc" id="meditPreviewDesc"></div>
+        </div>
+        <span class="editor-status-pill" id="meditPreviewStatus">Borrador</span>
+      </div>
+      <div class="editor-checklist" id="editorChecklistEdit"></div>
+      <div class="editor-action-row">
+        <button type="button" class="editor-action-btn" onclick="previewSeriesEdit()"><i class="fas fa-eye"></i> Ver en la app</button>
+        <button type="button" class="editor-action-btn" onclick="duplicateSeriesEdit()"><i class="fas fa-copy"></i> Duplicar ficha</button>
       </div>
 
       <!-- Posters row -->
-      <div class="mini-edit-section-label" data-i18n="posters_section">Portadas</div>
+      <div class="mini-edit-section-label">Portadas limpias, sin logo</div>
       <div class="mini-edit-poster-row">
         <div class="mini-edit-poster-block">
           <div class="mini-edit-poster-label">Original</div>
@@ -7007,28 +7064,31 @@
             <span class="mini-edit-poster-thumb-empty" id="meditEmptyOrig"><i class="fas fa-image"></i></span>
           </div>
           <input type="file" id="meditCoverOrig" accept="image/*" style="display:none;" onchange="handleMiniEditCover(this,'orig')">
+          <button type="button" class="editor-remove-btn hidden" id="meditCoverRemove_orig" onclick="removeMeditCover('orig')">Quitar</button>
         </div>
         <div class="mini-edit-poster-block">
-          <div class="mini-edit-poster-label">🇪🇸 ES</div>
+          <div class="mini-edit-poster-label"><span class="lang-chip">ES</span> Español</div>
           <div class="mini-edit-poster-thumb" onclick="document.getElementById('meditCoverEs').click()">
             <img id="meditPreviewEs" src="" alt="">
             <span class="mini-edit-poster-thumb-empty" id="meditEmptyEs"><i class="fas fa-image"></i></span>
           </div>
           <input type="file" id="meditCoverEs" accept="image/*" style="display:none;" onchange="handleMiniEditCover(this,'es')">
+          <button type="button" class="editor-remove-btn hidden" id="meditCoverRemove_es" onclick="removeMeditCover('es')">Quitar</button>
         </div>
         <div class="mini-edit-poster-block">
-          <div class="mini-edit-poster-label">🇺🇸 EN</div>
+          <div class="mini-edit-poster-label"><span class="lang-chip">EN</span> Inglés</div>
           <div class="mini-edit-poster-thumb" onclick="document.getElementById('meditCoverEn').click()">
             <img id="meditPreviewEn" src="" alt="">
             <span class="mini-edit-poster-thumb-empty" id="meditEmptyEn"><i class="fas fa-image"></i></span>
           </div>
           <input type="file" id="meditCoverEn" accept="image/*" style="display:none;" onchange="handleMiniEditCover(this,'en')">
+          <button type="button" class="editor-remove-btn hidden" id="meditCoverRemove_en" onclick="removeMeditCover('en')">Quitar</button>
         </div>
       </div>
       <!-- Ronda 14 F4: imagen apaisada (16:9) opcional. Se conserva la
            guardada si no se sube una nueva; "Quitar" la elimina al guardar. -->
       <div class="mini-edit-backdrop-block">
-        <div class="mini-edit-poster-label" style="text-align:left;margin-bottom:6px;"><span data-i18n="backdrop_label">Imagen apaisada (16:9)</span> <span style="color:#666;font-size:11px" data-i18n="optional">(opcional)</span></div>
+        <div class="mini-edit-poster-label" style="text-align:left;margin-bottom:6px;">Imagen apaisada 16:9 <span class="editor-optional">Opcional</span></div>
         <div class="mini-edit-poster-thumb mini-edit-poster-thumb--backdrop" onclick="document.getElementById('meditCoverBackdrop').click()">
           <img id="meditPreviewBackdrop" src="" alt="">
           <span class="mini-edit-poster-thumb-empty" id="meditEmptyBackdrop"><i class="fas fa-image"></i></span>
@@ -7036,27 +7096,29 @@
         <input type="file" id="meditCoverBackdrop" accept="image/*" style="display:none;" onchange="handleMiniEditCover(this,'backdrop')">
         <button type="button" class="mini-backdrop-remove hidden" id="meditBackdropRemoveBtn" onclick="removeMeditBackdrop()" data-i18n="remove_backdrop">Quitar imagen apaisada</button>
       </div>
-      <div id="meditCoverMsg" style="font-size:12px;color:#565959;min-height:16px;margin-bottom:8px;"></div>
+      <div id="meditCoverMsg" class="editor-cover-msg"></div>
 
       <!-- Titles -->
       <div class="mini-edit-section-label" data-i18n="titles_section">Títulos</div>
         <div class="mini-form-group">
-          <label>Título de la Serie *</label>
-          <input type="text" id="meditTitle" data-i18n-ph="ph_title_edit" placeholder="Edita el título una sola vez" oninput="updateMiniTitlePreview('edit')">
-          <div class="mini-field-hint">Este mismo título se mostrará en todos los idiomas automáticamente.</div>
+<label id="meditTitleLabel">Título principal *</label>
+          <input type="text" id="meditTitle" placeholder="Título principal" autocomplete="off" oninput="updateMiniTitlePreview('edit')">
+          <div class="mini-field-hint">Cada idioma va en su casilla. Si dejas una vacía, se usa este título.</div>
+          <div class="editor-duplicate-warn hidden" id="meditDuplicateWarn"></div>
+          <button type="button" class="editor-inline-btn" onclick="copyTitleToLangs('edit')">Usar este título en español e inglés</button>
       </div>
       <div class="mini-form-group mini-advanced-title-field">
-        <label>🇪🇸 <span data-i18n="title_es">Título en Español</span></label>
+        <label><span class="lang-chip">ES</span> Título en español</label>
         <input type="text" id="meditTitleEs" data-i18n-ph="ph_title_es" placeholder="Título en español">
       </div>
       <div class="mini-form-group mini-advanced-title-field">
-        <label>🇺🇸 <span data-i18n="title_en">Title in English</span></label>
+        <label><span class="lang-chip">EN</span> Title in English</label>
         <input type="text" id="meditTitleEn" data-i18n-ph="ph_title_en" placeholder="Title in English">
       </div>
 
       <!-- Title font style selector (edit form) -->
       <div class="mini-form-group" style="margin-top:14px;">
-        <label style="font-size:13px;font-weight:600;color:#aab;">Tipo de Texto en Portada</label>
+        <label>Tipo de texto en portada</label>
         <div class="mini-font-selector" id="miniFontSelectorEdit">
           <div class="mini-font-option active" data-font="elegant" onclick="selectMiniFont('edit','elegant')">
             <div class="mini-font-option-preview mf-elegant">Aa</div>
@@ -7096,23 +7158,35 @@
             <option value="Drama">Drama</option>
             <option value="Romance">Romance</option>
             <option value="Acción">Acción</option>
+            <option value="Aventura">Aventura</option>
             <option value="Comedia">Comedia</option>
             <option value="Suspenso">Suspenso</option>
+            <option value="Misterio">Misterio</option>
             <option value="Terror">Terror</option>
+            <option value="Fantasía">Fantasía</option>
+            <option value="Ciencia ficción">Ciencia ficción</option>
+            <option value="Familiar">Familiar</option>
+            <option value="Animación">Animación</option>
             <option value="Anime">Anime</option>
+            <option value="Documental">Documental</option>
           </select>
         </div>
         <div class="mini-form-group">
           <label data-i18n="year">Año</label>
-          <input type="text" id="meditYear" maxlength="4">
+          <input type="text" id="meditYear" maxlength="4" inputmode="numeric" autocomplete="off">
         </div>
       </div>
 
       <!-- Tipo de contenido / Duración -->
       <div class="mini-form-row">
         <div class="mini-form-group">
-          <label data-i18n="type_label">Tipo de contenido</label>
-          <select id="meditType" onchange="onMeditTypeChange()">
+<label>Tipo de contenido</label>
+          <div class="editor-segmented" id="meditTypeSegmented">
+            <button type="button" data-type="tv" onclick="setMeditType('tv')">Serie</button>
+            <button type="button" data-type="movie" onclick="setMeditType('movie')">Película</button>
+            <button type="button" data-type="shortfilm" onclick="setMeditType('shortfilm')">Corto</button>
+          </div>
+          <select id="meditType" onchange="onMeditTypeChange()" style="display:none;">
             <option value="tv" data-i18n="type_tv">Serie</option>
             <option value="movie" data-i18n="type_movie">Película</option>
             <option value="shortfilm" data-i18n="type_shortfilm">Cortometraje</option>
@@ -7131,14 +7205,14 @@
       <div class="mini-form-group">
         <label>Tráiler (opcional)</label>
         <input type="url" id="meditTrailer" placeholder="URL del tráiler o sube el archivo">
-        <button type="button" class="mini-add-episode-btn" style="margin-top:8px;" onclick="document.getElementById('meditTrailerFile').click()"><i class="fas fa-upload"></i> Subir tráiler</button>
+<div class="editor-btn-row"><button type="button" class="mini-add-episode-btn" onclick="document.getElementById('meditTrailerFile').click()"><i class="fas fa-upload"></i> Subir tráiler</button><button type="button" class="editor-remove-btn hidden" id="meditTrailerClear" onclick="clearEditorMedia('edit','trailer')">Quitar</button></div>
         <input type="file" id="meditTrailerFile" accept="video/*" style="display:none;" onchange="handleTrailerUpload(this,'edit')">
         <div class="mini-field-hint" id="meditTrailerHint">Se reproduce solo, sin sonido, en la parte de arriba del detalle.</div>
         <label style="margin-top:14px;">Logo del título (opcional)</label>
         <input type="url" id="meditLogo" placeholder="URL del logo o sube el archivo">
-        <button type="button" class="mini-add-episode-btn" style="margin-top:8px;" onclick="document.getElementById('meditLogoFile').click()"><i class="fas fa-upload"></i> Subir logo</button>
+<div class="editor-btn-row"><button type="button" class="mini-add-episode-btn" onclick="document.getElementById('meditLogoFile').click()"><i class="fas fa-upload"></i> Subir logo</button><button type="button" class="editor-remove-btn hidden" id="meditLogoClear" onclick="clearEditorMedia('edit','logo')">Quitar</button></div>
         <input type="file" id="meditLogoFile" accept="image/png,image/webp" style="display:none;" onchange="handleLogoUpload(this,'edit')">
-        <img id="meditLogoPreview" alt="" style="display:none;max-width:180px;max-height:70px;object-fit:contain;margin-top:8px;">
+        <div class="editor-logo-preview-wrap hidden" id="meditLogoPreviewWrap"><img id="meditLogoPreview" alt=""></div>
         <div class="mini-field-hint" id="meditLogoHint">Sube el logo en PNG con fondo transparente. Aparece en el detalle en vez del título.</div>
       </div>
 
@@ -7152,22 +7226,28 @@
       <!-- Descriptions -->
       <div class="mini-edit-section-label" data-i18n="descriptions_section">Descripción</div>
       <div class="mini-form-group">
-        <label>🇪🇸 <span data-i18n="desc_es">Descripción en Español</span></label>
-        <textarea id="meditDescEs" rows="3" data-i18n-ph="ph_desc_es" placeholder="Descripción en español..."></textarea>
+        <label><span class="lang-chip">ES</span> Descripción en español</label>
+        <textarea id="meditDescEs" rows="3" maxlength="600" placeholder="De qué trata, en una o dos frases..."></textarea><div class="editor-char-count" id="meditDescCount"></div>
       </div>
       <div class="mini-form-group">
-        <label>🇺🇸 <span data-i18n="desc_en">Description in English</span></label>
-        <textarea id="meditDescEn" rows="3" data-i18n-ph="ph_desc_en_f" placeholder="Description in English..."></textarea>
+        <label><span class="lang-chip">EN</span> Description in English</label>
+        <textarea id="meditDescEn" rows="3" maxlength="600" placeholder="What it is about, in one or two sentences..."></textarea>
       </div>
 
       <!-- Rating / Language -->
       <div class="mini-form-group">
-        <label>Rating</label>
+        <label>Clasificación</label>
         <select id="meditRating">
-          <option value="G">G</option>
-          <option value="PG">PG</option>
+          <option value="TV-Y">TV-Y · Niños</option>
+          <option value="G">G · Todo público</option>
+          <option value="TV-G">TV-G · Todo público</option>
+          <option value="PG">PG · Guía de padres</option>
+          <option value="TV-PG">TV-PG · Guía de padres</option>
           <option value="PG-13">PG-13</option>
-          <option value="R">R</option>
+          <option value="TV-14">TV-14</option>
+          <option value="R">R · Adultos</option>
+          <option value="TV-MA">TV-MA · Adultos</option>
+          <option value="NC-17">NC-17 · Adultos</option>
         </select>
       </div>
       <div class="mini-form-group">
@@ -7177,15 +7257,19 @@
       <div class="mini-form-group">
         <label data-i18n="available_subs">Subtítulos disponibles</label>
         <div class="mini-lang-checkboxes">
-          <label class="mini-lang-check"><input type="checkbox" id="meditSubEs" value="es" onchange="renderMiniEditEpisodes()"> Español</label>
-          <label class="mini-lang-check"><input type="checkbox" id="meditSubEn" value="en" onchange="renderMiniEditEpisodes()"> English</label>
-          <label class="mini-lang-check"><input type="checkbox" id="meditSubOrig" value="original" onchange="renderMiniEditEpisodes()"> Original</label>
+          <label class="mini-lang-check"><input type="checkbox" id="meditSubEs" value="es" onchange="_onMeditSubsChange()"> Español</label>
+          <label class="mini-lang-check"><input type="checkbox" id="meditSubEn" value="en" onchange="_onMeditSubsChange()"> English</label>
+          <label class="mini-lang-check"><input type="checkbox" id="meditSubOrig" value="original" onchange="_onMeditSubsChange()"> Original</label>
         </div>
       </div>
 
       <div class="mini-form-group">
-        <label>Estado</label>
-        <select id="meditPublishStatus">
+<label>Estado</label>
+        <div class="editor-segmented" id="meditStatusSegmented">
+          <button type="button" data-status="published" onclick="setMeditStatus('published')">Publicado</button>
+          <button type="button" data-status="draft" onclick="setMeditStatus('draft')">Borrador</button>
+        </div>
+        <select id="meditPublishStatus" style="display:none;">
           <option value="published">Publicado</option>
           <option value="draft">Borrador (solo tú lo ves)</option>
         </select>
@@ -7194,20 +7278,27 @@
 
       <!-- Featured / Trending toggles -->
       <div style="display:flex;gap:12px;margin-bottom:12px;">
-        <label class="mini-lang-check"><input type="checkbox" id="meditFeatured"> Featured</label>
-        <label class="mini-lang-check"><input type="checkbox" id="meditTrending"> Trending</label>
-        <label class="mini-lang-check"><input type="checkbox" id="meditLocked"> Locked</label>
+        <label class="mini-lang-check"><input type="checkbox" id="meditFeatured"> Destacado</label>
+        <label class="mini-lang-check"><input type="checkbox" id="meditTrending"> En tendencias</label>
+        <label class="mini-lang-check"><input type="checkbox" id="meditLocked"> Bloqueado</label>
       </div>
 
       <!-- Episodes management section -->
-      <div class="mini-edit-section-label" data-i18n="episodes">Episodios</div>
+<div class="mini-edit-section-label" id="meditEpisodesLabel">Episodios y pistas de audio</div>
+      <div class="editor-ep-summary" id="meditEpSummary"></div>
       <div id="meditEpisodesList"></div>
-      <button class="medit-ep-add-btn" onclick="addMiniEditEpisode()">
-        <i class="fas fa-plus"></i> <span data-i18n="add_episode">Agregar episodio</span>
-      </button>
+      <div class="editor-bulk-row" id="meditBulkRow">
+        <button type="button" class="medit-ep-add-btn" onclick="addMiniEditEpisode()"><i class="fas fa-plus"></i> Episodio</button>
+        <button type="button" class="editor-bulk-btn" onclick="addMiniEditEpisodes(5)">+5</button>
+        <button type="button" class="editor-bulk-btn" onclick="addMiniEditEpisodes(10)">+10</button>
+      </div>
+      <button type="button" class="editor-sort-btn" id="meditSortBtn" onclick="sortMiniEditEpisodes()">Ordenar por temporada</button>
 
-      <button class="mini-edit-save-btn" onclick="saveSeriesEdit()" data-i18n="save_changes">Guardar cambios</button>
-      <button class="mini-edit-delete-btn" onclick="deleteSeries()" data-i18n="delete_mini">Eliminar Serie</button>
+      <button class="mini-edit-delete-btn" onclick="deleteSeries()">Eliminar ficha</button>
+      <div class="editor-save-bar">
+        <button type="button" class="editor-save-secondary" onclick="closeSeriesEdit()">Cancelar</button>
+        <button class="mini-edit-save-btn" onclick="saveSeriesEdit()">Guardar cambios</button>
+      </div>
     </div>
   </div>
 
@@ -13626,7 +13717,8 @@
       const list = document.getElementById('meditEpisodesList');
       if (!list) return;
       if (_miniEditEpisodes.length === 0) {
-        list.innerHTML = `<div style="color:#555;font-size:13px;text-align:center;padding:16px 0;">${t('no_episodes')}</div>`;
+        list.innerHTML = '<div class="editor-empty">Todavía no hay episodios. Agrega el primero abajo.</div>';
+        _refreshEpisodeSummary('edit');
         return;
       }
       list.innerHTML = _miniEditEpisodes.map((ep, i) => {
@@ -13643,7 +13735,11 @@
                 <input class="mini-ep-season-input" id="meditEpSeason_${i}" type="number"
                        min="1" max="99" value="${epSeason}">
               </label>
-              <button class="medit-ep-remove" onclick="removeMiniEditEpisode(${i})" title="Eliminar">
+<span class="medit-ep-move">
+                <button type="button" onclick="moveMiniEditEpisode(${i},-1)" aria-label="Subir episodio" ${i === 0 ? 'disabled' : ''}><i class="fas fa-chevron-up"></i></button>
+                <button type="button" onclick="moveMiniEditEpisode(${i},1)" aria-label="Bajar episodio" ${i === _miniEditEpisodes.length - 1 ? 'disabled' : ''}><i class="fas fa-chevron-down"></i></button>
+              </span>
+              <button class="medit-ep-remove" onclick="removeMiniEditEpisode(${i})" title="Eliminar" aria-label="Eliminar episodio">
                 <i class="fas fa-trash"></i>
               </button>
             </div>
@@ -13659,16 +13755,21 @@
             <div class="mini-upload-prog hidden" id="meditEpProg_${i}">
               <div class="mini-upload-prog-fill" id="meditEpProgFill_${i}"></div>
             </div>
+${_audioTracksSectionHtml('edit', i, ep.audioTracks)}
             ${_buildMiniEditSubtitleRows(i, ep)}
           </div>
         `;
       }).join('');
       // Sincronizar visibilidad del campo de temporada con el tipo actual.
       onMeditTypeChange();
+      _refreshEpisodeSummary('edit');
     }
 
     function addMiniEditEpisode() {
-      _miniEditEpisodes.push({ id: _miniEditEpisodes.length + 1, title: '', videoUrl: '', thumbnail: '', subtitles: {} });
+      _syncMiniEditEpisodesFromDom();
+      const lastSeason = _miniEditEpisodes.length
+        ? Math.max(1, parseInt(_miniEditEpisodes[_miniEditEpisodes.length - 1].season, 10) || 1) : 1;
+      _miniEditEpisodes.push({ id: 'ep-' + Date.now().toString(36) + '-' + _miniEditEpisodes.length + '-' + Math.random().toString(36).slice(2, 6), title: '', videoUrl: '', thumbnail: '', season: lastSeason, subtitles: {}, audioTracks: [] });
       renderMiniEditEpisodes();
       // Scroll to new episode
       const container = document.querySelector('.mini-edit-container');
@@ -13676,6 +13777,10 @@
     }
 
     function removeMiniEditEpisode(idx) {
+      _syncMiniEditEpisodesFromDom();
+      const ep = _miniEditEpisodes[idx];
+      if (ep && (ep.videoUrl || (ep.audioTracks || []).length) &&
+          !confirm('¿Quitar este episodio? Su video y sus pistas de audio saldrán de la ficha al guardar.')) return;
       _miniEditEpisodes.splice(idx, 1);
       // Ronda 11: no renumerar ids (los desbloqueos pagados usan el id).
       renderMiniEditEpisodes();
@@ -13761,6 +13866,13 @@
       document.querySelectorAll('#meditEpisodesList [data-medit-release]').forEach(el => {
         el.style.display = isTv ? '' : 'none';
       });
+      const bulk = document.getElementById('meditBulkRow');
+      if (bulk) bulk.style.display = isTv ? '' : 'none';
+      const sortBtn = document.getElementById('meditSortBtn');
+      if (sortBtn) sortBtn.style.display = isTv && _miniEditEpisodes.length > 1 ? '' : 'none';
+      const epsLabel = document.getElementById('meditEpisodesLabel');
+      if (epsLabel) epsLabel.textContent = isTv ? 'Episodios y pistas de audio' : 'Video y pistas de audio';
+      _refreshEditorChrome('edit');
     }
 
     async function openSeriesEdit(miniId) {
@@ -13769,6 +13881,7 @@
       _miniEditNode = 'catalog';
       _miniEditPosters = { orig: null, es: null, en: null, backdrop: null };
       _miniEditBackdropRemoved = false;
+      _miniEditCoverRemoved = { orig: false, es: false, en: false };
 
       let snap = await database.ref('catalog/' + miniId).once('value');
       let m = snap.val();
@@ -13784,8 +13897,8 @@
       document.getElementById('meditTitle').value    = m.title || '';
       document.getElementById('meditTitleEs').value  = m.titleEs || m.spanishTitle || '';
       document.getElementById('meditTitleEn').value  = m.titleEn || '';
-      document.getElementById('meditGenre').value    = m.genre || 'Drama';
-      document.getElementById('meditYear').value     = m.year || '2026';
+      _ensureSelectOption('meditGenre', m.genre || 'Drama');
+      document.getElementById('meditYear').value     = m.year || '';
       const meditType = document.getElementById('meditType');
       if (meditType) meditType.value = ['movie', 'shortfilm', 'tv'].includes(m.type) ? m.type : 'tv';
       const meditDur = document.getElementById('meditDuration');
@@ -13797,13 +13910,13 @@
       const meditLogo = document.getElementById('meditLogo');
       if (meditLogo) meditLogo.value = m.logo || '';
       const meditLogoPrev = document.getElementById('meditLogoPreview');
-      if (meditLogoPrev) { meditLogoPrev.src = m.logo || ''; meditLogoPrev.style.display = m.logo ? '' : 'none'; }
+      if (meditLogoPrev) meditLogoPrev.src = m.logo || '';
       const meditStatus = document.getElementById('meditPublishStatus');
       if (meditStatus) meditStatus.value = m.publishStatus === 'draft' ? 'draft' : 'published';
       onMeditTypeChange();
       document.getElementById('meditDescEs').value   = m.descriptionEs || m.description || '';
       document.getElementById('meditDescEn').value   = m.descriptionEn || '';
-      document.getElementById('meditRating').value   = m.rating || 'PG-13';
+      _ensureSelectOption('meditRating', m.rating || 'PG-13');
       const meditRel = document.getElementById('meditReleaseDate');
       if (meditRel) meditRel.value = m.releaseDate ? String(m.releaseDate).slice(0, 10) : '';
       document.getElementById('meditOrigLang').value = m.originalLang || '';
@@ -13852,18 +13965,30 @@
         }
       }
 
-      // Load episodes working copy
-      _miniEditEpisodes = (m.episodes || []).map(ep => ({ ...ep }));
+      // Load episodes working copy (con sus pistas de audio: formato
+      // nuevo por episodio o legado dubbedAudio por índice).
+      _miniEditEpisodes = (m.episodes || []).map((ep, idx) => ({
+        ...ep,
+        audioTracks: _normalizeAudioTracks(ep, m.dubbedAudio ? m.dubbedAudio[idx] : null)
+      }));
       renderMiniEditEpisodes();
 
       document.getElementById('miniEditModal').classList.add('active');
+      const _editContainer = document.querySelector('.mini-edit-container');
+      if (_editContainer) _editContainer.scrollTop = 0;
       applyMiniTranslations();
+      _refreshEditorChrome('edit');
+      _meditSnapshot = _meditFormSnapshot();
     }
 
-    function closeSeriesEdit() {
+    function closeSeriesEdit(force) {
+      if (!force && _miniEditId && _meditSnapshot && _meditFormSnapshot() !== _meditSnapshot) {
+        if (!confirm('Tienes cambios sin guardar. ¿Salir sin guardarlos?')) return;
+      }
       document.getElementById('miniEditModal').classList.remove('active');
       _miniEditId = null;
       _miniEditNode = 'catalog';
+      _meditSnapshot = '';
     }
 
     async function handleMiniEditCover(input, type) {
@@ -13897,12 +14022,14 @@
         _miniEditCoverUploading[type] = false; // Ronda 15 C5
         if (_miniEditCoverGen[type] !== _coverGen) return;
         _miniEditPosters[type] = url;
+        if (_miniEditCoverRemoved[type] !== undefined) _miniEditCoverRemoved[type] = false;
         if (type === 'backdrop') {
           _miniEditBackdropRemoved = false;
           const _bdRm = document.getElementById('meditBackdropRemoveBtn');
           if (_bdRm) _bdRm.classList.remove('hidden');
         }
         if (msg) msg.textContent = t('upload_done');
+        _refreshEditorChrome('edit');
       } catch (err) {
         _miniEditCoverUploading[type] = false; // Ronda 15 C5
         if (msg) msg.textContent = t('upload_error') + ': ' + err.message;
@@ -13959,6 +14086,20 @@
           alert('Espera a que termine de subir el logo antes de guardar.');
           return;
         }
+        if (!_fieldValue('meditTitle')) {
+          alert('Escribe el título principal antes de guardar.');
+          document.getElementById('meditTitle')?.focus();
+          return;
+        }
+        if (_fieldValue('meditYear') && !_isValidEditorYear(_fieldValue('meditYear'))) {
+          alert('El año debe ser de 4 dígitos, por ejemplo 2013.');
+          document.getElementById('meditYear')?.focus();
+          return;
+        }
+        for (let i = 0; i < _miniEditEpisodes.length; i++) {
+          const audioCheck = _collectAudioTracks('edit', i);
+          if (audioCheck.error) { alert(audioCheck.error); return; }
+        }
         const snap = await database.ref(_miniEditNode + '/' + seriesId).once('value');
         const old = snap.val() || {};
 
@@ -13972,9 +14113,9 @@
         const descEs   = document.getElementById('meditDescEs').value.trim();
         const descEn   = document.getElementById('meditDescEn').value.trim();
 
-        const posterOrig = _miniEditPosters.orig || old.posterOriginal || old.poster || '';
-        const posterEs   = _miniEditPosters.es   || old.posterEs   || posterOrig;
-        const posterEn   = _miniEditPosters.en   || old.posterEn   || posterOrig;
+        const posterOrig = _miniEditCoverRemoved.orig ? '' : (_miniEditPosters.orig || old.posterOriginal || old.poster || '');
+        const posterEs   = _miniEditCoverRemoved.es ? '' : (_miniEditPosters.es || old.posterEs || posterOrig);
+        const posterEn   = _miniEditCoverRemoved.en ? '' : (_miniEditPosters.en || old.posterEn || posterOrig);
         // Ronda 14 F4: el backdrop se conserva si no se sube uno nuevo;
         // null lo borra de Firebase (update con null elimina la clave).
         const backdrop = _miniEditBackdropRemoved ? null : (_miniEditPosters.backdrop || old.backdrop || '');
@@ -13997,6 +14138,7 @@
           // desbloqueos pagados apuntaban al episodio equivocado.
           if (ep.id === undefined || ep.id === null || ep.id === '') ep.id = 'ep-' + Date.now().toString(36) + '-' + i + '-' + Math.random().toString(36).slice(2, 6);
           ep.subtitles = collectMiniEditSubtitles(i);
+          ep.audioTracks = _collectAudioTracks('edit', i).tracks;
           // Keep thumbnail as poster if not set
           if (!ep.thumbnail) ep.thumbnail = posterOrig;
         });
@@ -14051,6 +14193,7 @@
           titleFont,
           episodes:       _miniEditEpisodes,
           seasons:        editSeasons,
+          dubbedAudio:    _buildDubbedAudioMap(_miniEditEpisodes),
           updatedAt:      Date.now(),
         };
 
@@ -14063,7 +14206,7 @@
         }
         await database.ref(_miniEditNode + '/' + seriesId).update(updates);
         seriesDatabase[seriesId] = { ...old, ...updates, id: seriesId };
-        closeSeriesEdit();
+        closeSeriesEdit(true);
         renderCatalogSections();
         buildFeaturedHero();
         loadAdminSeries();
@@ -14089,11 +14232,11 @@
         const _otherNode = _miniEditNode === 'miniDramas' ? 'catalog' : 'miniDramas';
         try { await database.ref(_otherNode + '/' + seriesId).remove(); } catch (e) {}
         delete seriesDatabase[seriesId];
-        closeSeriesEdit();
+        closeSeriesEdit(true);
         renderCatalogSections();
         buildFeaturedHero();
         loadAdminSeries();
-        showSettingsMessage(t('delete_mini') + ' ✓');
+        showSettingsMessage('Ficha eliminada ✓');
       } catch (err) {
         alert('Error: ' + err.message);
       }
@@ -14239,6 +14382,721 @@
       }
     }
 
+    // ════════════════════════════════════════════════════════════════════
+    //  R132: editor digital — ficha completa, pistas de audio por
+    //  episodio (opcionales, nombre libre: Español, Inglés, Portugués…)
+    //  y catálogo admin buscable. Las pistas viven en
+    //  episode.audioTracks = [{ label, url }] y se espejan en
+    //  series.dubbedAudio[idx] = { clave: url } para el reproductor.
+    // ════════════════════════════════════════════════════════════════════
+
+    function _audioTrackKey(label) {
+      const clean = String(label || '').trim().toLowerCase()
+        .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+        .replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
+      const known = {
+        espanol: 'es', castellano: 'es', spanish: 'es', es: 'es',
+        ingles: 'en', english: 'en', en: 'en',
+        portugues: 'pt', portuguese: 'pt', pt: 'pt',
+        frances: 'fr', french: 'fr', fr: 'fr',
+        italiano: 'it', italian: 'it', it: 'it',
+        aleman: 'de', german: 'de', de: 'de',
+        chino: 'zh', chinese: 'zh', zh: 'zh',
+        japones: 'ja', japanese: 'ja', ja: 'ja',
+        coreano: 'ko', korean: 'ko', ko: 'ko'
+      };
+      return known[clean] || clean;
+    }
+
+    function _audioTrackLabelForKey(key) {
+      const labels = { es: 'Español', en: 'Inglés', pt: 'Portugués', fr: 'Francés', it: 'Italiano', de: 'Alemán', zh: 'Chino', ja: 'Japonés', ko: 'Coreano' };
+      return labels[key] || key;
+    }
+
+    // Normaliza las pistas de un episodio: formato nuevo (audioTracks)
+    // o legado (dubbedAudio del título, por índice de episodio).
+    function _normalizeAudioTracks(ep, legacyForEpisode) {
+      const out = [];
+      const seen = new Set();
+      const push = (label, url) => {
+        const cleanLabel = String(label || '').trim();
+        const cleanUrl = String(url || '').trim();
+        if (!cleanLabel || !cleanUrl) return;
+        const key = _audioTrackKey(cleanLabel);
+        if (!key || key === 'original' || seen.has(key)) return;
+        seen.add(key);
+        out.push({ label: cleanLabel, url: cleanUrl });
+      };
+      if (ep && Array.isArray(ep.audioTracks)) ep.audioTracks.forEach(t => push(t && t.label, t && t.url));
+      if (legacyForEpisode && typeof legacyForEpisode === 'object') {
+        Object.entries(legacyForEpisode).forEach(([key, url]) => push(_audioTrackLabelForKey(key), url));
+      }
+      return out;
+    }
+
+    function _buildDubbedAudioMap(episodes) {
+      const map = {};
+      (episodes || []).forEach((ep, idx) => {
+        const tracks = _normalizeAudioTracks(ep);
+        if (!tracks.length) return;
+        map[idx] = {};
+        tracks.forEach(t => { map[idx][_audioTrackKey(t.label)] = t.url; });
+      });
+      return map;
+    }
+
+    function _audioContentType(file) {
+      const byExt = {
+        mp3: 'audio/mpeg', m4a: 'audio/mp4', aac: 'audio/aac',
+        wav: 'audio/wav', ogg: 'audio/ogg', opus: 'audio/opus', flac: 'audio/flac'
+      };
+      const type = String((file && file.type) || '').toLowerCase();
+      if (Object.values(byExt).includes(type)) return type;
+      if (type === 'audio/x-m4a' || type === 'audio/mp4a-latm') return 'audio/mp4';
+      if (type === 'audio/x-wav' || type === 'audio/wave') return 'audio/wav';
+      const ext = String((file && file.name) || '').toLowerCase().split('.').pop();
+      return byExt[ext] || '';
+    }
+
+    function _validateAudioFile(file) {
+      if (!file || !(file.size > 0)) return 'El archivo está vacío';
+      if (file.size > 2 * 1024 * 1024 * 1024) return 'Audio demasiado grande (máx 2 GB)';
+      if (!_audioContentType(file)) return 'Formato no compatible. Usa MP3, M4A, AAC, WAV u OGG';
+      return '';
+    }
+
+    // Sube una pista de audio: AWS (kind audio) y, si el presign en
+    // vivo aún no acepta audio, Cloudinary como respaldo de esta pista.
+    async function _uploadAudioTrackFile(file, onProgress) {
+      if (_awsStorageReady()) {
+        try {
+          return await _uploadToAwsS3(file, onProgress, false, null, 'audio');
+        } catch (err) {
+          if (!/tipo de archivo|no permitido|400/i.test(String(err && err.message || ''))) throw err;
+          console.warn('AWS aún no acepta audio; la pista sube por Cloudinary:', err);
+        }
+      }
+      return _uploadToCloudinary(file, onProgress, false);
+    }
+
+    function _isValidEditorYear(value) {
+      const text = String(value || '').trim();
+      if (!text) return false;
+      if (!/^\d{4}$/.test(text)) return false;
+      const year = Number(text);
+      return year >= 1900 && year <= 2100;
+    }
+
+    // Estado de la ficha -> lista de control con porcentaje.
+    function _editorCompleteness(state) {
+      const s = state || {};
+      const items = [
+        { key: 'cover', label: 'Portada limpia', done: !!s.cover },
+        { key: 'titleEs', label: 'Título en español', done: !!s.titleEs },
+        { key: 'titleEn', label: 'Título en inglés', done: !!s.titleEn },
+        { key: 'desc', label: 'Descripción', done: !!s.desc },
+        { key: 'genreYear', label: 'Género y año', done: !!(s.genre && s.year) },
+        { key: 'logo', label: 'Logo aparte', done: !!s.logo },
+        { key: 'backdrop', label: 'Imagen apaisada', done: !!s.backdrop },
+        { key: 'trailer', label: 'Tráiler', done: !!s.trailer },
+        { key: 'video', label: s.type === 'tv' ? 'Episodios con video' : 'Video completo', done: !!s.video }
+      ];
+      const done = items.filter(i => i.done).length;
+      return { items, done, total: items.length, pct: Math.round(done / items.length * 100) };
+    }
+
+    function _adminSeriesMissing(item) {
+      const missing = [];
+      if (!item) return missing;
+      if (!(item.poster || item.posterOriginal)) missing.push('Sin portada');
+      if (!item.logo) missing.push('Sin logo');
+      if (!item.backdrop) missing.push('Sin apaisada');
+      if (!item.trailer) missing.push('Sin tráiler');
+      const eps = Array.isArray(item.episodes) ? item.episodes : [];
+      if (!eps.some(ep => ep && ep.videoUrl)) missing.push('Sin video');
+      if (!(item.descriptionEs || item.description)) missing.push('Sin descripción');
+      return missing;
+    }
+
+    function _adminSeriesMatches(item, query, filter) {
+      if (!item) return false;
+      const type = item.type === 'movie' || item.type === 'shortfilm' ? 'movie' : 'tv';
+      if (filter === 'published' && item.publishStatus === 'draft') return false;
+      if (filter === 'draft' && item.publishStatus !== 'draft') return false;
+      if (filter === 'tv' && type !== 'tv') return false;
+      if (filter === 'movie' && type !== 'movie') return false;
+      if (filter === 'incomplete' && !_adminSeriesMissing(item).length) return false;
+      const q = String(query || '').trim().toLowerCase()
+        .normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+      if (!q) return true;
+      const hay = [item.title, item.titleEs, item.titleEn, item.spanishTitle, item.genre, item.year]
+        .filter(Boolean).join(' ').toLowerCase()
+        .normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+      return q.split(/\s+/).every(word => hay.includes(word));
+    }
+
+    // ── Pistas de audio en el editor (crear y editar) ──────────────────
+
+    function _audioTrackRowHtml(scope, epIdx, track) {
+      const label = escapeAttr((track && track.label) || '');
+      const url = escapeAttr((track && track.url) || '');
+      const hasUrl = !!(track && track.url);
+      return `
+        <div class="audio-track-row" data-audio-row>
+          <input type="text" class="at-label" value="${label}" maxlength="40"
+                 placeholder="Idioma: Español, Inglés, Portugués…" aria-label="Nombre de la pista de audio">
+          <input type="hidden" class="at-url" value="${url}">
+          <button type="button" class="at-upload-btn" onclick="this.closest('[data-audio-row]').querySelector('.at-file').click()">
+            <i class="fas ${hasUrl ? 'fa-check-circle' : 'fa-upload'}"></i> ${hasUrl ? 'Cambiar' : 'Subir audio'}
+          </button>
+          <input type="file" class="at-file" accept="audio/*,.mp3,.m4a,.aac,.wav,.ogg,.opus" style="display:none;"
+                 onchange="handleAudioTrackUpload(this,'${scope}',${epIdx})">
+          <button type="button" class="at-remove-btn" aria-label="Quitar pista" onclick="removeAudioTrackRow(this,'${scope}',${epIdx})">
+            <i class="fas fa-times"></i>
+          </button>
+          <div class="at-status">${hasUrl ? 'Pista lista. Se oirá en vez del audio original.' : 'Escribe el idioma y sube el archivo de audio.'}</div>
+          <div class="mini-upload-prog hidden at-prog"><div class="mini-upload-prog-fill at-prog-fill"></div></div>
+        </div>`;
+    }
+
+    function _audioTracksSectionHtml(scope, epIdx, tracks) {
+      const list = Array.isArray(tracks) ? tracks : [];
+      return `
+        <div class="audio-tracks-section">
+          <div class="audio-tracks-head">
+            <span><i class="fas fa-headphones"></i> Pistas de audio</span>
+            <span class="editor-optional">Opcional</span>
+          </div>
+          <p class="audio-tracks-hint">Sube el doblaje en otro idioma y ponle su nombre. Si no subes ninguna, se oye el audio original.</p>
+          <div class="audio-tracks-list" id="audioTracks_${scope}_${epIdx}">
+            ${list.map(t => _audioTrackRowHtml(scope, epIdx, t)).join('')}
+          </div>
+          <div class="audio-tracks-add-row">
+            <button type="button" class="at-add-btn" onclick="addAudioTrackRow('${scope}',${epIdx},'Español')">+ Español</button>
+            <button type="button" class="at-add-btn" onclick="addAudioTrackRow('${scope}',${epIdx},'Inglés')">+ Inglés</button>
+            <button type="button" class="at-add-btn" onclick="addAudioTrackRow('${scope}',${epIdx},'Portugués')">+ Portugués</button>
+            <button type="button" class="at-add-btn at-add-custom" onclick="addAudioTrackRow('${scope}',${epIdx},'')">+ Otro idioma</button>
+          </div>
+        </div>`;
+    }
+
+    function addAudioTrackRow(scope, epIdx, label) {
+      const list = document.getElementById(`audioTracks_${scope}_${epIdx}`);
+      if (!list) return;
+      if (label) {
+        const key = _audioTrackKey(label);
+        const exists = Array.from(list.querySelectorAll('.at-label'))
+          .some(input => _audioTrackKey(input.value) === key);
+        if (exists) {
+          const row = Array.from(list.querySelectorAll('[data-audio-row]'))
+            .find(r => _audioTrackKey(r.querySelector('.at-label').value) === key);
+          if (row) row.querySelector('.at-file').click();
+          return;
+        }
+      }
+      list.insertAdjacentHTML('beforeend', _audioTrackRowHtml(scope, epIdx, { label: label || '', url: '' }));
+      const rows = list.querySelectorAll('[data-audio-row]');
+      const last = rows[rows.length - 1];
+      const labelInput = last && last.querySelector('.at-label');
+      if (labelInput && !label) labelInput.focus();
+      _refreshEditorChrome(scope === 'edit' ? 'edit' : 'new');
+    }
+
+    function removeAudioTrackRow(btn, scope, epIdx) {
+      const row = btn.closest('[data-audio-row]');
+      if (!row) return;
+      const hasUrl = !!(row.querySelector('.at-url') || {}).value;
+      if (hasUrl && !confirm('¿Quitar esta pista de audio del episodio?')) return;
+      row.remove();
+      _refreshEditorChrome(scope === 'edit' ? 'edit' : 'new');
+    }
+
+    async function handleAudioTrackUpload(input, scope, epIdx) {
+      const file = input.files && input.files[0];
+      const row = input.closest('[data-audio-row]');
+      if (!file || !row) return;
+      const status = row.querySelector('.at-status');
+      const prog = row.querySelector('.at-prog');
+      const fill = row.querySelector('.at-prog-fill');
+      const labelInput = row.querySelector('.at-label');
+      const error = _validateAudioFile(file);
+      if (error) {
+        if (status) { status.textContent = error + '.'; status.classList.add('at-status-error'); }
+        input.value = '';
+        return;
+      }
+      if (row.dataset.uploading === '1') return;
+      row.dataset.uploading = '1';
+      if (status) { status.classList.remove('at-status-error'); status.textContent = 'Subiendo audio… 0%'; }
+      if (prog) prog.classList.remove('hidden');
+      if (fill) fill.style.width = '0%';
+      try {
+        const url = await _uploadAudioTrackFile(file, pct => {
+          const safe = _safeUploadPct(pct);
+          if (fill) fill.style.width = safe + '%';
+          if (status) status.textContent = 'Subiendo audio… ' + safe + '%';
+        });
+        const urlInput = row.querySelector('.at-url');
+        if (urlInput) urlInput.value = url;
+        if (labelInput && !labelInput.value.trim()) {
+          labelInput.value = file.name.replace(/\.[^.]+$/, '').replace(/[-_]+/g, ' ').trim().slice(0, 40);
+        }
+        const btn = row.querySelector('.at-upload-btn');
+        if (btn) btn.innerHTML = '<i class="fas fa-check-circle"></i> Cambiar';
+        if (status) status.textContent = 'Pista lista. Se oirá en vez del audio original.';
+        if (fill) fill.style.width = '100%';
+      } catch (err) {
+        if (status) {
+          status.classList.add('at-status-error');
+          status.textContent = 'No se pudo subir el audio: ' + err.message;
+        }
+      } finally {
+        delete row.dataset.uploading;
+        input.value = '';
+        _refreshEditorChrome(scope === 'edit' ? 'edit' : 'new');
+      }
+    }
+
+    // Lee las pistas escritas en pantalla. Devuelve { tracks, error }.
+    function _collectAudioTracks(scope, epIdx) {
+      const list = document.getElementById(`audioTracks_${scope}_${epIdx}`);
+      const tracks = [];
+      if (!list) return { tracks, error: '' };
+      const seen = new Set();
+      for (const row of list.querySelectorAll('[data-audio-row]')) {
+        if (row.dataset.uploading === '1') {
+          return { tracks, error: 'Espera a que termine de subir la pista de audio antes de guardar.' };
+        }
+        const label = (row.querySelector('.at-label') || {}).value || '';
+        const url = (row.querySelector('.at-url') || {}).value || '';
+        if (!label.trim() && !url.trim()) continue;
+        if (url.trim() && !label.trim()) {
+          return { tracks, error: 'Ponle nombre a la pista de audio: el idioma, por ejemplo Español.' };
+        }
+        if (label.trim() && !url.trim()) {
+          return { tracks, error: 'La pista «' + label.trim() + '» no tiene audio subido. Súbelo o quita la pista.' };
+        }
+        const key = _audioTrackKey(label);
+        if (key === 'original') {
+          return { tracks, error: '«Original» ya es el audio del video. Pon el idioma del doblaje.' };
+        }
+        if (seen.has(key)) {
+          return { tracks, error: 'Hay dos pistas con el mismo idioma: ' + label.trim() + '.' };
+        }
+        seen.add(key);
+        tracks.push({ label: label.trim(), url: url.trim() });
+      }
+      return { tracks, error: '' };
+    }
+
+    // ── Estado, vista previa y lista de control ────────────────────────
+
+    let _miniEditCoverRemoved = { orig: false, es: false, en: false };
+    let _meditSnapshot = '';
+    let _adminSeriesItems = [];
+    let _adminSeriesFilter = 'all';
+    let _adminSeriesQuery = '';
+
+    function _fieldValue(id) {
+      const el = document.getElementById(id);
+      return el ? String(el.value || '').trim() : '';
+    }
+
+    function _editorState(which) {
+      if (which === 'edit') {
+        const poster = _miniEditPosters.orig ||
+          (!_miniEditCoverRemoved.orig && document.getElementById('meditPreviewOrig')?.style.display !== 'none'
+            ? (document.getElementById('meditPreviewOrig') || {}).src : '');
+        return {
+          type: _fieldValue('meditType') || 'tv',
+          cover: poster || '',
+          title: _fieldValue('meditTitle'),
+          titleEs: _fieldValue('meditTitleEs') || _fieldValue('meditTitle'),
+          titleEn: _fieldValue('meditTitleEn') || _fieldValue('meditTitle'),
+          desc: _fieldValue('meditDescEs'),
+          genre: _fieldValue('meditGenre'),
+          year: _isValidEditorYear(_fieldValue('meditYear')) ? _fieldValue('meditYear') : '',
+          logo: _fieldValue('meditLogo'),
+          backdrop: _miniEditBackdropRemoved ? '' : (_miniEditPosters.backdrop ||
+            (document.getElementById('meditPreviewBackdrop')?.style.display !== 'none'
+              ? (document.getElementById('meditPreviewBackdrop') || {}).src : '')),
+          trailer: _fieldValue('meditTrailer'),
+          video: _miniEditEpisodes.some(ep => ep && ep.videoUrl),
+          status: _fieldValue('meditPublishStatus') || 'published'
+        };
+      }
+      return {
+        type: _fieldValue('miniTypeInput') || 'tv',
+        cover: miniUploadData.coverUrlOrig || miniUploadData.coverUrl || '',
+        title: _fieldValue('miniTitleInput'),
+        titleEs: _fieldValue('miniTitleEsInput') || _fieldValue('miniTitleInput'),
+        titleEn: _fieldValue('miniTitleEnInput') || _fieldValue('miniTitleInput'),
+        desc: _fieldValue('miniDescInput'),
+        genre: _fieldValue('miniGenreInput'),
+        year: _isValidEditorYear(_fieldValue('miniYearInput')) ? _fieldValue('miniYearInput') : '',
+        logo: _fieldValue('miniLogoInput'),
+        backdrop: miniUploadData.backdropUrl || '',
+        trailer: _fieldValue('miniTrailerInput'),
+        video: (miniUploadData.episodes || []).some(ep => ep && ep.videoUrl),
+        status: _fieldValue('miniPublishStatus') || 'published'
+      };
+    }
+
+    function _renderEditorChecklist(which) {
+      const box = document.getElementById(which === 'edit' ? 'editorChecklistEdit' : 'editorChecklistNew');
+      if (!box) return;
+      const result = _editorCompleteness(_editorState(which));
+      const missing = result.items.filter(i => !i.done);
+      box.innerHTML = `
+        <div class="editor-checklist-head">
+          <span>Ficha ${result.pct}% completa</span>
+          <span class="editor-checklist-count">${result.done} de ${result.total}</span>
+        </div>
+        <div class="editor-checklist-bar"><div style="width:${result.pct}%"></div></div>
+        ${missing.length
+          ? `<div class="editor-checklist-missing">Falta: ${missing.map(i => escapeHtml(i.label)).join(' · ')}</div>`
+          : '<div class="editor-checklist-done"><i class="fas fa-check-circle"></i> Ficha completa, lista para publicar.</div>'}`;
+    }
+
+    function _duplicateTitleWarning(which) {
+      const warn = document.getElementById(which === 'edit' ? 'meditDuplicateWarn' : 'miniDuplicateWarn');
+      if (!warn) return;
+      const title = _editorState(which).title;
+      const norm = value => String(value || '').trim().toLowerCase()
+        .normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+      const wanted = norm(title);
+      let found = null;
+      if (wanted && typeof seriesDatabase === 'object') {
+        found = Object.values(seriesDatabase).find(item => item && item.id !== _miniEditId &&
+          [item.title, item.titleEs, item.titleEn, item.spanishTitle].some(v => norm(v) === wanted));
+      }
+      warn.classList.toggle('hidden', !found);
+      warn.textContent = found ? 'Ya existe una ficha con este título en el catálogo.' : '';
+    }
+
+    function _refreshEpisodeSummary(which) {
+      const box = document.getElementById(which === 'edit' ? 'meditEpSummary' : 'miniEpSummary');
+      if (!box) return;
+      let total = 0, withVideo = 0, audioCount = 0;
+      if (which === 'edit') {
+        total = _miniEditEpisodes.length;
+        withVideo = _miniEditEpisodes.filter(ep => ep && ep.videoUrl).length;
+        document.querySelectorAll('#meditEpisodesList .at-url').forEach(i => { if (i.value) audioCount++; });
+      } else {
+        total = (miniUploadData.episodes || []).length;
+        withVideo = (miniUploadData.episodes || []).filter(ep => ep && ep.videoUrl).length;
+        document.querySelectorAll('#miniEpisodesList .at-url').forEach(i => { if (i.value) audioCount++; });
+      }
+      if (!total) { box.textContent = ''; box.classList.add('hidden'); return; }
+      box.classList.remove('hidden');
+      box.textContent = `${total} episodio${total === 1 ? '' : 's'} · ${withVideo} con video` +
+        (audioCount ? ` · ${audioCount} pista${audioCount === 1 ? '' : 's'} de audio` : '');
+    }
+
+    function _refreshEditorChrome(which) {
+      _renderEditorChecklist(which);
+      _duplicateTitleWarning(which);
+      _refreshEpisodeSummary(which);
+      if (which === 'new') {
+        const state = _editorState('new');
+        const pubBtn = document.getElementById('miniPublishHeaderBtn');
+        if (pubBtn) pubBtn.classList.toggle('ready', !!(state.title && state.cover));
+        const status = document.getElementById('editorPreviewStatus');
+        if (status) {
+          const isDraft = state.status === 'draft' || (!state.video && !state.trailer);
+          status.textContent = isDraft ? 'Borrador' : 'Publicado';
+          status.classList.toggle('is-draft', isDraft);
+        }
+        const desc = document.getElementById('editorPreviewDesc');
+        if (desc) desc.textContent = state.desc;
+        const count = document.getElementById('miniDescCount');
+        if (count) count.textContent = state.desc ? state.desc.length + ' / 600' : '';
+        ['orig', 'es', 'en'].forEach(type => {
+          const btn = document.getElementById('miniCoverRemove_' + type);
+          const has = type === 'orig' ? miniUploadData.coverUrlOrig
+            : type === 'es' ? miniUploadData.coverUrlEs : miniUploadData.coverUrlEn;
+          if (btn) btn.classList.toggle('hidden', !has);
+        });
+        const tc = document.getElementById('miniTrailerClear');
+        if (tc) tc.classList.toggle('hidden', !state.trailer);
+        const lc = document.getElementById('miniLogoClear');
+        if (lc) lc.classList.toggle('hidden', !state.logo);
+        const logoWrap = document.getElementById('miniLogoPreviewWrap');
+        const logoImg = document.getElementById('miniLogoPreview');
+        if (logoWrap && logoImg) {
+          if (state.logo) { logoImg.src = state.logo; logoWrap.classList.remove('hidden'); }
+          else logoWrap.classList.add('hidden');
+        }
+      } else {
+        const state = _editorState('edit');
+        const names = { tv: 'Serie', movie: 'Película', shortfilm: 'Cortometraje' };
+        const titleEl = document.getElementById('meditPreviewTitle');
+        const partVal = parseInt(_fieldValue('meditPart'), 10) || 0;
+        if (titleEl) {
+          titleEl.textContent = _titleWithPart(state.title || 'Sin título', { partNumber: partVal });
+          titleEl.style.display = state.logo ? 'none' : '';
+        }
+        const logoImg = document.getElementById('meditPreviewLogo');
+        if (logoImg) { logoImg.src = state.logo; logoImg.style.display = state.logo ? '' : 'none'; }
+        const partEl = document.getElementById('meditPreviewPartNum');
+        if (partEl) {
+          partEl.textContent = partVal ? String(partVal) : '';
+          partEl.style.display = (state.logo && partVal) ? '' : 'none';
+        }
+        const img = document.getElementById('meditPreviewImg');
+        if (img && state.cover) img.src = state.cover;
+        const meta = document.getElementById('meditPreviewMeta');
+        if (meta) meta.textContent = [names[state.type] || 'Serie', _fieldValue('meditYear'),
+          state.genre, _fieldValue('meditRating'), state.trailer ? 'Con tráiler' : '']
+          .filter(Boolean).join(' · ');
+        const desc = document.getElementById('meditPreviewDesc');
+        if (desc) desc.textContent = state.desc;
+        const status = document.getElementById('meditPreviewStatus');
+        if (status) {
+          const isDraft = state.status === 'draft' || (!state.video && !state.trailer);
+          status.textContent = isDraft ? 'Borrador' : 'Publicado';
+          status.classList.toggle('is-draft', isDraft);
+        }
+        const header = document.getElementById('meditHeaderTitle');
+        if (header) header.textContent = 'Editar ' + (names[state.type] || 'ficha').toLowerCase();
+        const count = document.getElementById('meditDescCount');
+        if (count) count.textContent = state.desc ? state.desc.length + ' / 600' : '';
+        ['orig', 'es', 'en'].forEach(type => {
+          const btn = document.getElementById('meditCoverRemove_' + type);
+          const cap = type.charAt(0).toUpperCase() + type.slice(1);
+          const imgEl = document.getElementById('meditPreview' + cap);
+          const has = !!(_miniEditPosters[type] || (imgEl && imgEl.style.display !== 'none' && imgEl.src));
+          if (btn) btn.classList.toggle('hidden', !has || _miniEditCoverRemoved[type]);
+        });
+        const tc = document.getElementById('meditTrailerClear');
+        if (tc) tc.classList.toggle('hidden', !state.trailer);
+        const lc = document.getElementById('meditLogoClear');
+        if (lc) lc.classList.toggle('hidden', !state.logo);
+        const logoWrap = document.getElementById('meditLogoPreviewWrap');
+        const logoPrev = document.getElementById('meditLogoPreview');
+        if (logoWrap && logoPrev) {
+          if (state.logo) { logoPrev.src = state.logo; logoWrap.classList.remove('hidden'); }
+          else logoWrap.classList.add('hidden');
+        }
+        document.querySelectorAll('#meditTypeSegmented button').forEach(b =>
+          b.classList.toggle('active', b.dataset.type === state.type));
+        document.querySelectorAll('#meditStatusSegmented button').forEach(b =>
+          b.classList.toggle('active', b.dataset.status === state.status));
+      }
+    }
+
+    function copyTitleToLangs(which) {
+      const main = document.getElementById(which === 'edit' ? 'meditTitle' : 'miniTitleInput');
+      const es = document.getElementById(which === 'edit' ? 'meditTitleEs' : 'miniTitleEsInput');
+      const en = document.getElementById(which === 'edit' ? 'meditTitleEn' : 'miniTitleEnInput');
+      if (!main || !main.value.trim()) return;
+      if (es) es.value = main.value.trim();
+      if (en) en.value = main.value.trim();
+      _refreshEditorChrome(which);
+    }
+
+    function clearEditorMedia(which, kind) {
+      const ids = which === 'edit'
+        ? { trailer: 'meditTrailer', logo: 'meditLogo' }
+        : { trailer: 'miniTrailerInput', logo: 'miniLogoInput' };
+      const input = document.getElementById(ids[kind]);
+      if (input) input.value = '';
+      const hint = document.getElementById(which === 'edit'
+        ? (kind === 'trailer' ? 'meditTrailerHint' : 'meditLogoHint')
+        : (kind === 'trailer' ? 'miniTrailerHint' : 'miniLogoHint'));
+      if (hint) hint.textContent = kind === 'trailer'
+        ? 'Se reproduce solo, sin sonido, en la parte de arriba del detalle.'
+        : 'Sube el logo en PNG con fondo transparente. Aparece en el detalle en vez del título.';
+      if (which === 'new' && typeof updateEditorPreview === 'function') updateEditorPreview();
+      _refreshEditorChrome(which);
+    }
+
+    function removeMiniCover(type) {
+      _miniCoverGen[type] = (_miniCoverGen[type] || 0) + 1;
+      if (type === 'orig') { miniUploadData.coverUrlOrig = null; miniUploadData.coverUrl = null; }
+      if (type === 'es') miniUploadData.coverUrlEs = null;
+      if (type === 'en') miniUploadData.coverUrlEn = null;
+      const img = document.getElementById('miniCoverPreview_' + type);
+      const ph = document.getElementById('miniCoverPlaceholder_' + type);
+      if (img) { img.src = ''; img.style.display = 'none'; }
+      if (ph) ph.style.display = '';
+      _refreshEditorChrome('new');
+    }
+
+    function removeMeditCover(type) {
+      _miniEditCoverGen[type] = (_miniEditCoverGen[type] || 0) + 1;
+      _miniEditPosters[type] = null;
+      _miniEditCoverRemoved[type] = true;
+      const cap = type.charAt(0).toUpperCase() + type.slice(1);
+      const img = document.getElementById('meditPreview' + cap);
+      const empty = document.getElementById('meditEmpty' + cap);
+      if (img) { img.src = ''; img.style.display = 'none'; }
+      if (empty) empty.style.display = '';
+      _refreshEditorChrome('edit');
+    }
+
+    function setMeditType(type) {
+      const el = document.getElementById('meditType');
+      if (el) el.value = type;
+      onMeditTypeChange();
+    }
+
+    function setMeditStatus(status) {
+      const el = document.getElementById('meditPublishStatus');
+      if (el) el.value = status;
+      _refreshEditorChrome('edit');
+    }
+
+    function _ensureSelectOption(selectId, value) {
+      const select = document.getElementById(selectId);
+      if (!select || !value) return;
+      if (!Array.from(select.options).some(o => o.value === value)) {
+        const opt = document.createElement('option');
+        opt.value = value;
+        opt.textContent = value;
+        select.appendChild(opt);
+      }
+      select.value = value;
+    }
+
+    // Sincroniza lo escrito en los episodios de edición antes de
+    // volver a dibujarlos (antes se perdían títulos y subtítulos).
+    function _syncMiniEditEpisodesFromDom() {
+      _miniEditEpisodes.forEach((ep, i) => {
+        if (!ep) return;
+        const titleEl = document.getElementById('meditEpTitle_' + i);
+        if (titleEl) ep.title = titleEl.value;
+        const seasonEl = document.getElementById('meditEpSeason_' + i);
+        if (seasonEl) ep.season = Math.max(1, parseInt(seasonEl.value, 10) || 1);
+        const releaseEl = document.getElementById('meditEpRelease_' + i);
+        if (releaseEl) ep.releaseDate = releaseEl.value;
+        if (document.getElementById('audioTracks_edit_' + i)) {
+          ep.audioTracks = _collectAudioTracks('edit', i).tracks;
+        }
+        if (document.querySelector(`[id^="meditSubEditor_${i}_"]`)) {
+          ep.subtitles = collectMiniEditSubtitles(i);
+        }
+      });
+    }
+
+    function _onMeditSubsChange() {
+      _syncMiniEditEpisodesFromDom();
+      renderMiniEditEpisodes();
+    }
+
+    function addMiniEpisodeRows(count) {
+      for (let i = 0; i < count; i++) addMiniEpisodeRow();
+      _refreshEditorChrome('new');
+    }
+
+    function addMiniEditEpisodes(count) {
+      _syncMiniEditEpisodesFromDom();
+      const lastSeason = _miniEditEpisodes.length
+        ? Math.max(1, parseInt(_miniEditEpisodes[_miniEditEpisodes.length - 1].season, 10) || 1) : 1;
+      for (let i = 0; i < count; i++) {
+        _miniEditEpisodes.push({ id: 'ep-' + Date.now().toString(36) + '-' + _miniEditEpisodes.length + '-' + Math.random().toString(36).slice(2, 6), title: '', videoUrl: '', thumbnail: '', season: lastSeason, subtitles: {}, audioTracks: [] });
+      }
+      renderMiniEditEpisodes();
+      const container = document.querySelector('.mini-edit-container');
+      if (container) setTimeout(() => { container.scrollTop = container.scrollHeight; }, 80);
+    }
+
+    function moveMiniEditEpisode(idx, dir) {
+      _syncMiniEditEpisodesFromDom();
+      const target = idx + dir;
+      if (target < 0 || target >= _miniEditEpisodes.length) return;
+      const [ep] = _miniEditEpisodes.splice(idx, 1);
+      _miniEditEpisodes.splice(target, 0, ep);
+      renderMiniEditEpisodes();
+    }
+
+    function sortMiniEditEpisodes() {
+      _syncMiniEditEpisodesFromDom();
+      _miniEditEpisodes = _miniEditEpisodes
+        .map((ep, i) => ({ ep, i }))
+        .sort((a, b) => (Math.max(1, parseInt(a.ep.season, 10) || 1) - Math.max(1, parseInt(b.ep.season, 10) || 1)) || (a.i - b.i))
+        .map(x => x.ep);
+      renderMiniEditEpisodes();
+    }
+
+    function _meditFormSnapshot() {
+      const ids = ['meditTitle', 'meditTitleEs', 'meditTitleEn', 'meditGenre', 'meditYear',
+        'meditType', 'meditDuration', 'meditPart', 'meditTrailer', 'meditLogo', 'meditReleaseDate',
+        'meditDescEs', 'meditDescEn', 'meditRating', 'meditOrigLang', 'meditPublishStatus'];
+      const values = ids.map(id => _fieldValue(id));
+      const checks = ['meditSubEs', 'meditSubEn', 'meditSubOrig', 'meditFeatured', 'meditTrending', 'meditLocked']
+        .map(id => !!(document.getElementById(id) || {}).checked);
+      _syncMiniEditEpisodesFromDom();
+      return JSON.stringify({ values, checks, posters: _miniEditPosters,
+        removed: _miniEditCoverRemoved, backdropRemoved: _miniEditBackdropRemoved,
+        episodes: _miniEditEpisodes.map(ep => ({ title: ep.title, season: ep.season,
+          releaseDate: ep.releaseDate, videoUrl: ep.videoUrl, audioTracks: ep.audioTracks || [] })) });
+    }
+
+    async function duplicateSeriesEdit() {
+      if (!isSeriesAdmin() || !_miniEditId) return;
+      if (!confirm('¿Duplicar esta ficha como borrador? Se copian portadas, logo y textos, sin los videos.')) return;
+      try {
+        const snap = await database.ref(_miniEditNode + '/' + _miniEditId).once('value');
+        const old = snap.val();
+        if (!old) { alert('Esta ficha ya no existe.'); return; }
+        const id = 'serie-' + Date.now() + '-' + Math.random().toString(36).slice(2, 7);
+        const copy = { ...old, id,
+          title: (old.title || 'Sin título') + ' (copia)',
+          titleEs: (old.titleEs || old.spanishTitle || old.title || 'Sin título') + ' (copia)',
+          spanishTitle: (old.spanishTitle || old.titleEs || old.title || 'Sin título') + ' (copia)',
+          titleEn: (old.titleEn || old.title || 'Untitled') + ' (copy)',
+          episodes: [], seasons: [], dubbedAudio: {},
+          publishStatus: 'draft', isFeatured: false, isTrending: false,
+          createdAt: Date.now(), updatedAt: Date.now() };
+        await database.ref('catalog/' + id).set(copy);
+        seriesDatabase[id] = copy;
+        closeSeriesEdit(true);
+        loadAdminSeries();
+        showSettingsMessage('Ficha duplicada como borrador.');
+      } catch (err) {
+        alert('No se pudo duplicar: ' + err.message);
+      }
+    }
+
+    async function previewSeriesEdit() {
+      if (!_miniEditId) return;
+      const id = _miniEditId;
+      if (!seriesDatabase[id]) {
+        try {
+          const snap = await database.ref(_miniEditNode + '/' + id).once('value');
+          if (snap.val()) seriesDatabase[id] = { ...snap.val(), id };
+        } catch (e) {}
+      }
+      closeSeriesEdit(true);
+      if (seriesDatabase[id]) showSeriesDetail(id);
+      else showSettingsMessage('Guarda la ficha primero para verla en la app.');
+    }
+
+    // Catálogo admin: buscar y filtrar sin volver a pedir datos.
+    function onAdminSeriesSearch(value) {
+      _adminSeriesQuery = value || '';
+      renderAdminSeriesList();
+    }
+
+    function setAdminSeriesFilter(filter) {
+      _adminSeriesFilter = filter;
+      document.querySelectorAll('#adminFilterRow .admin-chip').forEach(chip =>
+        chip.classList.toggle('active', chip.dataset.filter === filter));
+      renderAdminSeriesList();
+    }
+
+    // La vista previa y la lista de control se actualizan al escribir.
+    document.addEventListener('input', event => {
+      if (event.target.closest('#miniUploadModal')) _refreshEditorChrome('new');
+      else if (event.target.closest('#miniEditModal')) _refreshEditorChrome('edit');
+    });
+    document.addEventListener('change', event => {
+      if (event.target.closest('#miniUploadModal')) _refreshEditorChrome('new');
+      else if (event.target.closest('#miniEditModal')) _refreshEditorChrome('edit');
+    });
+
+
     // ── Upload modal ─────────────────────────────────────────────────────────
 
     function setEditorType(type) {
@@ -14250,6 +15108,7 @@
       const el = document.getElementById('miniPublishStatus');
       if (el) el.value = status;
       document.querySelectorAll('#miniStatusSegmented button').forEach(b => b.classList.toggle('active', b.dataset.status === status));
+      _refreshEditorChrome('new');
     }
     function updateEditorPreview() {
       const title = (document.getElementById('miniTitleInput') || {}).value || '';
@@ -14269,10 +15128,13 @@
       if (_partImg) { _partImg.textContent = _partVal ? String(_partVal) : ''; _partImg.style.display = (_logoVal && _partVal) ? '' : 'none'; }
       if (tEl) tEl.style.display = _logoVal ? 'none' : '';
       const _hasTr = !!((document.getElementById('miniTrailerInput') || {}).value || '').trim();
-      if (mEl) mEl.textContent = [names[type] || 'Serie', year, genre, _hasTr ? 'Con tráiler' : ''].filter(Boolean).join(' · ');
+      if (mEl) mEl.textContent = [names[type] || 'Serie', year, genre,
+        (document.getElementById('miniRatingInput') || {}).value || '', _hasTr ? 'Con tráiler' : '']
+        .filter(Boolean).join(' · ');
       const prev = document.getElementById('miniCoverPreview_orig');
       if (img && prev && prev.style.display !== 'none' && prev.src) img.src = prev.src;
       document.querySelectorAll('#miniTypeSegmented button').forEach(b => b.classList.toggle('active', b.dataset.type === type));
+      _refreshEditorChrome('new');
     }
 
     function onMiniTypeChange() {
@@ -14297,10 +15159,12 @@
       if (pubBtn) pubBtn.innerHTML = '<i class="fas fa-upload"></i> Publicar ' + (names[type] || 'Serie');
       const step3 = document.getElementById('miniStep3Text');
       if (step3) step3.textContent = isMovie
-        ? 'Sube el video completo de la ' + names[type].toLowerCase() + '.'
-        : 'Agrega los episodios por temporada. Cada video se sube automáticamente.';
-      const addBtn = document.getElementById('miniAddEpisodeBtn');
-      if (addBtn) addBtn.style.display = isMovie ? 'none' : '';
+        ? 'Sube el video completo de la ' + names[type].toLowerCase() + ' y, si quieres, sus pistas de audio en otros idiomas.'
+        : 'Agrega los episodios por temporada. Cada video se sube automáticamente y cada episodio puede llevar pistas de audio opcionales.';
+      const step3Title = document.getElementById('miniStep3Title');
+      if (step3Title) step3Title.textContent = isMovie ? 'Video y audio' : 'Episodios y audio';
+      const bulk = document.getElementById('miniBulkRow');
+      if (bulk) bulk.style.display = isMovie ? 'none' : '';
       if (isMovie) {
         const list = document.getElementById('miniEpisodesList');
         if (list && !list.children.length && typeof addMiniEpisodeRow === 'function') addMiniEpisodeRow();
@@ -14327,9 +15191,10 @@
       try {
         const url = await uploadMediaFile(file, (pct) => { if (hint) hint.textContent = 'Subiendo logo… ' + _safeUploadPct(pct) + '%'; }, false);
         if (target) target.value = url;
-        if (prev) { prev.src = url; prev.style.display = ''; }
+        if (prev) prev.src = url;
         if (hint) hint.textContent = 'Logo subido. Aparece en el detalle en vez del título.';
         if (which === 'new' && typeof updateEditorPreview === 'function') updateEditorPreview();
+        _refreshEditorChrome(which === 'edit' ? 'edit' : 'new');
       } catch (err) {
         if (hint) hint.textContent = 'No se pudo subir el logo: ' + err.message;
       } finally {
@@ -14357,6 +15222,7 @@
         const url = await uploadMediaFile(file, (pct) => { if (hint) hint.textContent = 'Subiendo tráiler… ' + _safeUploadPct(pct) + '%'; }, true);
         if (target) target.value = url;
         if (hint) hint.textContent = 'Tráiler subido. Se reproduce solo, sin sonido, en el detalle.';
+        _refreshEditorChrome(which === 'edit' ? 'edit' : 'new');
       } catch (err) {
         if (hint) hint.textContent = 'No se pudo subir el tráiler: ' + err.message;
       } finally {
@@ -14376,7 +15242,17 @@
       });
       document.getElementById('miniDescInput').value = '';
       const descEn = document.getElementById('miniDescEnInput'); if (descEn) descEn.value = '';
-      document.getElementById('miniYearInput').value = '2026';
+      document.getElementById('miniYearInput').value = String(new Date().getFullYear());
+      // R132: reinicio completo; antes la ficha nueva heredaba género,
+      // clasificación, estado y fuente de la anterior.
+      const genreEl = document.getElementById('miniGenreInput'); if (genreEl) genreEl.value = 'Drama';
+      const ratingEl = document.getElementById('miniRatingInput'); if (ratingEl) ratingEl.value = 'PG-13';
+      setEditorStatus('published');
+      selectMiniFont('new', 'elegant');
+      const trailerHint = document.getElementById('miniTrailerHint');
+      if (trailerHint) trailerHint.textContent = 'Se reproduce solo, sin sonido, en la parte de arriba del detalle.';
+      const logoHint = document.getElementById('miniLogoHint');
+      if (logoHint) logoHint.textContent = 'Sube el logo en PNG con fondo transparente. Aparece en el detalle en vez del título.';
       const _mf = document.getElementById('miniFeatured'); if (_mf) _mf.checked = false;
       const _mt = document.getElementById('miniTrending'); if (_mt) _mt.checked = false;
       const _mr = document.getElementById('miniReleaseInput'); if (_mr) _mr.value = '';
@@ -14400,9 +15276,9 @@
       if (_bdRmNew) _bdRmNew.classList.add('hidden');
       // Update modal text for current language
       const modalH2 = document.querySelector('#miniUploadModal h2');
-      if (modalH2) modalH2.textContent = t('new_mini');
+      if (modalH2) modalH2.textContent = 'Nueva ficha';
       const pubBtn = document.getElementById('miniPublishHeaderBtn');
-      if (pubBtn) pubBtn.textContent = t('publish');
+      if (pubBtn) pubBtn.textContent = 'Publicar';
       const typeEl = document.getElementById('miniTypeInput');
       if (typeEl) typeEl.value = 'tv';
       const durEl = document.getElementById('miniDurationInput');
@@ -14414,14 +15290,21 @@
       const partEl = document.getElementById('miniPartInput');
       if (partEl) partEl.value = '';
       const lgPrev = document.getElementById('miniLogoPreview');
-      if (lgPrev) { lgPrev.src = ''; lgPrev.style.display = 'none'; }
+      if (lgPrev) lgPrev.src = '';
       onMiniTypeChange();
       goToMiniStep(1);
       applyMiniTranslations();
+      updateEditorPreview();
     }
 
-    function closeSeriesUpload() {
+    function closeSeriesUpload(force) {
       const uploadingNow = (miniUploadData.episodes || []).some(e => e && e.uploading);
+      if (!force && !uploadingNow) {
+        const state = _editorState('new');
+        const dirty = state.title || state.cover || state.desc || state.logo || state.trailer ||
+          (miniUploadData.episodes || []).some(e => e && e.videoUrl);
+        if (dirty && !confirm('Esta ficha todavía no se guardó. ¿Salir y perder lo escrito?')) return;
+      }
       if (uploadingNow) {
         const titleEl = document.getElementById('miniTitleInput');
         if (!titleEl || !titleEl.value.trim()) {
@@ -14440,9 +15323,17 @@
         document.getElementById('miniStep' + n).classList.toggle('hidden', n !== step);
         const dot = document.getElementById('miniStepDot' + n);
         dot.classList.remove('active', 'done');
-        if (n < step) dot.classList.add('done');
-        else if (n === step) dot.classList.add('active');
+        if (n < step) { dot.classList.add('done'); dot.innerHTML = '<i class="fas fa-check"></i>'; }
+        else if (n === step) { dot.classList.add('active'); dot.textContent = String(n); }
+        else dot.textContent = String(n);
+        const item = document.getElementById('miniStepItem' + n);
+        if (item) item.classList.toggle('active', n === step);
       });
+      const fill = document.getElementById('editorProgressFill');
+      if (fill) fill.style.width = (step / 3 * 100) + '%';
+      const container = document.querySelector('.mini-upload-container');
+      if (container) container.scrollTop = 0;
+      _refreshEditorChrome('new');
     }
 
     // ── Cover upload (multilingual — orig/es/en) ──────────────────────────────
@@ -14492,6 +15383,7 @@
         _miniCoverUploading[coverType] = false; // Ronda 15 C5
         if (progText) progText.textContent = t('upload_done');
         if (progFill) progFill.style.width = '100%';
+        updateEditorPreview();
       } catch (err) {
         _miniCoverUploading[coverType] = false; // Ronda 15 C5
         if (progText) progText.textContent = t('upload_error') + ': ' + err.message;
@@ -14514,6 +15406,7 @@
       if (ph) ph.style.display = '';
       const btn = document.getElementById('miniBackdropRemoveBtn');
       if (btn) btn.classList.add('hidden');
+      _refreshEditorChrome('new');
     }
 
     // Legacy wrapper (backwards compat)
@@ -14592,12 +15485,14 @@
         <div class="mini-ep-video-prog" style="display:none;" id="miniEpProg${idx}">
           <div class="mini-ep-video-prog-fill" id="miniEpProgFill${idx}"></div>
         </div>
+${_audioTracksSectionHtml('new', idx, [])}
         ${_buildSubtitleRows(idx)}
       `;
       list.appendChild(row);
 
       // Register episode slot
-      miniUploadData.episodes.push({ id: idx, title: '', videoUrl: null, thumbnail: null, subtitles: {} });
+      miniUploadData.episodes.push({ id: idx, title: '', videoUrl: null, thumbnail: null, subtitles: {}, audioTracks: [] });
+      _refreshEpisodeSummary('new');
       // El campo de temporada solo aplica a series
       const curType = (document.getElementById('miniTypeInput') || {}).value || 'mini';
       const seasonLabel = row.querySelector('.mini-ep-season-label');
@@ -14670,9 +15565,15 @@
     }
 
     function removeMiniEpisode(idx) {
+      const ep = miniUploadData.episodes.find(e => e.id === idx);
+      const audioCheck = _collectAudioTracks('new', idx);
+      if ((ep && ep.videoUrl) || audioCheck.tracks.length) {
+        if (!confirm('¿Quitar este episodio? Su video y sus pistas de audio saldrán de la ficha.')) return;
+      }
       const row = document.getElementById('miniEpRow' + idx);
       if (row) row.remove();
       miniUploadData.episodes = miniUploadData.episodes.filter(e => e.id !== idx);
+      _refreshEditorChrome('new');
     }
 
     async function handleMiniEpisodeVideo(input, idx) {
@@ -14736,6 +15637,7 @@
         area.innerHTML = '<i class="fas fa-check-circle"></i> Video listo';
         progFill.style.width = '100%';
         if (status) { status.style.display = 'block'; status.style.color = '#101828'; status.textContent = file.name; }
+        _refreshEditorChrome('new');
       } catch (err) {
         area.classList.remove('uploading');
         area.classList.add('error');
@@ -15161,7 +16063,7 @@
       }
     }
 
-    async function _uploadToAwsS3(file, onProgress, isVideo, session) {
+    async function _uploadToAwsS3(file, onProgress, isVideo, session, kind) {
       const aws = _storageConfig.aws || {};
       const user = (typeof auth !== 'undefined' && auth && auth.currentUser) || currentFirebaseUser;
       if (!user || typeof user.getIdToken !== 'function') {
@@ -15174,9 +16076,10 @@
       for (let attempt = 0; attempt < 2; attempt++) {
       const presign = await _presignPost(aws, user, {
         fileName: file.name || 'media',
-        contentType: file.type || 'application/octet-stream',
+        contentType: kind === 'audio' ? (_audioContentType(file) || file.type || 'audio/mpeg')
+          : (file.type || 'application/octet-stream'),
         size: file.size || 0,
-        kind: isVideo ? 'video' : 'image'
+        kind: kind || (isVideo ? 'video' : 'image')
       });
       if (!presign.publicUrl || (!presign.uploadUrl && !presign.upload)) {
         throw new Error('No se pudo preparar la subida a AWS.');
@@ -15208,7 +16111,11 @@
         } else {
           xhr.open(presign.method || 'PUT', presign.uploadUrl);
           Object.entries(presign.headers || {}).forEach(([k, v]) => xhr.setRequestHeader(k, v));
-          if (!presign.headers || !presign.headers['Content-Type']) xhr.setRequestHeader('Content-Type', file.type || 'application/octet-stream');
+          if (!presign.headers || !presign.headers['Content-Type']) {
+            xhr.setRequestHeader('Content-Type', kind === 'audio'
+              ? (_audioContentType(file) || file.type || 'audio/mpeg')
+              : (file.type || 'application/octet-stream'));
+          }
           xhr.send(file);
         }
         });
@@ -15287,6 +16194,19 @@
         if (!opts.silent) alert('Espera a que termine de subir el logo antes de guardar.');
         return;
       }
+      if (_fieldValue('miniYearInput') && !_isValidEditorYear(_fieldValue('miniYearInput'))) {
+        if (!opts.silent) alert('El año debe ser de 4 dígitos, por ejemplo 2013.');
+        goToMiniStep(2);
+        return;
+      }
+      for (const ep of miniUploadData.episodes) {
+        const audioCheck = _collectAudioTracks('new', ep.id);
+        if (audioCheck.error) {
+          if (!opts.silent) alert(audioCheck.error);
+          goToMiniStep(3);
+          return;
+        }
+      }
       const pausedEps = miniUploadData.episodes.filter(e => e.uploadSessionId && !e.videoUrl && !e.uploading);
       if (pausedEps.length && !wantDraft) {
         alert('Hay una subida pausada. Continúala o guarda como borrador.');
@@ -15346,6 +16266,7 @@
               thumbnail: posterOrig,
               season:    seasonNum,
               releaseDate: contentType === 'tv' ? ((releaseEl && releaseEl.value) || '') : '',
+              audioTracks: _collectAudioTracks('new', e.id).tracks,
               subtitles: Object.assign({}, e.subtitles || {}, collectManualSubtitles(e.id))
             };
           });
@@ -15399,13 +16320,14 @@
           publishStatus:  wantDraft ? 'draft' : 'published',
           titleFont,
           episodes,
+          dubbedAudio:    _buildDubbedAudioMap(episodes),
           createdAt:      (seriesDatabase[id] && seriesDatabase[id].createdAt) || Date.now(),
           createdBy:      currentFirebaseUser ? currentFirebaseUser.email : ''
         };
 
         await database.ref('catalog/' + id).set(seriesData);
 
-        if (!opts.keepOpen) closeSeriesUpload();
+        if (!opts.keepOpen) closeSeriesUpload(true);
         seriesDatabase[id] = seriesData;
         renderCatalogSections();
         buildFeaturedHero();
@@ -16007,6 +16929,7 @@
     function _resetMiniMediaTracks(vid) {
       _setMiniAudioTrack('original');
       _miniDubbedAudioUrls = Object.create(null);
+      _miniAudioTrackLabels = Object.create(null);
       _miniAvailableSubs = Object.create(null);
       _miniSubtitleCuesByLang = Object.create(null);
       _miniCurrentSubLang = 'off';
@@ -16041,9 +16964,13 @@
         subs[lang] = langLabels[lang] || lang;
       }
       _miniAvailableSubs = subs;
-      for (const [lang, url] of Object.entries(mini?.dubbedAudio?.[_miniPlayerEpIdx] || {})) {
-        if (lang !== 'original' && typeof url === 'string' && url.trim()) _miniDubbedAudioUrls[lang] = url;
-      }
+      // Pistas del episodio: nombre libre del editor (Español, Inglés,
+      // Portugués…) + legado dubbedAudio por índice.
+      _normalizeAudioTracks(ep, mini?.dubbedAudio?.[_miniPlayerEpIdx]).forEach(track => {
+        const key = _audioTrackKey(track.label);
+        _miniDubbedAudioUrls[key] = track.url;
+        _miniAudioTrackLabels[key] = track.label;
+      });
       const hasTracks = Object.keys(subs).length || Object.keys(_miniDubbedAudioUrls).length;
       const audioSubBtn = document.getElementById('miniAudioSubBtn');
       const tracksBtn = document.getElementById('miniTracksBtn');
@@ -16058,8 +16985,9 @@
 
     // ── Mini Tracks Modal ────────────────────────────────────────────────────
 
-    let _miniCurrentAudioLang = 'original'; // 'original' | 'es' | 'en' | 'pt'
-    let _miniDubbedAudioUrls  = {};         // { es: url, en: url, pt: url }
+    let _miniCurrentAudioLang = 'original'; // 'original' o la clave de la pista elegida
+    let _miniDubbedAudioUrls  = {};         // { clave: url } — clave = idioma normalizado
+    let _miniAudioTrackLabels = {};         // { clave: 'Español' } — nombre escrito en el editor
     let _miniAvailableSubs    = {};         // { es: 'Español', en: 'English', original: 'Korean' } — set by _loadMiniSubtitles
 
     function openMiniTracksModal() {
@@ -16078,7 +17006,7 @@
       const subContainer   = document.getElementById('miniSubtitleTrackOptions');
       if (!audioContainer || !subContainer) return;
 
-      const audioLabels = { original: 'Original', es: 'Español', en: 'Inglés', pt: 'Portugués' };
+      const audioLabels = { original: 'Original', es: 'Español', en: 'Inglés', pt: 'Portugués', ..._miniAudioTrackLabels };
 
       // ── Audio tracks ──
       audioContainer.innerHTML = '';
@@ -16098,7 +17026,7 @@
         // Only original — show it but note no dubs
         const note = document.createElement('div');
         note.className = 'mini-track-empty';
-        note.textContent = 'Sin pistas de doblaje adicionales';
+        note.textContent = 'Sin pistas de audio adicionales';
         audioContainer.appendChild(note);
       }
 
@@ -17000,6 +17928,102 @@
       container.innerHTML = '<div style="text-align:center;padding:24px;color:#565959;font-size:13px;line-height:1.5;">Edita las líneas de subtítulos manualmente al crear o modificar los episodios.</div>';
     }
 
+    function renderAdminSeriesList() {
+      const container = document.getElementById('adminSeriesList');
+      if (!container) return;
+      const count = document.getElementById('adminSeriesCount');
+      const items = _adminSeriesItems.filter(item =>
+        _adminSeriesMatches(item, _adminSeriesQuery, _adminSeriesFilter));
+      if (count) {
+        const drafts = _adminSeriesItems.filter(i => i.publishStatus === 'draft').length;
+        count.textContent = _adminSeriesItems.length
+          ? `${_adminSeriesItems.length} ficha${_adminSeriesItems.length === 1 ? '' : 's'}` +
+            (drafts ? ` · ${drafts} en borrador` : '') +
+            (items.length !== _adminSeriesItems.length ? ` · mostrando ${items.length}` : '')
+          : '';
+      }
+      container.innerHTML = '';
+      if (!_adminSeriesItems.length) {
+        container.innerHTML = '<div class="editor-empty">Aún no hay fichas. Usa «Nueva» para crear la primera.</div>';
+        return;
+      }
+      if (!items.length) {
+        container.innerHTML = '<div class="editor-empty">Nada coincide con esa búsqueda o filtro.</div>';
+        return;
+      }
+      items.forEach(series => {
+        const row = document.createElement('div');
+        row.className = 'admin-series-row';
+
+        const poster = document.createElement('img');
+        poster.src = series.poster || series.posterOriginal || ATENIS_POSTER_PLACEHOLDER;
+        poster.onerror = () => { poster.onerror = null; poster.src = ATENIS_POSTER_PLACEHOLDER; };
+        poster.alt = '';
+        poster.className = 'admin-series-poster';
+
+        const info = document.createElement('div');
+        info.className = 'admin-series-info';
+        const title = document.createElement('div');
+        title.className = 'admin-series-title';
+        title.textContent = _titleWithPart(series.spanishTitle || series.titleEs || series.title || 'Sin título', series);
+        const meta = document.createElement('div');
+        meta.className = 'admin-series-meta';
+        const episodeCount = Array.isArray(series.episodes) ? series.episodes.length : 0;
+        const audioCount = (series.episodes || []).reduce((sum, ep) =>
+          sum + _normalizeAudioTracks(ep).length, 0);
+        const typeMark = (series.type === 'movie' || series.type === 'shortfilm')
+          ? (series.duration || getContentTypeLabel(series))
+          : `${episodeCount} episodio${episodeCount === 1 ? '' : 's'}`;
+        meta.textContent = `${series.year || '—'} · ${series.genre || 'Sin género'} · ${typeMark}` +
+          (audioCount ? ` · ${audioCount} pista${audioCount === 1 ? '' : 's'} de audio` : '');
+        info.append(title, meta);
+
+        const badges = document.createElement('div');
+        badges.className = 'admin-badge-row';
+        const addBadge = (text, cls) => {
+          const badge = document.createElement('span');
+          badge.className = 'admin-badge ' + (cls || '');
+          badge.textContent = text;
+          badges.appendChild(badge);
+        };
+        if (series.publishStatus === 'draft') addBadge('Borrador', 'is-draft');
+        else addBadge('Publicado', 'is-live');
+        const uploadSessions = _loadUploadSessions().filter(x => x.seriesId === series.id);
+        const activeUpload = uploadSessions.find(x => _activeUploadSessions.has(x.id));
+        if (activeUpload) addBadge('Subiendo ' + _safeUploadPct(activeUpload.progress) + '%', 'is-upload');
+        else if (uploadSessions.length) addBadge('Subida pausada', 'is-warn');
+        _adminSeriesMissing(series).slice(0, 3).forEach(m => addBadge(m, 'is-warn'));
+        if (series._node === 'miniDramas') addBadge('Legado', '');
+        info.appendChild(badges);
+
+        const edit = document.createElement('button');
+        edit.className = 'admin-edit-btn';
+        edit.type = 'button';
+        edit.innerHTML = '<i class="fas fa-pen"></i> Editar';
+        edit.addEventListener('click', () => openSeriesEdit(series.id));
+        row.append(poster, info, edit);
+
+        const pausedSession = uploadSessions.find(x => !_activeUploadSessions.has(x.id));
+        if (pausedSession) {
+          const resume = document.createElement('button');
+          resume.className = 'admin-edit-btn is-resume';
+          resume.type = 'button';
+          resume.textContent = 'Reanudar';
+          resume.addEventListener('click', () => {
+            const picker = document.createElement('input');
+            picker.type = 'file';
+            picker.accept = 'video/*';
+            picker.style.display = 'none';
+            picker.addEventListener('change', () => { _resumeUploadWithFile(pausedSession.id, picker.files[0]); picker.remove(); });
+            document.body.appendChild(picker);
+            picker.click();
+          });
+          row.appendChild(resume);
+        }
+        container.appendChild(row);
+      });
+    }
+
     async function loadAdminSeries() {
       const container = document.getElementById('adminSeriesList');
       if (!container) return;
@@ -17022,69 +18046,8 @@
           .map(x => ({ ...x, _node: 'miniDramas' }));
         const items = normalizeFirebaseCollection(snapCatalog.val(), true).concat(legacyItems)
           .sort((a, b) => (b.updatedAt || b.createdAt || 0) - (a.updatedAt || a.createdAt || 0));
-        container.innerHTML = '';
-
-        if (!items.length) {
-          container.innerHTML = '<div style="text-align:center;padding:24px;color:#565959;font-size:13px;line-height:1.5;">Aún no hay series publicadas. Usa «Nueva» para crear la primera.</div>';
-          return;
-        }
-
-        items.forEach(series => {
-          const row = document.createElement('div');
-          row.className = 'setting-item';
-          row.style.cssText = 'gap:12px;align-items:center;';
-
-          const poster = document.createElement('img');
-          poster.src = series.poster || series.posterOriginal || ATENIS_POSTER_PLACEHOLDER;
-          poster.onerror = () => { poster.onerror = null; poster.src = ATENIS_POSTER_PLACEHOLDER; };
-          poster.alt = '';
-          poster.style.cssText = 'width:42px;height:56px;border-radius:6px;object-fit:cover;background:#1d2233;flex:0 0 auto;';
-
-          const info = document.createElement('div');
-          info.className = 'setting-info';
-          const title = document.createElement('div');
-          title.className = 'setting-name';
-          title.textContent = _titleWithPart(series.spanishTitle || series.title || 'Serie sin título', series);
-          const meta = document.createElement('div');
-          meta.className = 'setting-description';
-          const episodeCount = Array.isArray(series.episodes) ? series.episodes.length : 0;
-          const legacyMark = series._node === 'miniDramas' ? ' · legado' : '';
-          const uploadSessions = _loadUploadSessions().filter(x => x.seriesId === series.id);
-          const activeUpload = uploadSessions.find(x => _activeUploadSessions.has(x.id));
-          const uploadMark = activeUpload ? ` · SUBIENDO ${_safeUploadPct(activeUpload.progress)}%` : (uploadSessions.length ? ' · SUBIDA PAUSADA' : '');
-          const typeMark = (series.type === 'movie' || series.type === 'shortfilm')
-            ? (series.duration || getContentTypeLabel(series))
-            : `${episodeCount} episodio${episodeCount === 1 ? '' : 's'}`;
-          meta.textContent = `${series.year || '—'} · ${series.genre || 'Sin género'} · ${typeMark}${series.publishStatus === 'draft' ? ' · BORRADOR' : ''}${uploadMark}${legacyMark}`;
-          info.append(title, meta);
-
-          const edit = document.createElement('button');
-          edit.className = 'settings-btn secondary';
-          edit.type = 'button';
-          edit.style.cssText = 'width:auto;padding:7px 11px;font-size:12px;white-space:nowrap;';
-          edit.innerHTML = '<i class="fas fa-pen"></i> Editar';
-          edit.addEventListener('click', () => openSeriesEdit(series.id));
-          row.append(poster, info, edit);
-          const pausedSession = uploadSessions.find(x => !_activeUploadSessions.has(x.id));
-          if (pausedSession) {
-            const resume = document.createElement('button');
-            resume.className = 'settings-btn secondary';
-            resume.type = 'button';
-            resume.style.cssText = 'width:auto;padding:7px 11px;font-size:12px;white-space:nowrap;';
-            resume.textContent = 'Reanudar';
-            resume.addEventListener('click', () => {
-              const picker = document.createElement('input');
-              picker.type = 'file';
-              picker.accept = 'video/*';
-              picker.style.display = 'none';
-              picker.addEventListener('change', () => { _resumeUploadWithFile(pausedSession.id, picker.files[0]); picker.remove(); });
-              document.body.appendChild(picker);
-              picker.click();
-            });
-            row.appendChild(resume);
-          }
-          container.appendChild(row);
-        });
+        _adminSeriesItems = items;
+        renderAdminSeriesList();
       } catch (error) {
         console.error('Error cargando las series para administración:', error);
         container.innerHTML = '<div style="text-align:center;padding:24px;color:#ff8a8a;font-size:13px;line-height:1.5;">No se pudieron cargar las series. Inténtalo nuevamente.</div>';
