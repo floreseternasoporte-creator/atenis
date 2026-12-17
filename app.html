@@ -5637,7 +5637,7 @@
     }
 
   </style>
-  <link rel="stylesheet" href="uber-theme.css?v=82">
+  <link rel="stylesheet" href="uber-theme.css?v=83">
 </head>
 <body>
   <div id="google_translate_element" style="display: none;"></div>
@@ -11292,21 +11292,24 @@
       const day = 24 * 60 * 60 * 1000;
       if (series.releaseDate && !isMovieAvailable(series)) return 'Estreno';
       const eps = (series.episodes || []).filter(ep => ep && ep.videoUrl);
-      const recentEp = eps.some(ep => {
-        if (!ep.releaseDate) return false;
+      const epAge = ep => {
+        if (!ep.releaseDate) return Infinity;
         const d = _parseReleaseDate(ep.releaseDate);
-        return d && d.getTime() <= now && (now - d.getTime()) <= 14 * day;
-      });
+        return d && d.getTime() <= now ? (now - d.getTime()) / day : Infinity;
+      };
+      const newestEpAge = eps.reduce((m, ep) => Math.min(m, epAge(ep)), Infinity);
       const maxSeason = eps.reduce((m, ep) => Math.max(m, parseInt(ep.season, 10) || 1), 1);
       const updated = Number(new Date(series.updatedAt || 0)) || 0;
-      if (series.type === 'tv' && maxSeason > 1 && recentEp) return 'Nueva temporada';
-      if (series.type === 'tv' && recentEp) return 'Nuevo episodio';
-      if (_isAiring(series)) return 'En emisión';
       const created = Number(new Date(series.createdAt || 0)) || 0;
-      if (created && (now - created) <= 14 * day) return 'Recién agregado';
-      if (series.type === 'tv' && maxSeason > 1 && updated && (now - updated) <= 30 * day) return 'Nueva temporada';
-      if (isNewReleaseItem(series)) return 'Recién agregado';
-      if (series.isTrending) return 'En tendencias';
+      const ageDays = created ? (now - created) / day : Infinity;
+      // Las etiquetas caducan con la edad del contenido, como en la
+      // referencia: nada se queda «recién agregado» para siempre.
+      if (series.type === 'tv' && maxSeason > 1 && newestEpAge <= 14) return 'Nueva temporada';
+      if (series.type === 'tv' && newestEpAge <= 7) return 'Nuevo episodio';
+      if (_isAiring(series)) return 'En emisión';
+      if (ageDays <= 14) return 'Recién agregado';
+      if (series.type === 'tv' && maxSeason > 1 && updated && (now - updated) <= 21 * day) return 'Nueva temporada';
+      if (series.isTrending && (ageDays <= 60 || _top10Ids().has(series.id))) return 'En tendencias';
       return '';
     }
     function _appendCardLabels(wrap, series) {
