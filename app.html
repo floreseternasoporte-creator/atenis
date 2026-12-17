@@ -5637,7 +5637,7 @@
     }
 
   </style>
-  <link rel="stylesheet" href="uber-theme.css?v=90">
+  <link rel="stylesheet" href="uber-theme.css?v=91">
 </head>
 <body>
   <div id="google_translate_element" style="display: none;"></div>
@@ -7395,7 +7395,7 @@
   </nav>
 
   <!-- Firebase SDKs -->
-  <script src="aws-adapter.js?v=6"></script>
+  <script src="aws-adapter.js?v=7"></script>
   <script src="catalog.js"></script>
   <script src="storage-config.js?v=3"></script>
 
@@ -11271,7 +11271,8 @@
     // del ranking real por vistas del catálogo.
     let _top10IdsCache = null;
     function _rankSignals(x) {
-      return (Number(x.views) || 0) + (Number(x.searchCount) || 0) * 0.6;
+      return (Number(x.views) || 0) + (Number(x.searchCount) || 0) * 0.6 +
+        (Number(x.watchSeconds) || 0) / 600;
     }
     function _rankScore(x) {
       const created = Number(new Date(x.createdAt || 0)) || 0;
@@ -11352,7 +11353,7 @@
       const created = Number(new Date(series.createdAt || 0)) || 0;
       const ageDays = created ? Math.max(0, (now - created) / day) : 365;
       const views = getBrowsePopularity(series);
-      const velocity = (views + (Number(series.searchCount) || 0) * 0.6) / (ageDays + 7);
+      const velocity = (views + (Number(series.searchCount) || 0) * 0.6 + (Number(series.watchSeconds) || 0) / 600) / (ageDays + 7);
       const rating = Number(series.ratingAvg) || 0;
       const eps = (series.episodes || []).filter(ep => ep && ep.videoUrl);
       const newestEpAge = eps.reduce((m, ep) => {
@@ -17085,6 +17086,42 @@ ${_audioTracksSectionHtml('new', idx, [])}
     // Ronda 14 (F2): el contenido para adultos pide el PIN antes de
     // reproducir; el cuerpo original vive en _showMiniPlayerInner.
     const _countedViews = new Set();
+    let _nowPlayingId = null;
+    // Latido de tiempo visto: cada 30 s de reproducción real suma al
+    // servidor; así el Top mide minutos vistos, como la referencia.
+    setInterval(() => {
+      const vid = document.getElementById('miniPlayerVideo');
+      if (!_nowPlayingId || !vid || vid.paused || vid.ended || document.hidden) return;
+      try {
+        database.ref('catalog/' + _nowPlayingId).update({ watchDelta: 30 }).catch(() => {});
+      } catch (e) {}
+      const s2 = seriesDatabase[_nowPlayingId];
+      if (s2) s2.watchSeconds = (Number(s2.watchSeconds) || 0) + 30;
+    }, 30000);
+    // Refresco en vivo: cada minuto se traen las señales nuevas de
+    // todos los usuarios y el inicio se reordena solo, sin recargar.
+    setInterval(() => {
+      if (document.hidden || !window.ATENIS_REFRESH_CATALOG) return;
+      window.ATENIS_REFRESH_CATALOG().then(fresh => {
+        if (!fresh) return;
+        let changed = false;
+        Object.values(fresh).forEach(item => {
+          const cur = item && seriesDatabase[item.id];
+          if (!cur) return;
+          ['views', 'searchCount', 'watchSeconds'].forEach(f => {
+            if (Number(item[f]) !== Number(cur[f])) { cur[f] = item[f]; changed = true; }
+          });
+          if (item.ratings && JSON.stringify(item.ratings) !== JSON.stringify(cur.ratings)) {
+            cur.ratings = item.ratings; changed = true;
+          }
+        });
+        if (changed) {
+          _top10IdsCache = null; _autoTrendingCache = null; _tasteCache = null;
+          const mp = document.getElementById('miniPlayer');
+          if (!mp || !mp.classList.contains('active')) renderCatalogSections();
+        }
+      }).catch(() => {});
+    }, 60000);
     function _countSignal(seriesId, field) {
       const key = field + ':' + seriesId;
       if (_countedViews.has(key)) return;
@@ -17102,6 +17139,7 @@ ${_audioTracksSectionHtml('new', idx, [])}
       const mini = seriesDatabase[miniId];
       if (!mini) return;
       _countSignal(miniId, 'viewsDelta');
+      _nowPlayingId = miniId;
       if (_isBlockedForViewer(mini)) { showTitleUnavailable(); return; }
       // Ronda 69: «Solo WiFi» vale venga de donde venga el toque.
       if (_wifiGateBlocks()) { showSettingsMessage('Solo WiFi activado: conéctate a WiFi para ver.'); return; }

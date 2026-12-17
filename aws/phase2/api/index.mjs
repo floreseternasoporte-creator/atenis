@@ -41,13 +41,14 @@ export async function handler(event) {
         // Un usuario con sesión solo puede actualizar la calificación
         // agregada (campo ratings); el resto del catálogo es del admin.
         const keys = Object.keys(data || {});
-        const deltaKey = keys.length === 1 && ['viewsDelta', 'searchDelta'].includes(keys[0]) ? keys[0] : null;
-        if (deltaKey && Number(data[deltaKey]) === 1) {
+        const deltaKey = keys.length === 1 && ['viewsDelta', 'searchDelta', 'watchDelta'].includes(keys[0]) ? keys[0] : null;
+        const deltaVal = deltaKey ? Number(data[deltaKey]) : 0;
+        if (deltaKey && (deltaKey === 'watchDelta' ? (deltaVal >= 5 && deltaVal <= 60) : deltaVal === 1)) {
           const existing = await db.send(new GetCommand({ TableName: CATALOG, Key: { id } }));
           if (!existing.Item) return reply(404, { error: 'Título no encontrado' });
-          const field = deltaKey === 'viewsDelta' ? 'views' : 'searchCount';
+          const field = deltaKey === 'viewsDelta' ? 'views' : deltaKey === 'watchDelta' ? 'watchSeconds' : 'searchCount';
           const merged = { ...(existing.Item.data || {}), id };
-          merged[field] = (Number(merged[field]) || 0) + 1;
+          merged[field] = (Number(merged[field]) || 0) + deltaVal;
           merged.lastSignalAt = Date.now();
           await db.send(new PutCommand({ TableName: CATALOG, Item: { id, data: merged } }));
           return reply(200, { ok: true });
