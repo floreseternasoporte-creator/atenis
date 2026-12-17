@@ -5637,7 +5637,7 @@
     }
 
   </style>
-  <link rel="stylesheet" href="uber-theme.css?v=75">
+  <link rel="stylesheet" href="uber-theme.css?v=76">
 </head>
 <body>
   <div id="google_translate_element" style="display: none;"></div>
@@ -8253,7 +8253,11 @@
       img.alt = '';
       img.loading = 'lazy';
       img.onerror = () => handlePosterError(img);
-      card.appendChild(img);
+      const wrap = document.createElement('span');
+      wrap.className = 'search-poster-wrap';
+      wrap.appendChild(img);
+      _appendCardLabels(wrap, series);
+      card.appendChild(wrap);
       const label = document.createElement('span');
       label.className = 'search-result-title';
       label.textContent = title || 'Sin título';
@@ -11154,6 +11158,70 @@
       parent.appendChild(wrap);
     }
 
+    // R136: etiquetas automáticas como las de la referencia, calculadas
+    // de los datos reales de cada título (nunca a mano):
+    // No disponible > Estreno > Nueva temporada > Nuevo episodio >
+    // Recién agregado > En tendencias. TOP 10 va en la esquina y sale
+    // del ranking real por vistas del catálogo.
+    let _top10IdsCache = null;
+    function _top10Ids() {
+      if (_top10IdsCache) return _top10IdsCache;
+      const ranked = Object.values(seriesDatabase || {})
+        .filter(x => x && x.id && isPublishedTitle(x) && Number(x.views) > 0)
+        .sort((a, b) => getBrowsePopularity(b) - getBrowsePopularity(a))
+        .slice(0, 10);
+      _top10IdsCache = new Set(ranked.map(x => x.id));
+      setTimeout(() => { _top10IdsCache = null; }, 60000);
+      return _top10IdsCache;
+    }
+    function _cardLabel(series) {
+      if (!series) return '';
+      if (series.isLocked) return 'No disponible';
+      const now = Date.now();
+      const day = 24 * 60 * 60 * 1000;
+      if (series.releaseDate && !isMovieAvailable(series)) return 'Estreno';
+      const eps = (series.episodes || []).filter(ep => ep && ep.videoUrl);
+      const recentEp = eps.some(ep => {
+        if (!ep.releaseDate) return false;
+        const d = _parseReleaseDate(ep.releaseDate);
+        return d && d.getTime() <= now && (now - d.getTime()) <= 14 * day;
+      });
+      const maxSeason = eps.reduce((m, ep) => Math.max(m, parseInt(ep.season, 10) || 1), 1);
+      const updated = Number(new Date(series.updatedAt || 0)) || 0;
+      if (series.type === 'tv' && maxSeason > 1 && recentEp) return 'Nueva temporada';
+      if (series.type === 'tv' && recentEp) return 'Nuevo episodio';
+      const created = Number(new Date(series.createdAt || 0)) || 0;
+      if (created && (now - created) <= 14 * day) return 'Recién agregado';
+      if (series.type === 'tv' && maxSeason > 1 && updated && (now - updated) <= 30 * day) return 'Nueva temporada';
+      if (isNewReleaseItem(series)) return 'Recién agregado';
+      if (series.isTrending) return 'En tendencias';
+      return '';
+    }
+    function _appendCardLabels(wrap, series) {
+      if (!wrap || !series) return;
+      if (_top10Ids().has(series.id) || series.isTop10) {
+        const chip = document.createElement('span');
+        chip.className = 'card-top10-chip';
+        chip.innerHTML = 'TOP<b>10</b>';
+        wrap.appendChild(chip);
+      }
+      const label = _cardLabel(series);
+      if (label) {
+        const ribbon = document.createElement('span');
+        ribbon.className = 'card-ribbon' + (label === 'No disponible' ? ' is-blocked' : '');
+        ribbon.textContent = label;
+        wrap.appendChild(ribbon);
+      }
+    }
+    // Puntaje para ordenar filas: tendencia, destacado, vistas y frescura.
+    function _homeScore(series) {
+      const created = Number(new Date(series.createdAt || 0)) || 0;
+      const ageDays = created ? (Date.now() - created) / 86400000 : 999;
+      return (series.isTrending ? 40 : 0) + (series.isFeatured ? 25 : 0) +
+        Math.min(30, Math.log10(1 + getBrowsePopularity(series)) * 10) +
+        Math.max(0, 20 - ageDays / 3);
+    }
+
     function createContentCard(series, opts = {}) {
       const card = document.createElement('div');
       // Ronda 74: Nuevo Lanzamiento muestra siempre la portada vertical
@@ -11164,27 +11232,14 @@
       card.setAttribute('aria-label', series.spanishTitle || series.title || '');
       card.onclick = () => showSeriesDetail(series.id);
       card.onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); showSeriesDetail(series.id); } };
-      const isLocked = series.isLocked && !isMovieAvailable(series);
-
       const displayTitle = series.spanishTitle || series.title || '';
-      const isNew = isNewReleaseItem(series);
-      const isTop10 = series.isTop10;
-
-      let badgeHtml = '';
-      if (isNew) {
-        badgeHtml = `<div class="nr-badge">Nuevo</div>`;
-      } else if (isTop10) {
-        badgeHtml = `<div class="nr-badge top10">TOP 10</div>`;
-      } else if (!opts.newRelease && !opts.flavor) {
-        badgeHtml = `<div class="${series.isLocked || isLocked ? 'premiere-badge' : 'movie-badge'}">${series.isLocked ? 'No disponible' : isLocked ? 'Estreno' : getContentTypeLabel(series)}</div>`;
-      }
-
       card.innerHTML = `
         <div class="card-poster-wrap">
           <img src="${escapeAttr(safePosterUrl(series.poster) || ATENIS_POSTER_PLACEHOLDER)}" alt="${escapeAttr(displayTitle)}" loading="lazy" onerror="handlePosterError(this)">
         </div>
       `;
       appendTitleLogo(card.querySelector('.card-poster-wrap'), series);
+      _appendCardLabels(card.querySelector('.card-poster-wrap'), series);
       return card;
     }
 
@@ -11431,11 +11486,13 @@
       }
 
       if (sectionConfig.types) {
-        return items.filter(series => sectionConfig.types.includes(series.type));
+        return items.filter(series => sectionConfig.types.includes(series.type))
+          .sort((a, b) => _homeScore(b) - _homeScore(a));
       }
 
       if (sectionConfig.genre) {
-        return items.filter(series => (series.genre || '').toLowerCase().includes(sectionConfig.genre.toLowerCase()));
+        return items.filter(series => (series.genre || '').toLowerCase().includes(sectionConfig.genre.toLowerCase()))
+          .sort((a, b) => _homeScore(b) - _homeScore(a));
       }
 
       return items;
