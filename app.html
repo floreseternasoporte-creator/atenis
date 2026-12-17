@@ -5637,7 +5637,7 @@
     }
 
   </style>
-  <link rel="stylesheet" href="uber-theme.css?v=88">
+  <link rel="stylesheet" href="uber-theme.css?v=89">
 </head>
 <body>
   <div id="google_translate_element" style="display: none;"></div>
@@ -11772,9 +11772,11 @@
       const epT = slot.ep && (slot.ep.title || slot.ep.name);
       return slot.series.type === 'tv' && epT ? base + ' · ' + epT : base;
     }
+    const _LIVE_CHANNEL_ENABLED = false; // desactivado por ahora (2026-12-17)
     function renderLiveBanner() {
       const banner = document.getElementById('liveBanner');
       if (!banner) return;
+      if (!_LIVE_CHANNEL_ENABLED) { banner.style.display = 'none'; return; }
       const now = _liveNow();
       banner.style.display = now ? '' : 'none';
       if (now) {
