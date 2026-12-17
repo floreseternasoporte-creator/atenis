@@ -5637,7 +5637,7 @@
     }
 
   </style>
-  <link rel="stylesheet" href="uber-theme.css?v=77">
+  <link rel="stylesheet" href="uber-theme.css?v=78">
 </head>
 <body>
   <div id="google_translate_element" style="display: none;"></div>
@@ -11390,8 +11390,8 @@
           const d = _parseReleaseDate(ep.releaseDate);
           return d && d.getTime() <= _now && (_now - d.getTime()) <= 7 * 24 * 60 * 60 * 1000;
         });
-        const badgeLabel = _recentEp ? 'Nuevo episodio' : (isNewReleaseItem(series) ? 'Nuevo' : getContentTypeLabel(series));
-        const badgeClass = (_recentEp || isNewReleaseItem(series)) ? 'new-ep' : 'original';
+        const badgeLabel = _cardLabel(series) || getContentTypeLabel(series);
+        const badgeClass = _cardLabel(series) ? 'new-ep' : 'original';
         item.innerHTML = `
           <div class="tn-rank">${i + 1}</div>
           <div class="tn-poster"><img src="${escapeAttr(safePosterUrl(series.poster) || ATENIS_POSTER_PLACEHOLDER)}" alt="${escapeAttr(displayTitle || '')}" loading="lazy" onerror="handlePosterError(this)"></div>
@@ -11401,6 +11401,7 @@
             <div class="tn-badge ${badgeClass}">${escapeHtml(badgeLabel)}</div>
           </div>
         `;
+        appendTitleLogo(item.querySelector('.tn-poster'), series);
         container.appendChild(item);
       });
     }

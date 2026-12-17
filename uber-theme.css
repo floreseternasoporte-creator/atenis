@@ -4400,3 +4400,11 @@ body.detail-open .skiptranslate, body.detail-open .goog-te-banner-frame { displa
   bottom: 36px !important; left: 0 !important; right: 0 !important;
   max-width: 100% !important; justify-content: center !important; padding: 0 10px !important;
 }
+
+/* R138: logo del título también en el Top 10 */
+.tn-poster { position: relative !important; overflow: hidden !important; }
+.tn-poster .card-logo-wrap {
+  left: 0 !important; right: 0 !important; bottom: 6px !important; max-width: 100% !important;
+  justify-content: center !important; padding: 0 6px !important;
+}
+.tn-poster .card-logo-wrap img.card-title-logo { max-width: 86% !important; }
