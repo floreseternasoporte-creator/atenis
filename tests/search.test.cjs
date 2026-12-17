@@ -21,12 +21,13 @@ const catalog = {
   classic: { id: 'classic', title: 'Pueblo gris', type: 'series' },
   draft: { id: 'draft', title: 'La casa de papel', publishStatus: 'draft' },
   restricted: { id: 'restricted', title: 'La casa de papel', blocked: true },
+  lockedTitle: { id: 'lockedTitle', title: 'La casa de papel', isLocked: true },
 };
 function context() {
-  const ctx = vm.createContext({seriesDatabase:catalog, _isAllowedByParental: item => !item.blocked, _searchTypeFilter:'all'});
+  const ctx = vm.createContext({seriesDatabase:catalog, _isAllowedByParental: item => !item.blocked, _searchTypeFilter:'all', isSeriesAdmin: () => false});
   const match = html.match(/    const _searchStopWords[\s\S]*?(?=    function searchGenreWords)/);
   assert.ok(match);
-  vm.runInContext(match[0]+['normalizeSearchText','searchWords','searchMetadata','searchGenreWords','searchOneEdit','searchContent','searchDisplayTitle','getBrowseItems','getBrowsePopularity','isPublishedTitle','_searchTypeMatches'].map(fn).join('\n'), ctx);
+  vm.runInContext(match[0]+['normalizeSearchText','searchWords','searchMetadata','searchGenreWords','searchOneEdit','searchContent','searchDisplayTitle','getBrowseItems','getBrowsePopularity','_isBlockedForViewer','isPublishedTitle','_searchTypeMatches'].map(fn).join('\n'), ctx);
   return ctx;
 }
 const ids = (ctx, query) => Array.from(ctx.searchContent(query), item => item.id);

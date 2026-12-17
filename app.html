@@ -6350,6 +6350,7 @@
             <button type="button" class="admin-chip" data-filter="tv" onclick="setAdminSeriesFilter('tv')">Series</button>
             <button type="button" class="admin-chip" data-filter="movie" onclick="setAdminSeriesFilter('movie')">Películas</button>
             <button type="button" class="admin-chip" data-filter="incomplete" onclick="setAdminSeriesFilter('incomplete')">Incompletas</button>
+            <button type="button" class="admin-chip" data-filter="locked" onclick="setAdminSeriesFilter('locked')">Bloqueados</button>
           </div>
           <div id="adminSeriesList" class="admin-series-list"></div>
         </div>
@@ -6790,6 +6791,7 @@
           <div class="mini-lang-checkboxes">
             <label class="mini-lang-check"><input type="checkbox" id="miniFeatured"> Destacado</label>
             <label class="mini-lang-check"><input type="checkbox" id="miniTrending"> En tendencias</label>
+            <label class="mini-lang-check"><input type="checkbox" id="miniLocked"> Bloqueado</label>
           </div>
         </div>
         <div class="mini-step-btns">
@@ -7281,6 +7283,7 @@
         <label class="mini-lang-check"><input type="checkbox" id="meditFeatured"> Destacado</label>
         <label class="mini-lang-check"><input type="checkbox" id="meditTrending"> En tendencias</label>
         <label class="mini-lang-check"><input type="checkbox" id="meditLocked"> Bloqueado</label>
+        <div class="mini-field-hint">Bloqueado: nadie más lo ve en el catálogo ni puede abrirlo; le sale «Este título no está disponible». Tú sí lo ves para desbloquearlo.</div>
       </div>
 
       <!-- Episodes management section -->
@@ -11168,7 +11171,8 @@
       } else if (isTop10) {
         badgeHtml = `<div class="nr-badge top10">TOP 10</div>`;
       } else if (!opts.newRelease && !opts.flavor) {
-        badgeHtml = `<div class="${isLocked ? 'premiere-badge' : 'movie-badge'}">${isLocked ? 'Estreno' : getContentTypeLabel(series)}</div>`;
+        const blockedMark = series.isLocked && isSeriesAdmin();
+        badgeHtml = `<div class="${isLocked || blockedMark ? 'premiere-badge' : 'movie-badge'}">${blockedMark ? 'Bloqueado' : isLocked ? 'Estreno' : getContentTypeLabel(series)}</div>`;
       }
 
       card.innerHTML = `
@@ -11391,7 +11395,32 @@
       });
     }
 
-    function isPublishedTitle(s) { return !s || s.publishStatus !== 'draft'; }
+    // R133: «Bloqueado» en el editor bloquea de verdad. Para quien no es
+    // admin el título desaparece del catálogo, la búsqueda y Continuar
+    // viendo; si llega por un enlace o historial, ve «no disponible».
+    // El admin lo sigue viendo para poder desbloquearlo.
+    function _isBlockedForViewer(s) {
+      return !!(s && s.isLocked && !isSeriesAdmin());
+    }
+    function isPublishedTitle(s) {
+      if (!s) return true;
+      if (s.publishStatus === 'draft') return false;
+      return !_isBlockedForViewer(s);
+    }
+    function showTitleUnavailable() {
+      document.getElementById('titleUnavailableOverlay')?.remove();
+      const overlay = document.createElement('div');
+      overlay.id = 'titleUnavailableOverlay';
+      overlay.style.cssText = 'position:fixed;inset:0;z-index:6000;background:#FFFFFF;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:32px;text-align:center;';
+      overlay.innerHTML =
+        '<div style="width:72px;height:72px;border-radius:50%;background:#EEF2F7;display:flex;align-items:center;justify-content:center;">' +
+        '<i class="fas fa-lock" style="font-size:28px;color:#101828;"></i></div>' +
+        '<div style="font-size:21px;font-weight:800;color:#101828;">Este título no está disponible</div>' +
+        '<div style="font-size:14px;line-height:1.5;color:#667085;max-width:320px;">No se puede ver por ahora. Vuelve más tarde o explora el resto del catálogo.</div>' +
+        '<button type="button" style="margin-top:8px;border:0;border-radius:999px;background:#101828;color:#FFFFFF;font-size:15px;font-weight:800;padding:14px 28px;cursor:pointer;">Volver</button>';
+      overlay.querySelector('button').addEventListener('click', () => overlay.remove());
+      document.body.appendChild(overlay);
+    }
 
     function getCatalogItemsForSection(sectionConfig) {
       const items = Object.values(seriesDatabase).filter(isPublishedTitle);
@@ -11708,6 +11737,7 @@
     function showSeriesDetail(seriesId) {
       const series = seriesDatabase[seriesId];
       if (!series) return;
+      if (_isBlockedForViewer(series)) { showTitleUnavailable(); return; }
       requirePinForSeries(series, () => _showSeriesDetailInner(seriesId));
     }
 
@@ -11779,6 +11809,7 @@
     function openDetailView(seriesId) {
       const series = seriesDatabase[seriesId];
       if (!series) return;
+      if (_isBlockedForViewer(series)) { showTitleUnavailable(); return; }
       _setThemeColor('#000000');
       _detailSeriesId = seriesId;
       // Ronda 16: abrir en la temporada donde va el usuario.
@@ -14526,6 +14557,7 @@ ${_audioTracksSectionHtml('edit', i, ep.audioTracks)}
       if (filter === 'tv' && type !== 'tv') return false;
       if (filter === 'movie' && type !== 'movie') return false;
       if (filter === 'incomplete' && !_adminSeriesMissing(item).length) return false;
+      if (filter === 'locked' && !item.isLocked) return false;
       const q = String(query || '').trim().toLowerCase()
         .normalize('NFD').replace(/[\u0300-\u036f]/g, '');
       if (!q) return true;
@@ -14722,7 +14754,8 @@ ${_audioTracksSectionHtml('edit', i, ep.audioTracks)}
               ? (document.getElementById('meditPreviewBackdrop') || {}).src : '')),
           trailer: _fieldValue('meditTrailer'),
           video: _miniEditEpisodes.some(ep => ep && ep.videoUrl),
-          status: _fieldValue('meditPublishStatus') || 'published'
+          status: _fieldValue('meditPublishStatus') || 'published',
+          locked: !!(document.getElementById('meditLocked') || {}).checked
         };
       }
       return {
@@ -14738,7 +14771,8 @@ ${_audioTracksSectionHtml('edit', i, ep.audioTracks)}
         backdrop: miniUploadData.backdropUrl || '',
         trailer: _fieldValue('miniTrailerInput'),
         video: (miniUploadData.episodes || []).some(ep => ep && ep.videoUrl),
-        status: _fieldValue('miniPublishStatus') || 'published'
+        status: _fieldValue('miniPublishStatus') || 'published',
+        locked: !!(document.getElementById('miniLocked') || {}).checked
       };
     }
 
@@ -14804,8 +14838,8 @@ ${_audioTracksSectionHtml('edit', i, ep.audioTracks)}
         const status = document.getElementById('editorPreviewStatus');
         if (status) {
           const isDraft = state.status === 'draft' || (!state.video && !state.trailer);
-          status.textContent = isDraft ? 'Borrador' : 'Publicado';
-          status.classList.toggle('is-draft', isDraft);
+          status.textContent = state.locked ? 'Bloqueado' : isDraft ? 'Borrador' : 'Publicado';
+          status.classList.toggle('is-draft', isDraft || !!state.locked);
         }
         const desc = document.getElementById('editorPreviewDesc');
         if (desc) desc.textContent = state.desc;
@@ -14854,8 +14888,8 @@ ${_audioTracksSectionHtml('edit', i, ep.audioTracks)}
         const status = document.getElementById('meditPreviewStatus');
         if (status) {
           const isDraft = state.status === 'draft' || (!state.video && !state.trailer);
-          status.textContent = isDraft ? 'Borrador' : 'Publicado';
-          status.classList.toggle('is-draft', isDraft);
+          status.textContent = state.locked ? 'Bloqueado' : isDraft ? 'Borrador' : 'Publicado';
+          status.classList.toggle('is-draft', isDraft || !!state.locked);
         }
         const header = document.getElementById('meditHeaderTitle');
         if (header) header.textContent = 'Editar ' + (names[state.type] || 'ficha').toLowerCase();
@@ -15047,7 +15081,7 @@ ${_audioTracksSectionHtml('edit', i, ep.audioTracks)}
           spanishTitle: (old.spanishTitle || old.titleEs || old.title || 'Sin título') + ' (copia)',
           titleEn: (old.titleEn || old.title || 'Untitled') + ' (copy)',
           episodes: [], seasons: [], dubbedAudio: {},
-          publishStatus: 'draft', isFeatured: false, isTrending: false,
+          publishStatus: 'draft', isFeatured: false, isTrending: false, isLocked: false,
           createdAt: Date.now(), updatedAt: Date.now() };
         await database.ref('catalog/' + id).set(copy);
         seriesDatabase[id] = copy;
@@ -15255,6 +15289,7 @@ ${_audioTracksSectionHtml('edit', i, ep.audioTracks)}
       if (logoHint) logoHint.textContent = 'Sube el logo en PNG con fondo transparente. Aparece en el detalle en vez del título.';
       const _mf = document.getElementById('miniFeatured'); if (_mf) _mf.checked = false;
       const _mt = document.getElementById('miniTrending'); if (_mt) _mt.checked = false;
+      const _ml = document.getElementById('miniLocked'); if (_ml) _ml.checked = false;
       const _mr = document.getElementById('miniReleaseInput'); if (_mr) _mr.value = '';
       document.getElementById('miniSubEs').checked = false;
       document.getElementById('miniSubEn').checked = false;
@@ -16316,7 +16351,7 @@ ${_audioTracksSectionHtml('new', idx, [])}
           isFeatured:     !!(document.getElementById('miniFeatured') && document.getElementById('miniFeatured').checked),
           isTrending:     !!(document.getElementById('miniTrending') && document.getElementById('miniTrending').checked),
           releaseDate:    (document.getElementById('miniReleaseInput') && document.getElementById('miniReleaseInput').value) || '',
-          isLocked:       false,
+          isLocked:       !!(document.getElementById('miniLocked') && document.getElementById('miniLocked').checked),
           publishStatus:  wantDraft ? 'draft' : 'published',
           titleFont,
           episodes,
@@ -16550,6 +16585,7 @@ ${_audioTracksSectionHtml('new', idx, [])}
     function showMiniPlayer(miniId, epIdx, startTime) {
       const mini = seriesDatabase[miniId];
       if (!mini) return;
+      if (_isBlockedForViewer(mini)) { showTitleUnavailable(); return; }
       // Ronda 69: «Solo WiFi» vale venga de donde venga el toque.
       if (_wifiGateBlocks()) { showSettingsMessage('Solo WiFi activado: conéctate a WiFi para ver.'); return; }
       // Ronda 34: el video no se reproduce antes de su fecha de estreno,
@@ -17988,6 +18024,7 @@ ${_audioTracksSectionHtml('new', idx, [])}
         };
         if (series.publishStatus === 'draft') addBadge('Borrador', 'is-draft');
         else addBadge('Publicado', 'is-live');
+        if (series.isLocked) addBadge('Bloqueado', 'is-warn');
         const uploadSessions = _loadUploadSessions().filter(x => x.seriesId === series.id);
         const activeUpload = uploadSessions.find(x => _activeUploadSessions.has(x.id));
         if (activeUpload) addBadge('Subiendo ' + _safeUploadPct(activeUpload.progress) + '%', 'is-upload');
