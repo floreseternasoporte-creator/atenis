@@ -5637,7 +5637,7 @@
     }
 
   </style>
-  <link rel="stylesheet" href="uber-theme.css?v=87">
+  <link rel="stylesheet" href="uber-theme.css?v=88">
 </head>
 <body>
   <div id="google_translate_element" style="display: none;"></div>
@@ -8349,7 +8349,7 @@
       card.type = 'button';
       card.className = 'search-result-card';
       const title = searchDisplayTitle(series);
-      card.onclick = () => showSeriesDetail(series.id);
+      card.onclick = () => { _countSignal(series.id, 'searchDelta'); showSeriesDetail(series.id); };
       const img = document.createElement('img');
       img.src = safePosterUrl(series.poster || series.posterEs || series.posterOriginal) || ATENIS_POSTER_PLACEHOLDER;
       img.alt = '';
@@ -11273,7 +11273,7 @@
         .filter(x => x && x.id && _isCatalogVisible(x))
         .sort((a, b) => _autoScore(b) - _autoScore(a))
         .slice(0, 10);
-      _top10IdsCache = new Set(ranked.map(x => x.id));
+      _top10IdsCache = new Map(ranked.map((x, i) => [x.id, i + 1]));
       setTimeout(() => { _top10IdsCache = null; }, 60000);
       return _top10IdsCache;
     }
@@ -11316,10 +11316,11 @@
     }
     function _appendCardLabels(wrap, series) {
       if (!wrap || !series) return;
-      if (_top10Ids().has(series.id) || series.isTop10) {
+      const rank = _top10Ids().get(series.id);
+      if (rank) {
         const chip = document.createElement('span');
         chip.className = 'card-top10-chip';
-        chip.innerHTML = 'TOP<b>10</b>';
+        chip.innerHTML = 'TOP<b>' + rank + '</b>';
         wrap.appendChild(chip);
       }
       const label = _cardLabel(series);
@@ -11339,7 +11340,7 @@
       const created = Number(new Date(series.createdAt || 0)) || 0;
       const ageDays = created ? Math.max(0, (now - created) / day) : 365;
       const views = getBrowsePopularity(series);
-      const velocity = views / (ageDays + 7);
+      const velocity = (views + (Number(series.searchCount) || 0) * 0.6) / (ageDays + 7);
       const rating = Number(series.ratingAvg) || 0;
       const eps = (series.episodes || []).filter(ep => ep && ep.videoUrl);
       const newestEpAge = eps.reduce((m, ep) => {
@@ -17063,9 +17064,24 @@ ${_audioTracksSectionHtml('new', idx, [])}
 
     // Ronda 14 (F2): el contenido para adultos pide el PIN antes de
     // reproducir; el cuerpo original vive en _showMiniPlayerInner.
+    const _countedViews = new Set();
+    function _countSignal(seriesId, field) {
+      const key = field + ':' + seriesId;
+      if (_countedViews.has(key)) return;
+      _countedViews.add(key);
+      try {
+        const patch = {};
+        patch[field] = 1;
+        database.ref('catalog/' + seriesId).update(patch).catch(() => {});
+      } catch (e) {}
+      const s2 = seriesDatabase[seriesId];
+      if (s2) s2[field === 'viewsDelta' ? 'views' : 'searchCount'] =
+        (Number(s2[field === 'viewsDelta' ? 'views' : 'searchCount']) || 0) + 1;
+    }
     function showMiniPlayer(miniId, epIdx, startTime) {
       const mini = seriesDatabase[miniId];
       if (!mini) return;
+      _countSignal(miniId, 'viewsDelta');
       if (_isBlockedForViewer(mini)) { showTitleUnavailable(); return; }
       // Ronda 69: «Solo WiFi» vale venga de donde venga el toque.
       if (_wifiGateBlocks()) { showSettingsMessage('Solo WiFi activado: conéctate a WiFi para ver.'); return; }

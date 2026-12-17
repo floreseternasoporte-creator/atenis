@@ -41,6 +41,17 @@ export async function handler(event) {
         // Un usuario con sesión solo puede actualizar la calificación
         // agregada (campo ratings); el resto del catálogo es del admin.
         const keys = Object.keys(data || {});
+        const deltaKey = keys.length === 1 && ['viewsDelta', 'searchDelta'].includes(keys[0]) ? keys[0] : null;
+        if (deltaKey && Number(data[deltaKey]) === 1) {
+          const existing = await db.send(new GetCommand({ TableName: CATALOG, Key: { id } }));
+          if (!existing.Item) return reply(404, { error: 'Título no encontrado' });
+          const field = deltaKey === 'viewsDelta' ? 'views' : 'searchCount';
+          const merged = { ...(existing.Item.data || {}), id };
+          merged[field] = (Number(merged[field]) || 0) + 1;
+          merged.lastSignalAt = Date.now();
+          await db.send(new PutCommand({ TableName: CATALOG, Item: { id, data: merged } }));
+          return reply(200, { ok: true });
+        }
         const r = data && data.ratings;
         const sum = Number(r && r.sum);
         const count = Number(r && r.count);
