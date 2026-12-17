@@ -4517,3 +4517,7 @@ body.detail-open .skiptranslate, body.detail-open .goog-te-banner-frame { displa
   background: #1D6FF2 !important; color: #FFFFFF !important; font-size: 13px !important; font-weight: 800 !important;
   display: flex !important; align-items: center !important; justify-content: center !important;
 }
+
+/* R142: la imagen apaisada manda sobre el fondo viejo del banner */
+.live-banner { background-image: var(--live-img, none) !important; }
+.live-banner-shade { background: linear-gradient(to top, rgba(0,0,0,.78) 4%, rgba(0,0,0,.12) 52%, rgba(0,0,0,0)) !important; }

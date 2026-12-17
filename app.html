@@ -5637,7 +5637,7 @@
     }
 
   </style>
-  <link rel="stylesheet" href="uber-theme.css?v=84">
+  <link rel="stylesheet" href="uber-theme.css?v=85">
 </head>
 <body>
   <div id="google_translate_element" style="display: none;"></div>
@@ -11722,7 +11722,7 @@
         document.getElementById('liveBannerNow').textContent = _liveTitle(now.slot);
         document.getElementById('liveBannerNext').textContent = 'Sigue: ' + _liveTitle(now.next);
         const img = safePosterUrl(normalizeMediaUrl(now.slot.series.backdrop || now.slot.series.poster || ''));
-        banner.style.backgroundImage = img ? 'url("' + img.replace(/"/g, '%22') + '")' : '';
+        banner.style.setProperty('--live-img', img ? 'url("' + img.replace(/"/g, '%22') + '")' : 'none');
       }
     }
     function openLiveChannel() {
