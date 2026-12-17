@@ -5637,7 +5637,7 @@
     }
 
   </style>
-  <link rel="stylesheet" href="uber-theme.css?v=86">
+  <link rel="stylesheet" href="uber-theme.css?v=87">
 </head>
 <body>
   <div id="google_translate_element" style="display: none;"></div>
@@ -10926,7 +10926,7 @@
 
       function buildFeaturedHero() {
         heroItems = Object.values(seriesDatabase)
-          .filter(s => _isCatalogVisible(s) && (s.isFeatured || s.isTrending))
+          .filter(s => _isCatalogVisible(s) && _isAllowedByParental(s))
           .sort((a, b) => _homeScore(b) - _homeScore(a)).slice(0, 8);
         if (!heroItems.length) {
           document.getElementById('featuredHero').style.display = 'none';
@@ -11270,8 +11270,8 @@
     function _top10Ids() {
       if (_top10IdsCache) return _top10IdsCache;
       const ranked = Object.values(seriesDatabase || {})
-        .filter(x => x && x.id && _isCatalogVisible(x) && Number(x.views) > 0)
-        .sort((a, b) => getBrowsePopularity(b) - getBrowsePopularity(a))
+        .filter(x => x && x.id && _isCatalogVisible(x))
+        .sort((a, b) => _autoScore(b) - _autoScore(a))
         .slice(0, 10);
       _top10IdsCache = new Set(ranked.map(x => x.id));
       setTimeout(() => { _top10IdsCache = null; }, 60000);
@@ -11311,7 +11311,7 @@
       if (_isAiring(series)) return 'En emisión';
       if (ageDays <= 14) return 'Recién agregado';
       if (series.type === 'tv' && maxSeason > 1 && updated && (now - updated) <= 21 * day) return 'Nueva temporada';
-      if (series.isTrending && (ageDays <= 60 || _top10Ids().has(series.id))) return 'En tendencias';
+      if (_autoTrendingIds().has(series.id) && (ageDays <= 60 || _top10Ids().has(series.id))) return 'En tendencias';
       return '';
     }
     function _appendCardLabels(wrap, series) {
@@ -11330,6 +11330,44 @@
         wrap.appendChild(ribbon);
       }
     }
+    // Motor automático de Atenis: tendencia, destacados, Top 10 y orden
+    // de filas salen de los datos (vistas por día, nota, frescura,
+    // episodios nuevos, emisión y ficha completa). Las casillas del
+    // editor solo empujan un poco; el algoritmo decide.
+    function _autoScore(series) {
+      const now = Date.now(), day = 86400000;
+      const created = Number(new Date(series.createdAt || 0)) || 0;
+      const ageDays = created ? Math.max(0, (now - created) / day) : 365;
+      const views = getBrowsePopularity(series);
+      const velocity = views / (ageDays + 7);
+      const rating = Number(series.ratingAvg) || 0;
+      const eps = (series.episodes || []).filter(ep => ep && ep.videoUrl);
+      const newestEpAge = eps.reduce((m, ep) => {
+        const d = ep.releaseDate ? _parseReleaseDate(ep.releaseDate) : null;
+        return d && d.getTime() <= now ? Math.min(m, (now - d.getTime()) / day) : m;
+      }, Infinity);
+      const complete = (series.poster ? 2 : 0) + (series.backdrop ? 2 : 0) +
+        (series.logo ? 1.5 : 0) + (series.trailer ? 1.5 : 0) + (eps.length ? 3 : 0);
+      return Math.min(42, Math.log10(1 + velocity) * 16) +
+        Math.min(18, Math.log10(1 + views) * 6) +
+        Math.max(0, 20 - ageDays / 3) +
+        (newestEpAge <= 7 ? 14 : newestEpAge <= 14 ? 8 : 0) +
+        (_isAiring(series) ? 8 : 0) +
+        (rating ? rating * 2.4 : 0) + complete +
+        (series.isTrending ? 4 : 0) + (series.isFeatured ? 3 : 0);
+    }
+    let _autoTrendingCache = null;
+    function _autoTrendingIds() {
+      if (_autoTrendingCache) return _autoTrendingCache;
+      const ranked = Object.values(seriesDatabase || {})
+        .filter(x => x && x.id && _isCatalogVisible(x))
+        .sort((a, b) => _autoScore(b) - _autoScore(a));
+      const cut = Math.max(3, Math.ceil(ranked.length * 0.3));
+      _autoTrendingCache = new Set(ranked.slice(0, cut).map(x => x.id));
+      setTimeout(() => { _autoTrendingCache = null; }, 60000);
+      return _autoTrendingCache;
+    }
+
     // Perfil de gustos: géneros y tipos que el usuario ve, guarda y
     // califica, con más peso para lo reciente y lo que termina.
     let _tasteCache = null;
@@ -11366,15 +11404,7 @@
         affinity += Math.min(18, (taste.genres[g.trim().toLowerCase()] || 0) * 2.2);
       });
       affinity += Math.min(8, (taste.types[series.type] || 0) * 0.8);
-      const created = Number(new Date(series.createdAt || 0)) || 0;
-      const ageDays = created ? (Date.now() - created) / 86400000 : 999;
-      const rating = Number(series.ratingAvg) || 0;
-      return affinity +
-        (series.isTrending ? 34 : 0) + (series.isFeatured ? 22 : 0) +
-        Math.min(30, Math.log10(1 + getBrowsePopularity(series)) * 10) +
-        Math.max(0, 22 - ageDays / 2.5) +
-        (_isAiring(series) ? 10 : 0) +
-        (rating ? rating * 2 : 0) +
+      return affinity + _autoScore(series) +
         (taste.listed.has(series.id) ? 6 : 0) -
         (taste.watched.has(series.id) ? 26 : 0);
     }
@@ -11503,8 +11533,8 @@
       if (!container) return;
       // Ronda 20: Top 10 real por popularidad (vistas + tendencia/destacado).
       const items = Object.values(seriesDatabase)
-        .filter(s => s && s.id && _isCatalogVisible(s) && _isAllowedByParental(s) && (s.isFeatured || s.isTrending || Number(s.views) > 0))
-        .sort((a, b) => getBrowsePopularity(b) - getBrowsePopularity(a) || (b.isTrending ? 1 : 0) - (a.isTrending ? 1 : 0) || (b.isFeatured ? 1 : 0) - (a.isFeatured ? 1 : 0))
+        .filter(s => s && s.id && _isCatalogVisible(s) && _isAllowedByParental(s))
+        .sort((a, b) => _autoScore(b) - _autoScore(a))
         .slice(0, 10);
       container.innerHTML = '';
       if (section) section.style.display = '';
@@ -11687,7 +11717,7 @@
       const items = Object.values(seriesDatabase).filter(_isCatalogVisible);
 
       if (sectionConfig.featuredOnly) {
-        return items.filter(series => series.isFeatured || series.isTrending).slice(0, 10);
+        return items.slice().sort((a, b) => _homeScore(b) - _homeScore(a)).slice(0, 10);
       }
 
       if (sectionConfig.types) {
@@ -13786,7 +13816,7 @@
       if (browseState.status === 'new') {
         items = items.filter(isBrowseItemNew);
       } else if (browseState.status === 'popular') {
-        items = items.filter(item => item.isTrending || item.isFeatured || Number(item.views) > 0);
+        items = items.filter(item => _autoTrendingIds().has(item.id));
       } else if (browseState.status === 'completed') {
         items = items.filter(isBrowseItemCompleted);
       } else if (browseState.status === 'free') {
@@ -13797,7 +13827,7 @@
       if (browseState.sort === 'az') {
         items.sort((a, b) => titleOf(a).localeCompare(titleOf(b), 'es'));
       } else if (browseState.sort === 'popular' || browseState.status === 'popular') {
-        items.sort((a, b) => getBrowsePopularity(b) - getBrowsePopularity(a) || (b.isTrending ? 1 : 0) - (a.isTrending ? 1 : 0) || (b.isFeatured ? 1 : 0) - (a.isFeatured ? 1 : 0));
+        items.sort((a, b) => _autoScore(b) - _autoScore(a));
       } else {
         items.sort((a, b) => {
           const dateA = Number(new Date(a.createdAt || a.releaseDate || 0)) || 0;
