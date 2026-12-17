@@ -4482,3 +4482,38 @@ body.detail-open .skiptranslate, body.detail-open .goog-te-banner-frame { displa
   width: 46px !important; height: 46px !important; border-radius: 50% !important; border: none !important;
   background: #1D6FF2 !important; color: #FFFFFF !important; font-size: 16px !important; cursor: pointer !important; flex-shrink: 0 !important;
 }
+
+/* R141: banner en vivo con la imagen apaisada de lo que se transmite */
+.live-banner {
+  position: relative !important; display: block !important; overflow: hidden !important;
+  width: calc(100% - 40px) !important; margin: 16px 20px 6px !important; padding: 0 !important;
+  aspect-ratio: 16 / 8 !important; border-radius: 18px !important; border: none !important;
+  background-color: #101828 !important; background-size: cover !important; background-position: center !important;
+  text-align: left !important; cursor: pointer !important; color: #FFFFFF !important;
+}
+.live-banner-shade {
+  position: absolute !important; inset: 0 !important; display: block !important;
+  background: linear-gradient(to top, rgba(0,0,0,.82) 8%, rgba(0,0,0,.25) 55%, rgba(0,0,0,.05)) !important;
+}
+.live-banner .live-banner-badge {
+  position: absolute !important; top: 12px !important; left: 12px !important; z-index: 2 !important;
+  display: inline-flex !important; align-items: center !important; gap: 6px !important;
+}
+.live-banner .live-banner-dot { background: #FFFFFF !important; width: 7px !important; height: 7px !important; }
+.live-banner-text {
+  position: absolute !important; left: 16px !important; right: 16px !important; bottom: 14px !important; z-index: 2 !important;
+  display: flex !important; flex-direction: column !important; gap: 2px !important;
+}
+.live-banner-kicker { font-size: 12px !important; font-weight: 700 !important; letter-spacing: .04em !important; color: rgba(255,255,255,.82) !important; text-transform: uppercase !important; }
+.live-banner-now { font-size: 21px !important; font-weight: 800 !important; color: #FFFFFF !important; white-space: nowrap !important; overflow: hidden !important; text-overflow: ellipsis !important; }
+.live-banner-next { font-size: 13px !important; color: rgba(255,255,255,.78) !important; white-space: nowrap !important; overflow: hidden !important; text-overflow: ellipsis !important; }
+.live-backdrop {
+  position: absolute !important; inset: -40px !important; background-size: cover !important; background-position: center !important;
+  filter: blur(38px) brightness(.55) !important;
+}
+.live-comment { display: flex !important; align-items: flex-start !important; gap: 8px !important; }
+.live-comment-avatar {
+  width: 28px !important; height: 28px !important; border-radius: 50% !important; flex-shrink: 0 !important;
+  background: #1D6FF2 !important; color: #FFFFFF !important; font-size: 13px !important; font-weight: 800 !important;
+  display: flex !important; align-items: center !important; justify-content: center !important;
+}

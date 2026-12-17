@@ -5637,7 +5637,7 @@
     }
 
   </style>
-  <link rel="stylesheet" href="uber-theme.css?v=83">
+  <link rel="stylesheet" href="uber-theme.css?v=84">
 </head>
 <body>
   <div id="google_translate_element" style="display: none;"></div>
@@ -5680,12 +5680,13 @@
 
     <!-- Atenis en vivo: canal televisivo con chat -->
     <button type="button" id="liveBanner" class="live-banner" onclick="openLiveChannel()" style="display:none;">
-      <span class="live-banner-dot"></span>
+      <span class="live-banner-shade"></span>
+      <span class="live-banner-badge"><span class="live-banner-dot"></span> EN VIVO</span>
       <span class="live-banner-text">
-        <span class="live-banner-title">Atenis en vivo</span>
+        <span class="live-banner-kicker">Atenis en vivo · Ahora</span>
         <span class="live-banner-now" id="liveBannerNow"></span>
+        <span class="live-banner-next" id="liveBannerNext"></span>
       </span>
-      <span class="live-banner-badge">EN VIVO</span>
     </button>
 
     <!-- Secciones de contenido -->
@@ -6993,6 +6994,7 @@
   </div>
 
   <div id="liveChannel" class="live-channel" aria-hidden="true">
+    <div class="live-backdrop" id="liveBackdrop"></div>
     <video id="liveVideo" playsinline muted></video>
     <div class="live-top">
       <button type="button" class="live-close" onclick="closeLiveChannel()" aria-label="Salir del canal"><i class="fas fa-chevron-down"></i></button>
@@ -11716,7 +11718,12 @@
       if (!banner) return;
       const now = _liveNow();
       banner.style.display = now ? '' : 'none';
-      if (now) document.getElementById('liveBannerNow').textContent = 'Ahora: ' + _liveTitle(now.slot);
+      if (now) {
+        document.getElementById('liveBannerNow').textContent = _liveTitle(now.slot);
+        document.getElementById('liveBannerNext').textContent = 'Sigue: ' + _liveTitle(now.next);
+        const img = safePosterUrl(normalizeMediaUrl(now.slot.series.backdrop || now.slot.series.poster || ''));
+        banner.style.backgroundImage = img ? 'url("' + img.replace(/"/g, '%22') + '")' : '';
+      }
     }
     function openLiveChannel() {
       const box = document.getElementById('liveChannel');
@@ -11748,6 +11755,9 @@
       if (!now || !video) return;
       const key = now.slot.series.id + ':' + now.slot.idx;
       document.getElementById('liveNowTitle').textContent = _liveTitle(now.slot);
+      const _bd = safePosterUrl(normalizeMediaUrl(now.slot.series.backdrop || now.slot.series.poster || ''));
+      const _bdEl = document.getElementById('liveBackdrop');
+      if (_bdEl) _bdEl.style.backgroundImage = _bd ? 'url("' + _bd.replace(/"/g, '%22') + '")' : '';
       document.getElementById('liveNext').textContent = 'Sigue: ' + _liveTitle(now.next);
       document.getElementById('liveProgressFill').style.width =
         Math.min(100, (now.offset / now.slot.dur) * 100) + '%';
@@ -11779,10 +11789,16 @@
       if (!box) return;
       const row = document.createElement('div');
       row.className = 'live-comment';
+      const avatar = document.createElement('span');
+      avatar.className = 'live-comment-avatar';
+      avatar.textContent = String(msg.name || 'U').trim().charAt(0).toUpperCase();
+      const body = document.createElement('span');
       const name = document.createElement('b');
       name.textContent = msg.name || 'Usuario';
-      row.appendChild(name);
-      row.appendChild(document.createTextNode(' ' + (msg.text || '')));
+      body.appendChild(name);
+      body.appendChild(document.createTextNode(' ' + (msg.text || '')));
+      row.appendChild(avatar);
+      row.appendChild(body);
       box.appendChild(row);
       while (box.children.length > 40) box.removeChild(box.firstChild);
       box.scrollTop = box.scrollHeight;
