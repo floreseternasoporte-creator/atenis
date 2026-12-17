@@ -70,6 +70,42 @@ export async function handler(event) {
         return reply(200, { ok: true });
       }
     }
+    if (parts[0] === 'liveChat') {
+      const uid = claims(event).sub;
+      if (!uid) return reply(401, { error: 'Sesión requerida' });
+      const name = String(claims(event).name || claims(event).email || 'Usuario').split('@')[0].slice(0, 40);
+      if (method === 'POST' && parts[1] === 'presence') {
+        await db.send(new PutCommand({ TableName: USERS, Item: { uid: 'livePresence', kind: uid, data: { ts: Date.now(), name } } }));
+        return reply(200, { ok: true });
+      }
+      if (method === 'GET') {
+        const out = await db.send(new GetCommand({ TableName: USERS, Key: { uid: 'liveChat', kind: 'messages' } }));
+        const messages = (out.Item && Array.isArray(out.Item.data)) ? out.Item.data.slice(-50) : [];
+        let viewers = 0;
+        try {
+          const pres = await db.send(new ScanCommand({
+            TableName: USERS,
+            FilterExpression: 'uid = :u',
+            ExpressionAttributeValues: { ':u': 'livePresence' }
+          }));
+          viewers = (pres.Items || []).filter((i) => i.data && Date.now() - i.data.ts < 40000).length;
+        } catch (e) {}
+        return reply(200, { messages, viewers });
+      }
+      if (method === 'POST') {
+        const body = JSON.parse(event.body || '{}');
+        const text = String(body.text || '').trim().slice(0, 200);
+        if (!text) return reply(400, { error: 'Comentario vacío' });
+        const out = await db.send(new GetCommand({ TableName: USERS, Key: { uid: 'liveChat', kind: 'messages' } }));
+        const messages = (out.Item && Array.isArray(out.Item.data)) ? out.Item.data : [];
+        const lastMine = [...messages].reverse().find((m) => m.uid === uid);
+        if (lastMine && Date.now() - lastMine.ts < 1500) return reply(429, { error: 'Espera un momento' });
+        const msg = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 7), uid, name, text, ts: Date.now() };
+        messages.push(msg);
+        await db.send(new PutCommand({ TableName: USERS, Item: { uid: 'liveChat', kind: 'messages', data: messages.slice(-100) } }));
+        return reply(200, msg);
+      }
+    }
     return reply(404, { error: 'Ruta no encontrada' });
   } catch (err) {
     return reply(500, { error: String(err && err.message || err) });

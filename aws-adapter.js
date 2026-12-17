@@ -343,5 +343,10 @@
     database: Object.assign(function () { return dbObj; }, { ServerValue: { TIMESTAMP: { '.sv': 'timestamp' } } }),
     storage: function () { return null; }
   };
+  window.ATENIS_LIVE_CHAT = {
+    list: function () { return apiFetch('/liveChat'); },
+    send: function (text) { return apiFetch('/liveChat', { method: 'POST', body: JSON.stringify({ text: text }) }); },
+    presence: function () { return apiFetch('/liveChat/presence', { method: 'POST', body: '{}' }); }
+  };
   window.ATENIS_AWS = AWS_CFG;
 })();

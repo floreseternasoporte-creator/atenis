@@ -5637,7 +5637,7 @@
     }
 
   </style>
-  <link rel="stylesheet" href="uber-theme.css?v=81">
+  <link rel="stylesheet" href="uber-theme.css?v=82">
 </head>
 <body>
   <div id="google_translate_element" style="display: none;"></div>
@@ -5677,6 +5677,16 @@
       <div class="featured-hero-dots" id="featuredHeroDots"></div>
       <div class="featured-hero-progress" id="featuredHeroProgress"></div>
     </div>
+
+    <!-- Atenis en vivo: canal televisivo con chat -->
+    <button type="button" id="liveBanner" class="live-banner" onclick="openLiveChannel()" style="display:none;">
+      <span class="live-banner-dot"></span>
+      <span class="live-banner-text">
+        <span class="live-banner-title">Atenis en vivo</span>
+        <span class="live-banner-now" id="liveBannerNow"></span>
+      </span>
+      <span class="live-banner-badge">EN VIVO</span>
+    </button>
 
     <!-- Secciones de contenido -->
     <div class="content-sections">
@@ -6982,6 +6992,25 @@
 
   </div>
 
+  <div id="liveChannel" class="live-channel" aria-hidden="true">
+    <video id="liveVideo" playsinline muted></video>
+    <div class="live-top">
+      <button type="button" class="live-close" onclick="closeLiveChannel()" aria-label="Salir del canal"><i class="fas fa-chevron-down"></i></button>
+      <div class="live-top-text">
+        <div class="live-top-title"><span class="live-banner-dot"></span> Atenis en vivo <span class="live-viewers" id="liveViewers"></span></div>
+        <div class="live-top-now" id="liveNowTitle"></div>
+      </div>
+      <button type="button" class="live-icon-btn" id="liveMuteBtn" onclick="toggleLiveMute()" aria-label="Sonido"><i class="fas fa-volume-xmark"></i></button>
+    </div>
+    <div class="live-progress"><div id="liveProgressFill"></div></div>
+    <div class="live-next" id="liveNext"></div>
+    <div class="live-comments" id="liveComments"></div>
+    <form class="live-composer" id="liveComposer">
+      <input id="liveInput" type="text" maxlength="200" placeholder="Comenta en vivo…" autocomplete="off">
+      <button type="submit" aria-label="Enviar comentario"><i class="fas fa-paper-plane"></i></button>
+    </form>
+  </div>
+
   <div id="detailView" class="detail-view" aria-hidden="true">
     <div class="detail-hero" id="detailHero">
       <button class="detail-back-btn" onclick="closeDetailView()" aria-label="Volver">
@@ -7361,7 +7390,7 @@
   </nav>
 
   <!-- Firebase SDKs -->
-  <script src="aws-adapter.js?v=5"></script>
+  <script src="aws-adapter.js?v=6"></script>
   <script src="catalog.js"></script>
   <script src="storage-config.js?v=3"></script>
 
@@ -11641,6 +11670,151 @@
       return items;
     }
 
+    // ── Atenis en vivo ────────────────────────────────────────────────
+    // Canal televisivo: toda la app transmite lo mismo a la misma hora.
+    // La programación sale del catálogo con horario fijo por reloj: cada
+    // título ocupa su duración (o 90/45 min si no se conoce) en un ciclo
+    // continuo, y al entrar se salta al minuto que va de la transmisión.
+    const _LIVE_EPOCH = Date.UTC(2026, 0, 1);
+    let _liveTimer = null, _liveChatTimer = null, _liveSlot = null, _liveSeen = new Set();
+    function _liveSchedule() {
+      const slots = [];
+      Object.values(seriesDatabase || {})
+        .filter(x => x && x.id && _isCatalogVisible(x) && _isAllowedByParental(x))
+        .sort((a, b) => _homeScore(b) - _homeScore(a))
+        .forEach(series => {
+          (series.episodes || []).forEach((ep, idx) => {
+            if (!ep || !ep.videoUrl || !isEpisodeAvailable(ep)) return;
+            const dur = Number(ep.durationSec) || Number(ep.duration) ||
+              (series.type === 'movie' || series.type === 'shortfilm' ? 90 * 60 : 45 * 60);
+            slots.push({ series, ep, idx, dur: Math.max(600, dur) });
+          });
+        });
+      return slots;
+    }
+    function _liveNow() {
+      const slots = _liveSchedule();
+      if (!slots.length) return null;
+      const total = slots.reduce((a, x) => a + x.dur, 0);
+      let t = ((Date.now() - _LIVE_EPOCH) / 1000) % total;
+      for (let i = 0; i < slots.length; i++) {
+        if (t < slots[i].dur) return { slot: slots[i], offset: t, next: slots[(i + 1) % slots.length] };
+        t -= slots[i].dur;
+      }
+      return { slot: slots[0], offset: 0, next: slots[1] || slots[0] };
+    }
+    function _liveTitle(slot) {
+      const base = slot.series.spanishTitle || slot.series.title || '';
+      const epT = slot.ep && (slot.ep.title || slot.ep.name);
+      return slot.series.type === 'tv' && epT ? base + ' · ' + epT : base;
+    }
+    function renderLiveBanner() {
+      const banner = document.getElementById('liveBanner');
+      if (!banner) return;
+      const now = _liveNow();
+      banner.style.display = now ? '' : 'none';
+      if (now) document.getElementById('liveBannerNow').textContent = 'Ahora: ' + _liveTitle(now.slot);
+    }
+    function openLiveChannel() {
+      const box = document.getElementById('liveChannel');
+      if (!box) return;
+      box.classList.add('active');
+      box.setAttribute('aria-hidden', 'false');
+      document.body.classList.add('detail-open');
+      _liveSeen = new Set();
+      document.getElementById('liveComments').innerHTML = '';
+      _liveSync(true);
+      _livePollChat();
+      clearInterval(_liveTimer); clearInterval(_liveChatTimer);
+      _liveTimer = setInterval(() => _liveSync(false), 5000);
+      _liveChatTimer = setInterval(_livePollChat, 3000);
+      if (window.ATENIS_LIVE_CHAT) window.ATENIS_LIVE_CHAT.presence().catch(() => {});
+    }
+    function closeLiveChannel() {
+      const box = document.getElementById('liveChannel');
+      const video = document.getElementById('liveVideo');
+      if (video) { video.pause(); video.removeAttribute('src'); video.load(); }
+      if (box) { box.classList.remove('active'); box.setAttribute('aria-hidden', 'true'); }
+      document.body.classList.remove('detail-open');
+      clearInterval(_liveTimer); clearInterval(_liveChatTimer);
+      _liveSlot = null;
+    }
+    function _liveSync(force) {
+      const now = _liveNow();
+      const video = document.getElementById('liveVideo');
+      if (!now || !video) return;
+      const key = now.slot.series.id + ':' + now.slot.idx;
+      document.getElementById('liveNowTitle').textContent = _liveTitle(now.slot);
+      document.getElementById('liveNext').textContent = 'Sigue: ' + _liveTitle(now.next);
+      document.getElementById('liveProgressFill').style.width =
+        Math.min(100, (now.offset / now.slot.dur) * 100) + '%';
+      if (force || _liveSlot !== key) {
+        _liveSlot = key;
+        video.src = now.slot.ep.videoUrl;
+        video.addEventListener('loadedmetadata', function seekOnce() {
+          video.removeEventListener('loadedmetadata', seekOnce);
+          try { video.currentTime = Math.min(now.offset, Math.max(0, (video.duration || now.offset) - 2)); } catch (e) {}
+          video.play().catch(() => {});
+        });
+        video.play().catch(() => {});
+      } else if (!video.paused && Math.abs(video.currentTime - now.offset) > 25) {
+        try { video.currentTime = now.offset; } catch (e) {}
+      }
+    }
+    function toggleLiveMute() {
+      const video = document.getElementById('liveVideo');
+      const btn = document.getElementById('liveMuteBtn');
+      if (!video) return;
+      video.muted = !video.muted;
+      if (btn) btn.innerHTML = '<i class="fas ' + (video.muted ? 'fa-volume-xmark' : 'fa-volume-high') + '"></i>';
+      if (!video.muted) video.play().catch(() => {});
+    }
+    function _liveAddComment(msg) {
+      if (!msg || _liveSeen.has(msg.id)) return;
+      _liveSeen.add(msg.id);
+      const box = document.getElementById('liveComments');
+      if (!box) return;
+      const row = document.createElement('div');
+      row.className = 'live-comment';
+      const name = document.createElement('b');
+      name.textContent = msg.name || 'Usuario';
+      row.appendChild(name);
+      row.appendChild(document.createTextNode(' ' + (msg.text || '')));
+      box.appendChild(row);
+      while (box.children.length > 40) box.removeChild(box.firstChild);
+      box.scrollTop = box.scrollHeight;
+    }
+    function _livePollChat() {
+      if (!window.ATENIS_LIVE_CHAT) return;
+      window.ATENIS_LIVE_CHAT.list().then(data => {
+        (data.messages || []).forEach(_liveAddComment);
+        const v = document.getElementById('liveViewers');
+        if (v) v.textContent = data.viewers ? '· ' + data.viewers + ' viendo' : '';
+      }).catch(() => {
+        const box = document.getElementById('liveComments');
+        if (box && !box.children.length) {
+          const row = document.createElement('div');
+          row.className = 'live-comment live-comment-note';
+          row.textContent = 'El chat en vivo se activa con la actualización del servidor.';
+          box.appendChild(row);
+        }
+      });
+      window.ATENIS_LIVE_CHAT.presence().catch(() => {});
+    }
+    document.addEventListener('DOMContentLoaded', () => {
+      const form = document.getElementById('liveComposer');
+      if (!form) return;
+      form.addEventListener('submit', e => {
+        e.preventDefault();
+        const input = document.getElementById('liveInput');
+        const text = (input.value || '').trim();
+        if (!text || !window.ATENIS_LIVE_CHAT) return;
+        input.value = '';
+        window.ATENIS_LIVE_CHAT.send(text).then(msg => { if (msg) _liveAddComment(msg); _livePollChat(); })
+          .catch(() => showSettingsMessage('No se pudo enviar el comentario.'));
+      });
+    });
+
     function renderCatalogSections() {
       const sectionIds = { animeCarousel: 'animeSection', terrorCarousel: 'terrorSection', moviesCarousel: 'moviesSection', tvCarousel: 'tvSection' };
       const _savedScroll = {};
@@ -11669,6 +11843,7 @@
       renderNewReleaseSection();
       renderWatchAgain();
       renderCollections();
+      renderLiveBanner();
       renderTrendingNumbered();
       renderAiringSection();
       renderFlavorsGrid();
