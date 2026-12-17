@@ -5637,7 +5637,7 @@
     }
 
   </style>
-  <link rel="stylesheet" href="uber-theme.css?v=79">
+  <link rel="stylesheet" href="uber-theme.css?v=80">
 </head>
 <body>
   <div id="google_translate_element" style="display: none;"></div>
@@ -9627,7 +9627,7 @@
       const section = document.getElementById('myListHomeSection');
       const carousel = document.getElementById('myListCarousel');
       if (!section || !carousel) return;
-      const items = getMyListItems();
+      const items = getMyListItems().filter(item => item.series && !item.series.isLocked);
       section.style.display = items.length ? 'block' : 'none';
       carousel.innerHTML = '';
       items.slice(0, 12).forEach(item => carousel.appendChild(createContentCard(item.series)));
@@ -10852,7 +10852,7 @@
 
       function buildFeaturedHero() {
         heroItems = Object.values(seriesDatabase)
-          .filter(s => isPublishedTitle(s) && (s.isFeatured || s.isTrending));
+          .filter(s => _isCatalogVisible(s) && (s.isFeatured || s.isTrending));
         if (!heroItems.length) {
           document.getElementById('featuredHero').style.display = 'none';
           return;
@@ -11195,7 +11195,7 @@
     function _top10Ids() {
       if (_top10IdsCache) return _top10IdsCache;
       const ranked = Object.values(seriesDatabase || {})
-        .filter(x => x && x.id && isPublishedTitle(x) && Number(x.views) > 0)
+        .filter(x => x && x.id && _isCatalogVisible(x) && Number(x.views) > 0)
         .sort((a, b) => getBrowsePopularity(b) - getBrowsePopularity(a))
         .slice(0, 10);
       _top10IdsCache = new Set(ranked.map(x => x.id));
@@ -11312,7 +11312,7 @@
     function renderNewReleaseSection(options = {}) {
       const container = document.getElementById('newReleaseCarousel');
       if (!container) return;
-      const items = Object.values(seriesDatabase).filter(isPublishedTitle)
+      const items = Object.values(seriesDatabase).filter(_isCatalogVisible)
         .sort((a, b) => (Number(new Date(b.createdAt || 0)) || 0) - (Number(new Date(a.createdAt || 0)) || 0))
         .slice(0, 10);
       container.innerHTML = '';
@@ -11348,7 +11348,7 @@
       if (!wrap) return;
       const byGenre = {};
       Object.values(seriesDatabase).forEach(s => {
-        if (!s || !s.id || !isPublishedTitle(s) || !_isAllowedByParental(s)) return;
+        if (!s || !s.id || !_isCatalogVisible(s) || !_isAllowedByParental(s)) return;
         String(s.genre || s.genres || '').split(',').forEach(g => {
           const name = g.trim();
           if (!name) return;
@@ -11385,7 +11385,7 @@
       if (!container) return;
       // Ronda 20: Top 10 real por popularidad (vistas + tendencia/destacado).
       const items = Object.values(seriesDatabase)
-        .filter(s => s && s.id && isPublishedTitle(s) && _isAllowedByParental(s) && (s.isFeatured || s.isTrending || Number(s.views) > 0))
+        .filter(s => s && s.id && _isCatalogVisible(s) && _isAllowedByParental(s) && (s.isFeatured || s.isTrending || Number(s.views) > 0))
         .sort((a, b) => getBrowsePopularity(b) - getBrowsePopularity(a) || (b.isTrending ? 1 : 0) - (a.isTrending ? 1 : 0) || (b.isFeatured ? 1 : 0) - (a.isFeatured ? 1 : 0))
         .slice(0, 10);
       container.innerHTML = '';
@@ -11450,7 +11450,7 @@
       const carousel = document.getElementById('airingCarousel');
       if (!section || !carousel) return;
       const items = Object.values(seriesDatabase)
-        .filter(x => x && x.id && isPublishedTitle(x) && _isAllowedByParental(x) && _isAiring(x))
+        .filter(x => x && x.id && _isCatalogVisible(x) && _isAllowedByParental(x) && _isAiring(x))
         .sort((a, b) => {
           const na = nextScheduledEpisode(a), nb = nextScheduledEpisode(b);
           if (na && nb) return na.date - nb.date;
@@ -11483,7 +11483,7 @@
       });
       const _busy = new Set(_hist.filter(h => (Number(h.progress) || 0) >= 3).map(h => h.seriesId));
       const items = Object.values(seriesDatabase)
-        .filter(s2 => s2 && s2.id && isPublishedTitle(s2) && !_busy.has(s2.id) && _isAllowedByParental(s2))
+        .filter(s2 => s2 && s2.id && _isCatalogVisible(s2) && !_busy.has(s2.id) && _isAllowedByParental(s2))
         .map(s2 => {
           let sc = 0;
           String(s2.genre || '').split(',').forEach(g => { sc += _genreScore[g.trim().toLowerCase()] || 0; });
@@ -11521,6 +11521,9 @@
       return !!(s && s.isLocked);
     }
     function isPublishedTitle(s) { return !s || s.publishStatus !== 'draft'; }
+    // No disponible: fuera del catálogo principal y de todas las filas
+    // del inicio; solo aparece en búsqueda (y en Admin), con su aviso.
+    function _isCatalogVisible(s) { return isPublishedTitle(s) && !(s && s.isLocked); }
     function showTitleUnavailable() {
       document.getElementById('titleUnavailableOverlay')?.remove();
       const overlay = document.createElement('div');
@@ -11537,7 +11540,7 @@
     }
 
     function getCatalogItemsForSection(sectionConfig) {
-      const items = Object.values(seriesDatabase).filter(isPublishedTitle);
+      const items = Object.values(seriesDatabase).filter(_isCatalogVisible);
 
       if (sectionConfig.featuredOnly) {
         return items.filter(series => series.isFeatured || series.isTrending).slice(0, 10);
@@ -11612,7 +11615,7 @@
       const carousel = document.getElementById('watchAgainCarousel');
       if (!section || !carousel) return;
       const done = readAtenisHistory()
-        .filter(h => h && seriesDatabase[h.seriesId] && isPublishedTitle(seriesDatabase[h.seriesId]))
+        .filter(h => h && seriesDatabase[h.seriesId] && _isCatalogVisible(seriesDatabase[h.seriesId]))
         .filter(h => (Number(h.progress) || 0) >= 95)
         .sort((a, b) => (Date.parse(b.watchedAt || '') || 0) - (Date.parse(a.watchedAt || '') || 0))
         .slice(0, 10);
@@ -11628,7 +11631,7 @@
       if (!calendarContent || !calendarEmpty) return;
 
       const upcomingItems = Object.values(seriesDatabase)
-        .filter(series => isPublishedTitle(series) && ((series.releaseDate && !isMovieAvailable(series)) || nextScheduledEpisode(series)))
+        .filter(series => _isCatalogVisible(series) && ((series.releaseDate && !isMovieAvailable(series)) || nextScheduledEpisode(series)))
         .sort((a, b) => {
           const da = (a.releaseDate && !isMovieAvailable(a)) ? _parseReleaseDate(a.releaseDate) : (nextScheduledEpisode(a) || {}).date;
           const db = (b.releaseDate && !isMovieAvailable(b)) ? _parseReleaseDate(b.releaseDate) : (nextScheduledEpisode(b) || {}).date;
@@ -12275,7 +12278,7 @@
       if (!wrap || !grid) return;
       grid.innerHTML = '';
       const genre = String(series.genre || '').split(',')[0].trim().toLowerCase();
-      const all = Object.values(seriesDatabase).filter(s => s && s.id && s.id !== series.id && !isDemoItem(s) && isPublishedTitle(s));
+      const all = Object.values(seriesDatabase).filter(s => s && s.id && s.id !== series.id && !isDemoItem(s) && _isCatalogVisible(s));
       const sameGenre = all.filter(s => genre && String(s.genre || '').toLowerCase().includes(genre));
       const sameType = all.filter(s => s.type === series.type && !sameGenre.includes(s));
       const picks = sameGenre.concat(sameType).slice(0, 6);
