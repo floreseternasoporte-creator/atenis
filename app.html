@@ -5637,7 +5637,7 @@
     }
 
   </style>
-  <link rel="stylesheet" href="uber-theme.css?v=85">
+  <link rel="stylesheet" href="uber-theme.css?v=86">
 </head>
 <body>
   <div id="google_translate_element" style="display: none;"></div>
@@ -11600,18 +11600,46 @@
         String(series.genre || '').split(',').forEach(g => { const k = g.trim().toLowerCase(); if (k) _genreScore[k] = (_genreScore[k] || 0) + 1; });
       });
       const _busy = new Set(_hist.filter(h => (Number(h.progress) || 0) >= 3).map(h => h.seriesId));
-      const items = Object.values(seriesDatabase)
+      // Géneros vecinos: si viste Romance, lo cercano es Drama, nunca
+      // Terror. La afinidad manda; tendencia y vistas solo desempatan.
+      const _relatedGenres = {
+        romance: ['drama', 'comedia'], drama: ['romance'],
+        terror: ['suspenso', 'misterio'], suspenso: ['terror', 'misterio'],
+        misterio: ['suspenso', 'terror'], 'acción': ['aventura'], accion: ['aventura'],
+        aventura: ['acción', 'fantasía'], 'fantasía': ['aventura', 'ciencia ficción'],
+        fantasia: ['aventura', 'ciencia ficcion'], 'ciencia ficción': ['fantasía', 'aventura'],
+        comedia: ['romance', 'familiar'], familiar: ['animación', 'comedia'],
+        'animación': ['familiar', 'fantasía'], animacion: ['familiar', 'fantasia']
+      };
+      const _seedSeries = _hist.map(h => seriesDatabase[h.seriesId]).find(Boolean);
+      const _seedGenres = _seedSeries
+        ? String(_seedSeries.genre || '').split(',').map(g => g.trim().toLowerCase()).filter(Boolean)
+        : [];
+      const _scored = Object.values(seriesDatabase)
         .filter(s2 => s2 && s2.id && _isCatalogVisible(s2) && !_busy.has(s2.id) && _isAllowedByParental(s2))
         .map(s2 => {
-          let sc = _homeScore(s2);
-          String(s2.genre || '').split(',').forEach(g => { sc += (_genreScore[g.trim().toLowerCase()] || 0) * 4; });
-          return { s2, sc };
+          const genres = String(s2.genre || '').split(',').map(g => g.trim().toLowerCase()).filter(Boolean);
+          let sc = _homeScore(s2) * 0.15;
+          let exact = 0;
+          genres.forEach(g => {
+            const w = _genreScore[g] || 0;
+            if (w) { sc += w * 60; exact += w; }
+            Object.entries(_genreScore).forEach(([seen, weight]) => {
+              if ((_relatedGenres[seen] || []).includes(g)) sc += weight * 18;
+            });
+          });
+          if (_seedSeries && s2.type === _seedSeries.type) sc += 8;
+          return { s2, sc, exact };
         })
-        .sort((a, b) => b.sc - a.sc)
-        .slice(0, 9)
-        .map(x => x.s2);
+        .sort((a, b) => b.sc - a.sc);
+      const items = _scored.slice(0, 9).map(x => x.s2);
+      // «Porque viste X» solo si lo recomendado comparte género con X;
+      // si no hay nada parecido en el catálogo, el título no miente.
+      const _seedRelated = _scored.some(x =>
+        String(x.s2.genre || '').split(',').map(g => g.trim().toLowerCase())
+          .some(g => _seedGenres.includes(g) || _seedGenres.some(sg => (_relatedGenres[sg] || []).includes(g))));
       const _ft = document.getElementById('flavorsTitle');
-      if (_ft) _ft.textContent = _seedTitle ? ('Porque viste ' + _seedTitle) : 'Quizás te guste';
+      if (_ft) _ft.textContent = (_seedTitle && _seedRelated) ? ('Porque viste ' + _seedTitle) : 'Quizás te guste';
       container.innerHTML = '';
       if (section) section.style.display = '';
       if (items.length === 0) {
