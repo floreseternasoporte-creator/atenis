@@ -4355,7 +4355,7 @@ body.keyboard-open #settingsSection .settings-sub-body { padding-bottom: 20px !i
 .mini-lang-check { flex: 0 1 auto !important; height: auto !important; align-self: flex-start !important; }
 .mini-field-hint { overflow-wrap: anywhere !important; }
 .detail-blocked-notice {
-  display: flex !important; gap: 14px !important; align-items: flex-start !important;
+  display: flex; gap: 14px !important; align-items: flex-start !important;
   background: #F9FAFB !important; border: 1px solid #EAECF0 !important; border-radius: 16px !important;
   padding: 16px !important; margin-bottom: 16px !important;
 }
@@ -4368,3 +4368,5 @@ body.keyboard-open #settingsSection .settings-sub-body { padding-bottom: 20px !i
 .detail-blocked-notice span { display: block !important; font-size: 13px !important; line-height: 1.5 !important; color: #667085 !important; }
 .detail-view.is-blocked .detail-episode-list { opacity: .45 !important; }
 .detail-view.is-blocked #detailTrailerBtn, .detail-view.is-blocked #detailRestartBtn { display: none !important; }
+
+.detail-blocked-notice[style*="display: none"], .detail-blocked-notice[style*="display:none"] { display: none !important; }
