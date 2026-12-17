@@ -4521,3 +4521,13 @@ body.detail-open .skiptranslate, body.detail-open .goog-te-banner-frame { displa
 /* R142: la imagen apaisada manda sobre el fondo viejo del banner */
 .live-banner { background-image: var(--live-img, none) !important; }
 .live-banner-shade { background: linear-gradient(to top, rgba(0,0,0,.78) 4%, rgba(0,0,0,.12) 52%, rgba(0,0,0,0)) !important; }
+
+/* R143: insignia TOP en el detalle */
+.detail-badges-row { display: flex !important; align-items: center !important; gap: 8px !important; margin-bottom: 10px !important; }
+.detail-badges-row .detail-type-badge { margin-bottom: 0 !important; }
+.detail-top-badge {
+  display: inline-block !important; font-size: 10px !important; font-weight: 800 !important;
+  letter-spacing: .12em !important; text-transform: uppercase !important;
+  color: #FFFFFF !important; background: #E50914 !important;
+  padding: 4px 10px !important; border-radius: 4px !important;
+}

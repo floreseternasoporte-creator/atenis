@@ -5637,7 +5637,7 @@
     }
 
   </style>
-  <link rel="stylesheet" href="uber-theme.css?v=89">
+  <link rel="stylesheet" href="uber-theme.css?v=90">
 </head>
 <body>
   <div id="google_translate_element" style="display: none;"></div>
@@ -7024,7 +7024,10 @@
       <video class="detail-hero-video" id="detailHeroVideo" muted loop playsinline preload="metadata"></video>
       <div class="detail-hero-gradient"></div>
       <div class="detail-hero-content">
-        <div class="detail-type-badge" id="detailTypeBadge">Película</div>
+        <div class="detail-badges-row">
+          <div class="detail-type-badge" id="detailTypeBadge">Película</div>
+          <div class="detail-top-badge" id="detailTopBadge" style="display:none;"></div>
+        </div>
         <div class="logo-part-row"><img class="detail-logo" id="detailLogo" alt="" style="display:none;"><span class="part-num" id="detailPartNum" style="display:none"></span></div>
         <h1 class="detail-title" id="detailTitle">Título</h1>
         <div class="detail-meta" id="detailMeta"></div>
@@ -11267,11 +11270,20 @@
     // Recién agregado > En tendencias. TOP 10 va en la esquina y sale
     // del ranking real por vistas del catálogo.
     let _top10IdsCache = null;
+    function _rankSignals(x) {
+      return (Number(x.views) || 0) + (Number(x.searchCount) || 0) * 0.6;
+    }
+    function _rankScore(x) {
+      const created = Number(new Date(x.createdAt || 0)) || 0;
+      const ageDays = created ? Math.max(1, (Date.now() - created) / 86400000) : 365;
+      return (_rankSignals(x) / Math.sqrt(ageDays + 3)) * 10 +
+        (Number(x.ratingAvg) || 0) * 1.5;
+    }
     function _top10Ids() {
       if (_top10IdsCache) return _top10IdsCache;
       const ranked = Object.values(seriesDatabase || {})
-        .filter(x => x && x.id && _isCatalogVisible(x))
-        .sort((a, b) => _autoScore(b) - _autoScore(a))
+        .filter(x => x && x.id && _isCatalogVisible(x) && _rankSignals(x) > 0)
+        .sort((a, b) => _rankScore(b) - _rankScore(a))
         .slice(0, 10);
       _top10IdsCache = new Map(ranked.map((x, i) => [x.id, i + 1]));
       setTimeout(() => { _top10IdsCache = null; }, 60000);
@@ -11349,13 +11361,13 @@
       }, Infinity);
       const complete = (series.poster ? 2 : 0) + (series.backdrop ? 2 : 0) +
         (series.logo ? 1.5 : 0) + (series.trailer ? 1.5 : 0) + (eps.length ? 3 : 0);
-      return Math.min(42, Math.log10(1 + velocity) * 16) +
-        Math.min(18, Math.log10(1 + views) * 6) +
-        Math.max(0, 20 - ageDays / 3) +
-        (newestEpAge <= 7 ? 14 : newestEpAge <= 14 ? 8 : 0) +
-        (_isAiring(series) ? 8 : 0) +
-        (rating ? rating * 2.4 : 0) + complete +
-        (series.isTrending ? 4 : 0) + (series.isFeatured ? 3 : 0);
+      return Math.min(52, Math.log10(1 + velocity) * 20) +
+        Math.min(22, Math.log10(1 + views) * 7) +
+        Math.max(0, 7 - ageDays / 6) +
+        (newestEpAge <= 7 ? 6 : newestEpAge <= 14 ? 3 : 0) +
+        (_isAiring(series) ? 4 : 0) +
+        (rating ? rating * 2.4 : 0) + complete * 0.4 +
+        (series.isTrending ? 2 : 0) + (series.isFeatured ? 1.5 : 0);
     }
     let _autoTrendingCache = null;
     function _autoTrendingIds() {
@@ -11534,8 +11546,8 @@
       if (!container) return;
       // Ronda 20: Top 10 real por popularidad (vistas + tendencia/destacado).
       const items = Object.values(seriesDatabase)
-        .filter(s => s && s.id && _isCatalogVisible(s) && _isAllowedByParental(s))
-        .sort((a, b) => _autoScore(b) - _autoScore(a))
+        .filter(s => s && s.id && _isCatalogVisible(s) && _isAllowedByParental(s) && _rankSignals(s) > 0)
+        .sort((a, b) => _rankScore(b) - _rankScore(a))
         .slice(0, 10);
       container.innerHTML = '';
       if (section) section.style.display = '';
@@ -12292,6 +12304,12 @@
 
       const badge = document.getElementById('detailTypeBadge');
       if (badge) badge.textContent = getDetailTypeLabel(series);
+      const topBadge = document.getElementById('detailTopBadge');
+      if (topBadge) {
+        const rank = _top10Ids().get(series.id);
+        topBadge.textContent = rank ? ('TOP ' + rank + ' hoy') : '';
+        topBadge.style.display = rank ? '' : 'none';
+      }
       const titleEl = document.getElementById('detailTitle');
       if (titleEl) titleEl.textContent = _titleWithPart(series.spanishTitle || series.title || '', series);
       const logoEl = document.getElementById('detailLogo');
