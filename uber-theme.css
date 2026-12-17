@@ -4544,3 +4544,4 @@ body.detail-open .skiptranslate, body.detail-open .goog-te-banner-frame { displa
 /* R147: TOP centrado sobre el logo, azul Atenis */
 .detail-badges-row { justify-content: center !important; }
 .detail-top-badge { background: #1D6FF2 !important; }
+.card-top10-chip { background: #1D6FF2 !important; }
