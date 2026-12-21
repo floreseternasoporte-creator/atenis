@@ -59,6 +59,14 @@ test('excluye borradores y control parental; el bloqueado se ve y se bloquea en 
   assert.deepEqual(Array.from(ctx.getBrowseItems(), item => item.id), ['paper','doc','train','cosmos','classic','lockedTitle']);
   assert.deepEqual(ids(ctx, 'la casa de papel'), ['paper','lockedTitle','doc']);
 });
+test('intención: tipo, año y popularidad se entienden como filtro', () => {
+  const ctx = context();
+  assert.deepEqual(ids(ctx, 'películas de terror'), ['train']);
+  assert.deepEqual(ids(ctx, 'casa papel 2017'), ['paper']);
+  assert.deepEqual(ids(ctx, 'terror 2017'), []);
+  assert.ok(!ids(ctx, 'series').includes('train'));
+  assert.ok(ids(ctx, 'series').includes('paper'));
+});
 test('el filtro Series incluye series y miniseries sin incluir películas', () => {
   const ctx = context();
   ctx._searchTypeFilter = 'tv';

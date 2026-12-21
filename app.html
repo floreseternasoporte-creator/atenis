@@ -8251,10 +8251,50 @@
       if (!phrase) return [];
       const allTokens = phrase.split(' ');
       const meaningful = allTokens.filter(tok => !_searchStopWords.has(tok));
-      const tokens = [...new Set((meaningful.length ? meaningful : allTokens)
+      // Intención de búsqueda: «películas de terror», «series nuevas»,
+      // «lo más popular», «terror 2024» se entienden como filtros y
+      // orden, no como palabras del título.
+      const _intent = { types: new Set(), year: '', fresh: false, popular: false };
+      const _typeWords = { pelicula: 'movie', peliculas: 'movie', film: 'movie', serie: 'tv', series: 'tv', cortometraje: 'shortfilm', corto: 'shortfilm', cortos: 'shortfilm' };
+      const _freshWords = new Set(['nuevo', 'nueva', 'nuevos', 'nuevas', 'reciente', 'recientes', 'estreno', 'estrenos']);
+      const _popularWords = new Set(['top', 'popular', 'populares', 'tendencia', 'tendencias', 'mejor', 'mejores']);
+      const _rawTokens = [...new Set((meaningful.length ? meaningful : allTokens)
         .map(tok => _searchNumbers[tok] || tok))];
+      const tokens = _rawTokens.filter(tok => {
+        if (_typeWords[tok]) { _intent.types.add(_typeWords[tok]); return false; }
+        if (_freshWords.has(tok)) { _intent.fresh = true; return false; }
+        if (_popularWords.has(tok)) { _intent.popular = true; return false; }
+        if (/^(19|20)\d{2}$/.test(tok)) { _intent.year = tok; return false; }
+        return true;
+      });
+      const _intentTypeOk = series => {
+        if (!_intent.types.size) return true;
+        const t = series.type || 'series';
+        if (_intent.types.has('movie') && (t === 'movie' || t === 'shortfilm')) return true;
+        if (_intent.types.has('shortfilm') && t === 'shortfilm') return true;
+        if (_intent.types.has('tv') && ['tv', 'series', 'mini'].includes(t)) return true;
+        return false;
+      };
+      const _intentBoost = series => {
+        let boost = 0;
+        if (_intent.fresh) {
+          const created = Number(new Date(series.createdAt || 0)) || 0;
+          const ageDays = created ? Math.max(0, (Date.now() - created) / 86400000) : 365;
+          boost += 60 * Math.exp(-ageDays / 20);
+        }
+        if (_intent.popular && typeof _autoScore === 'function') boost += Math.min(70, _autoScore(series));
+        return boost;
+      };
+      if (!tokens.length) {
+        return (items || getBrowseItems())
+          .filter(series => _intentTypeOk(series) && (!_intent.year || String(series.year || '') === _intent.year))
+          .sort((a, b) => (_intentBoost(b) + (typeof _homeScore === 'function' ? _homeScore(b) : getBrowsePopularity(b))) -
+            (_intentBoost(a) + (typeof _homeScore === 'function' ? _homeScore(a) : getBrowsePopularity(a))));
+      }
       const scored = [];
       (items || getBrowseItems()).forEach(series => {
+        if (!_intentTypeOk(series)) return;
+        if (_intent.year && String(series.year || '') !== _intent.year) return;
         const titles = [...new Set([
           series.title, series.titleEs, series.spanishTitle, series.titleEn, series.originalTitle,
           searchMetadata(series.alternateTitle), ...(Array.isArray(series.searchAliases) ? series.searchAliases : [series.searchAliases])
@@ -8305,6 +8345,7 @@
         // palabra tiene que coincidir sí o sí.
         if (!matched || matched < Math.ceil(tokens.length * 0.6)) return;
         if (matched < tokens.length) score -= (tokens.length - matched) * 45;
+        score += _intentBoost(series);
         score += (typeof _homeScore === 'function') ? Math.min(24, _homeScore(series) * 0.22) : 0;
         if (series.isLocked) score -= 30;
         scored.push({ series, score });
@@ -10209,7 +10250,9 @@
       const inProgress = prunedHistory
         .map(item => ({ item, target: _resumeTargetFor(seriesDatabase[item.seriesId], item) }))
         .filter(({ target }) => target.hasProgress)
-        .sort((a, b) => new Date(b.item.watchedAt) - new Date(a.item.watchedAt))
+        .sort((a, b) => (typeof _continueScore === 'function'
+          ? _continueScore(b) - _continueScore(a)
+          : new Date(b.item.watchedAt) - new Date(a.item.watchedAt)))
         .slice(0, 10);
 
       if (inProgress.length === 0) {
@@ -10898,9 +10941,11 @@
       }
 
       function buildFeaturedHero() {
-        heroItems = Object.values(seriesDatabase)
-          .filter(s => _isCatalogVisible(s) && _isAllowedByParental(s))
-          .sort((a, b) => _homeScore(b) - _homeScore(a)).slice(0, 8);
+        const _heroPool = Object.values(seriesDatabase)
+          .filter(s => _isCatalogVisible(s) && _isAllowedByParental(s));
+        heroItems = (typeof _diversify === 'function')
+          ? _diversify(_heroPool, s => _homeScore(s), 8, 16)
+          : _heroPool.sort((a, b) => _homeScore(b) - _homeScore(a)).slice(0, 8);
         if (!heroItems.length) {
           document.getElementById('featuredHero').style.display = 'none';
           return;
@@ -11240,6 +11285,66 @@
     // Recién agregado > En tendencias. TOP 10 va en la esquina y sale
     // del ranking real por vistas del catálogo.
     let _top10IdsCache = null;
+    // ── Algoritmos de calidad (2026-12-21) ─────────────────────────────
+    // Nota bayesiana: una sola estrella de 5 no vale lo mismo que 200
+    // votos con 4,6. La nota real vive en ratings {sum, count}; el
+    // promedio del catálogo actúa como prior y cada voto lo desplaza.
+    let _algoPriorCache = null;
+    function _algoRatingPrior() {
+      if (_algoPriorCache !== null) return _algoPriorCache;
+      let sum = 0, count = 0;
+      Object.values(seriesDatabase || {}).forEach(x => {
+        const r = x && x.ratings;
+        const c = Math.floor(Number(r && r.count) || 0);
+        if (c > 0) { sum += Number(r.sum) || 0; count += c; }
+      });
+      _algoPriorCache = count > 0 ? Math.min(5, Math.max(1, sum / count)) : 3.6;
+      setTimeout(() => { _algoPriorCache = null; }, 60000);
+      return _algoPriorCache;
+    }
+    function _algoBayesianRating(series) {
+      const r = (series && series.ratings) || {};
+      let sum = Number(r.sum) || 0;
+      let count = Math.floor(Number(r.count) || 0);
+      if (!count && Number(series && series.ratingAvg) > 0) {
+        count = Math.floor(Number(series.ratingCount) || 0);
+        sum = Number(series.ratingAvg) * count;
+      }
+      const prior = _algoRatingPrior();
+      const weight = 8;
+      return { score: (sum + prior * weight) / (count + weight), count };
+    }
+    // Calidad combinada: nota bayesiana + retención real (minutos vistos
+    // por vista) + conversión de búsqueda a vista + momento reciente
+    // (señales de las últimas horas pesan más que las viejas). Sin datos
+    // devuelve ~0: nunca inventa popularidad.
+    function _algoQuality(series) {
+      if (!series) return 0;
+      const bayes = _algoBayesianRating(series);
+      let q = (bayes.score - 3.4) * 3.2;
+      const views = Number(String(series.views || 0).replace(/[^0-9.]/g, '')) || 0;
+      const watchSec = Number(series.watchSeconds) || 0;
+      const searches = Number(series.searchCount) || 0;
+      if (views >= 3 && watchSec > 0) {
+        const avgMinutes = watchSec / views / 60;
+        q += Math.min(7, Math.log10(1 + avgMinutes) * 4.5);
+      }
+      if (searches >= 3) {
+        const conversion = views / (views + searches);
+        q += (conversion - 0.5) * 4;
+      }
+      const lastSignal = Number(series.lastSignalAt) || 0;
+      if (lastSignal > 0) {
+        const ageHours = Math.max(0, (Date.now() - lastSignal) / 3600000);
+        const signals = views + searches * 0.6 + watchSec / 600;
+        q += Math.exp(-ageHours / 72) * Math.min(6, Math.log10(1 + signals) * 3);
+      }
+      return q;
+    }
+    function _algoGenres(series) {
+      return String((series && (series.genre || series.genres)) || '')
+        .split(',').map(g => g.trim().toLowerCase()).filter(Boolean);
+    }
     function _rankSignals(x) {
       return (Number(x.views) || 0) + (Number(x.searchCount) || 0) * 0.6 +
         (Number(x.watchSeconds) || 0) / 600;
@@ -11252,7 +11357,7 @@
       const complete = (x.poster ? 1 : 0) + (x.backdrop ? 1 : 0) + (x.logo ? 0.5 : 0);
       return (signals > 0 ? 1000 : 0) +
         (signals / Math.sqrt(ageDays + 3)) * 10 +
-        (Number(x.ratingAvg) || 0) * 1.5 + maturity + complete;
+        _algoQuality(x) * 2 + maturity + complete;
     }
     function _top10Ids() {
       if (_top10IdsCache) return _top10IdsCache;
@@ -11328,7 +11433,6 @@
       const ageDays = created ? Math.max(0, (now - created) / day) : 365;
       const views = getBrowsePopularity(series);
       const velocity = (views + (Number(series.searchCount) || 0) * 0.6 + (Number(series.watchSeconds) || 0) / 600) / (ageDays + 7);
-      const rating = Number(series.ratingAvg) || 0;
       const eps = (series.episodes || []).filter(ep => ep && ep.videoUrl);
       const newestEpAge = eps.reduce((m, ep) => {
         const d = ep.releaseDate ? _parseReleaseDate(ep.releaseDate) : null;
@@ -11336,12 +11440,15 @@
       }, Infinity);
       const complete = (series.poster ? 2 : 0) + (series.backdrop ? 2 : 0) +
         (series.logo ? 1.5 : 0) + (series.trailer ? 1.5 : 0) + (eps.length ? 3 : 0);
+      // Frescura y episodio nuevo decaen suave (exponencial), sin
+      // saltos de un día para otro; la calidad bayesiana/retención
+      // sustituye a la nota cruda.
       return Math.min(52, Math.log10(1 + velocity) * 20) +
         Math.min(22, Math.log10(1 + views) * 7) +
-        Math.max(0, 7 - ageDays / 6) +
-        (newestEpAge <= 7 ? 6 : newestEpAge <= 14 ? 3 : 0) +
+        7 * Math.exp(-ageDays / 21) +
+        (Number.isFinite(newestEpAge) ? 6 * Math.exp(-newestEpAge / 7) : 0) +
         (_isAiring(series) ? 4 : 0) +
-        (rating ? rating * 2.4 : 0) + complete * 0.4 +
+        _algoQuality(series) + complete * 0.4 +
         (series.isTrending ? 2 : 0) + (series.isFeatured ? 1.5 : 0);
     }
     let _autoTrendingCache = null;
@@ -11356,45 +11463,170 @@
       return _autoTrendingCache;
     }
 
-    // Perfil de gustos: géneros y tipos que el usuario ve, guarda y
-    // califica, con más peso para lo reciente y lo que termina.
+    // Perfil de gustos v2: aprende de lo que termina, de cuánto ve y
+    // de lo que abandona. Lo reciente pesa con decaimiento real por
+    // fecha (no por posición en la lista); abandonar algo a medias y
+    // no volver en días resta afinidad a ese género, sin castigar un
+    // título solo abierto unos segundos.
     let _tasteCache = null;
     function _tasteProfile() {
       if (_tasteCache) return _tasteCache;
       const genres = {}, types = {}, watched = new Set(), listed = new Set();
       const add = (series, w) => {
         if (!series) return;
-        String(series.genre || '').split(',').forEach(g => {
-          const k = g.trim().toLowerCase();
-          if (k) genres[k] = (genres[k] || 0) + w;
-        });
+        _algoGenres(series).forEach(k => { genres[k] = (genres[k] || 0) + w; });
         if (series.type) types[series.type] = (types[series.type] || 0) + w;
       };
+      try { getMyListItems().forEach(({ series }) => { listed.add(series.id); add(series, 2); }); } catch (e) {}
       readAtenisHistory().forEach((h, i) => {
         const s2 = seriesDatabase[h.seriesId];
         if (!s2) return;
         watched.add(h.seriesId);
-        const recency = Math.max(0.4, 1.6 - i * 0.12);
-        const done = (Number(h.progress) || 0) >= 90 ? 1.5 : 1;
-        add(s2, 3 * recency * done);
+        const watchedAt = Date.parse(h.watchedAt || '') || 0;
+        const ageDays = watchedAt ? Math.max(0, (Date.now() - watchedAt) / 86400000) : i * 7;
+        const recency = 0.35 + 1.25 * Math.exp(-ageDays / 45);
+        const progress = Number(h.progress) || 0;
+        const minutes = (Number(h.currentTimeSec) || 0) / 60;
+        let weight;
+        if (progress >= 90) weight = 4.8;
+        else if (progress >= 50) weight = 3.6;
+        else if (progress >= 20) weight = 2.6;
+        else if (progress >= 3 && ageDays > 3 && !listed.has(h.seriesId)) weight = -1.6;
+        else weight = 0.5;
+        if (progress >= 20) weight += Math.min(1, minutes / 60);
+        add(s2, weight * recency);
       });
-      try { getMyListItems().forEach(({ series }) => { listed.add(series.id); add(series, 2); }); } catch (e) {}
       _tasteCache = { genres, types, watched, listed };
       setTimeout(() => { _tasteCache = null; }, 30000);
       return _tasteCache;
+    }
+    // Exploración: cada día, títulos sin ver y con pocas señales
+    // reciben un empujón pequeño y determinista (mismo día y perfil =
+    // mismo orden, sin parpadeos) para que el catálogo se descubra.
+    // Solo afecta al inicio personal, nunca al TOP.
+    function _algoExploreBoost(series, taste) {
+      if (!series || taste.watched.has(series.id) || taste.listed.has(series.id)) return 0;
+      const signals = _rankSignals(series);
+      if (signals >= 25) return 0;
+      const dayKey = new Date().toISOString().slice(0, 10);
+      const seed = String(series.id) + '|' + dayKey + '|' + (typeof _activeProfileId !== 'undefined' ? _activeProfileId : 'main');
+      let hash = 2166136261;
+      for (let i = 0; i < seed.length; i++) { hash ^= seed.charCodeAt(i); hash = Math.imul(hash, 16777619); }
+      const unit = ((hash >>> 0) % 1000) / 1000;
+      return unit * 4.5 * (1 - signals / 25);
     }
     // Puntaje del inicio: gustos del usuario + tendencia + destacado +
     // vistas + frescura + emisión, y baja lo ya visto.
     function _homeScore(series) {
       const taste = _tasteProfile();
       let affinity = 0;
-      String(series.genre || '').split(',').forEach(g => {
-        affinity += Math.min(18, (taste.genres[g.trim().toLowerCase()] || 0) * 2.2);
+      _algoGenres(series).forEach(g => {
+        affinity += Math.max(-12, Math.min(18, (taste.genres[g] || 0) * 2.2));
       });
-      affinity += Math.min(8, (taste.types[series.type] || 0) * 0.8);
-      return affinity + _autoScore(series) +
+      affinity += Math.max(-6, Math.min(8, (taste.types[series.type] || 0) * 0.8));
+      return affinity + _autoScore(series) + _algoExploreBoost(series, taste) +
         (taste.listed.has(series.id) ? 6 : 0) -
         (taste.watched.has(series.id) ? 26 : 0);
+    }
+    // Diversidad (MMR): al ordenar una fila, cada título elegido
+    // penaliza a los muy parecidos que quedan, para que el inicio no
+    // sea diez veces el mismo género/tipo/año. El mejor siempre va
+    // primero; la penalización solo reordena el resto.
+    function _algoPairSimilarity(a, b) {
+      if (!a || !b) return 0;
+      const ga = new Set(_algoGenres(a)), gb = new Set(_algoGenres(b));
+      const shared = [...ga].filter(g => gb.has(g)).length;
+      const union = new Set([...ga, ...gb]).size;
+      let sim = union ? (shared / union) * 0.55 : 0;
+      if (a.type && a.type === b.type) sim += 0.2;
+      if (a.year && b.year && String(a.year) === String(b.year)) sim += 0.1;
+      const words = x => new Set(String(x.spanishTitle || x.title || '').toLowerCase().split(/[^a-záéíóúñ0-9]+/).filter(w => w.length > 2));
+      const wa = words(a), wb = words(b);
+      const titleShared = [...wa].filter(w => wb.has(w)).length;
+      if (wa.size && wb.size) sim += (titleShared / Math.max(wa.size, wb.size)) * 0.15;
+      return Math.min(1, sim);
+    }
+    function _diversify(items, scoreFn, limit, penalty) {
+      const pool = (items || []).map(item => ({ item, score: scoreFn(item) }));
+      const picked = [];
+      const max = Math.min(limit || pool.length, pool.length);
+      const pen = Number.isFinite(penalty) ? penalty : 20;
+      while (picked.length < max && pool.length) {
+        let bestIdx = 0, bestValue = -Infinity;
+        pool.forEach((entry, idx) => {
+          const maxSim = picked.reduce((m, p) => Math.max(m, _algoPairSimilarity(entry.item, p.item)), 0);
+          const value = entry.score - pen * maxSim;
+          if (value > bestValue) { bestValue = value; bestIdx = idx; }
+        });
+        picked.push(pool.splice(bestIdx, 1)[0]);
+      }
+      return picked.map(x => x.item);
+    }
+    // Parecido de contenido para Sugerencias: coseno sobre palabras de
+    // sinopsis/reparto/dirección + género + tipo + época + clasificación
+    // + siguiente parte de la misma saga. Nada de rellenar con lo
+    // primero que haya del mismo tipo.
+    function _algoContentTokens(series) {
+      const stop = new Set('de la el los las un una unos unas en y o con para por del al su se es que como mas más the of and in to a an'.split(' '));
+      const raw = [
+        series && series.description, series && series.descriptionEs, series && series.descriptionEn,
+        series && series.cast, series && series.actors, series && series.director,
+        series && series.tags, series && series.keywords
+      ].map(v => {
+        if (Array.isArray(v)) return v.map(x => (x && (x.name || x.title)) || x).join(' ');
+        return v || '';
+      }).join(' ');
+      const clean = (typeof normalizeSearchText === 'function' ? normalizeSearchText(raw) : String(raw).toLowerCase());
+      const counts = {};
+      clean.replace(/[^a-z0-9ñ ]+/g, ' ').split(/\s+/).forEach(w => {
+        if (w.length > 2 && !stop.has(w)) counts[w] = (counts[w] || 0) + 1;
+      });
+      return counts;
+    }
+    function _algoBaseTitle(series) {
+      return String((series && (series.spanishTitle || series.title)) || '')
+        .toLowerCase().replace(/\s+(parte\s+)?\d+\s*$/, '').trim();
+    }
+    function _similarScore(a, b) {
+      if (!a || !b || a.id === b.id) return -Infinity;
+      let score = _algoPairSimilarity(a, b) * 42;
+      const ta = _algoContentTokens(a), tb = _algoContentTokens(b);
+      let dot = 0, na = 0, nb = 0;
+      Object.entries(ta).forEach(([w, c]) => { na += c * c; if (tb[w]) dot += c * tb[w]; });
+      Object.values(tb).forEach(c => { nb += c * c; });
+      if (na && nb) score += (dot / Math.sqrt(na * nb)) * 34;
+      const ya = parseInt(a.year, 10), yb = parseInt(b.year, 10);
+      if (ya && yb) score += Math.max(0, 6 - Math.abs(ya - yb) / 4);
+      if (a.rating && b.rating && a.rating === b.rating) score += 3;
+      const baseA = _algoBaseTitle(a), baseB = _algoBaseTitle(b);
+      if (baseA && baseA === baseB) {
+        score += 30;
+        const pa = _partNumberOf(a), pb = _partNumberOf(b);
+        if (pa && pb === pa + 1) score += 26;
+      }
+      score += _algoQuality(b) * 0.35;
+      return score;
+    }
+    // Continuar viendo: lo reciente manda, pero casi terminar algo,
+    // tener el siguiente episodio listo o que queden pocos minutos
+    // sube el título; lo abandonado hace meses baja solo.
+    function _continueScore(entry) {
+      const item = (entry && entry.item) || {};
+      const target = (entry && entry.target) || {};
+      const watchedAt = Date.parse(item.watchedAt || '') || 0;
+      const ageDays = watchedAt ? Math.max(0, (Date.now() - watchedAt) / 86400000) : 30;
+      let score = 60 * Math.exp(-ageDays / 10);
+      const progress = Number(item.progress) || 0;
+      const willPlayNext = target.epIdx !== item.episodeIdx && target.startTime === 0;
+      if (willPlayNext) score += 14;
+      else if (progress >= 75 && progress < 98) score += 18;
+      else if (progress >= 40) score += 10;
+      else if (progress >= 10) score += 5;
+      const duration = Number(item.durationSec) || 0;
+      const left = duration > 0 ? duration - (Number(item.currentTimeSec) || 0) : 0;
+      if (!willPlayNext && left > 0 && left <= 20 * 60) score += 8;
+      if (ageDays > 45) score -= 15;
+      return score;
     }
 
     function createContentCard(series, opts = {}) {
@@ -11448,9 +11680,15 @@
     function renderNewReleaseSection(options = {}) {
       const container = document.getElementById('newReleaseCarousel');
       if (!container) return;
-      const items = Object.values(seriesDatabase).filter(_isCatalogVisible)
-        .sort((a, b) => (Number(new Date(b.createdAt || 0)) || 0) - (Number(new Date(a.createdAt || 0)) || 0))
-        .slice(0, 10);
+      // Nuevo lanzamiento: frescura con decaimiento + gusto/calidad,
+      // con diversidad para que no salgan diez títulos iguales.
+      const _freshScore = s => {
+        const created = Number(new Date(s.createdAt || 0)) || 0;
+        const ageDays = created ? Math.max(0, (Date.now() - created) / 86400000) : 365;
+        return 46 * Math.exp(-ageDays / 18) + _homeScore(s) * 0.55;
+      };
+      const items = _diversify(
+        Object.values(seriesDatabase).filter(_isCatalogVisible), _freshScore, 10, 12);
       container.innerHTML = '';
       if (items.length === 0) {
         if (options.loading) {
@@ -11490,10 +11728,16 @@
           if (!name) return;
           if (!byGenre[name]) byGenre[name] = { name, count: 0, best: null };
           byGenre[name].count++;
-          if (!byGenre[name].best || getBrowsePopularity(s) > getBrowsePopularity(byGenre[name].best)) byGenre[name].best = s;
+          if (!byGenre[name].best || _homeScore(s) > _homeScore(byGenre[name].best)) byGenre[name].best = s;
         });
       });
-      const cols = Object.values(byGenre).sort((a, b) => b.count - a.count).slice(0, 8);
+      // Colecciones ordenadas por tamaño del género y por el gusto
+      // del perfil: tu género favorito sube aunque tenga menos títulos.
+      const _taste = _tasteProfile();
+      const _colScore = c => c.count * 4 +
+        Math.max(-8, Math.min(20, (_taste.genres[c.name.toLowerCase()] || 0) * 2.4)) +
+        (c.best ? _algoQuality(c.best) * 0.4 : 0);
+      const cols = Object.values(byGenre).sort((a, b) => _colScore(b) - _colScore(a)).slice(0, 8);
       wrap.innerHTML = '';
       if (section) section.style.display = cols.length ? '' : 'none';
       cols.forEach(c => {
@@ -11650,7 +11894,8 @@
           return { s2, sc, exact };
         })
         .sort((a, b) => b.sc - a.sc);
-      const items = _scored.slice(0, 9).map(x => x.s2);
+      const _flavorScore = new Map(_scored.map(x => [x.s2.id, x.sc]));
+      const items = _diversify(_scored.map(x => x.s2), s2 => _flavorScore.get(s2.id) || 0, 9, 55);
       // «Porque viste X» solo si lo recomendado comparte género con X;
       // si no hay nada parecido en el catálogo, el título no miente.
       const _seedRelated = _scored.some(x =>
@@ -11705,17 +11950,17 @@
       const items = Object.values(seriesDatabase).filter(_isCatalogVisible);
 
       if (sectionConfig.featuredOnly) {
-        return items.slice().sort((a, b) => _homeScore(b) - _homeScore(a)).slice(0, 10);
+        return _diversify(items, s => _homeScore(s), 10, 18);
       }
 
       if (sectionConfig.types) {
-        return items.filter(series => sectionConfig.types.includes(series.type))
-          .sort((a, b) => _homeScore(b) - _homeScore(a));
+        const pool = items.filter(series => sectionConfig.types.includes(series.type));
+        return _diversify(pool, s => _homeScore(s), pool.length, 14);
       }
 
       if (sectionConfig.genre) {
-        return items.filter(series => (series.genre || '').toLowerCase().includes(sectionConfig.genre.toLowerCase()))
-          .sort((a, b) => _homeScore(b) - _homeScore(a));
+        const pool = items.filter(series => (series.genre || '').toLowerCase().includes(sectionConfig.genre.toLowerCase()));
+        return _diversify(pool, s => _homeScore(s), pool.length, 10);
       }
 
       return items;
@@ -11939,14 +12184,24 @@
       const section = document.getElementById('watchAgainSection');
       const carousel = document.getElementById('watchAgainCarousel');
       if (!section || !carousel) return;
-      const done = readAtenisHistory()
+      // Ver otra vez: lo terminado ayer no apetece repetirlo hoy; el
+      // punto dulce está entre un mes y tres meses, con calidad y
+      // gusto sumando. Diversificado como el resto de filas.
+      const _againScore = h => {
+        const s = seriesDatabase[h.seriesId];
+        const ageDays = Math.max(0, (Date.now() - (Date.parse(h.watchedAt || '') || Date.now())) / 86400000);
+        const sweetSpot = 30 * Math.exp(-Math.pow(Math.log10(ageDays + 1) - 1.7, 2) / 0.8);
+        return sweetSpot + _algoQuality(s) * 1.5 + _homeScore(s) * 0.12;
+      };
+      const _doneHist = readAtenisHistory()
         .filter(h => h && seriesDatabase[h.seriesId] && _isCatalogVisible(seriesDatabase[h.seriesId]))
-        .filter(h => (Number(h.progress) || 0) >= 95)
-        .sort((a, b) => (Date.parse(b.watchedAt || '') || 0) - (Date.parse(a.watchedAt || '') || 0))
-        .slice(0, 10);
+        .filter(h => (Number(h.progress) || 0) >= 95);
+      const _againScores = new Map(_doneHist.map(h => [h.seriesId, _againScore(h)]));
+      const done = _diversify(_doneHist.map(h => seriesDatabase[h.seriesId]),
+        s => _againScores.get(s.id) || 0, 10, 8);
       carousel.innerHTML = '';
       if (!done.length) { section.style.display = 'none'; return; }
-      done.forEach(h => carousel.appendChild(createContentCard(seriesDatabase[h.seriesId])));
+      done.forEach(s => carousel.appendChild(createContentCard(s)));
       section.style.display = '';
     }
 
@@ -12608,11 +12863,13 @@
       const grid = document.getElementById('detailSimilarGrid');
       if (!wrap || !grid) return;
       grid.innerHTML = '';
-      const genre = String(series.genre || '').split(',')[0].trim().toLowerCase();
-      const all = Object.values(seriesDatabase).filter(s => s && s.id && s.id !== series.id && !isDemoItem(s) && _isCatalogVisible(s));
-      const sameGenre = all.filter(s => genre && String(s.genre || '').toLowerCase().includes(genre));
-      const sameType = all.filter(s => s.type === series.type && !sameGenre.includes(s));
-      const picks = sameGenre.concat(sameType).slice(0, 6);
+      // Sugerencias por parecido real de contenido (sinopsis, reparto,
+      // género, época, saga), diversificadas; si nada se parece, la
+      // sección se oculta en vez de rellenar con cualquier título.
+      const all = Object.values(seriesDatabase).filter(s => s && s.id && s.id !== series.id && !isDemoItem(s) && _isCatalogVisible(s) && _isAllowedByParental(s));
+      const _simScores = new Map(all.map(s => [s.id, _similarScore(series, s)]));
+      const _candidates = all.filter(s => _simScores.get(s.id) > 6);
+      const picks = _diversify(_candidates, s => _simScores.get(s.id), 6, 12);
       if (!picks.length) { wrap.style.display = 'none'; return; }
       picks.forEach(item => {
         const card = document.createElement('div');
