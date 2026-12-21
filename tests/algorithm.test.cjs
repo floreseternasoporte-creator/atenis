@@ -22,6 +22,7 @@ function context(catalog, history = []) {
     _algoPriorCache: null,
     _tasteCache: null,
     _activeProfileId: 'main',
+    localStorage: { getItem: () => null, setItem: () => {}, removeItem: () => {} },
     readAtenisHistory: () => history,
     getMyListItems: () => [],
     getBrowsePopularity: s => Number(s.views) || 0,
@@ -32,7 +33,9 @@ function context(catalog, history = []) {
   const names = ['_algoRatingPrior', '_algoBayesianRating', '_algoQuality', '_algoGenres',
     '_rankSignals', '_rankScore', '_autoScore', '_tasteProfile', '_algoExploreBoost',
     '_homeScore', '_algoPairSimilarity', '_diversify', '_algoContentTokens',
-    '_algoBaseTitle', '_similarScore', '_continueScore', '_partNumberOf'];
+    '_algoBaseTitle', '_similarScore', '_continueScore', '_partNumberOf',
+    '_algoEditDistance', '_algoSameFranchise', '_algoSequelBoost',
+    '_algoDurationMinutes', '_algoContextBoost'];
   vm.runInContext(names.map(fn).join('\n'), ctx);
   return ctx;
 }
@@ -108,4 +111,24 @@ test('exploración determinista y nula para lo ya visto', () => {
   assert.ok(a >= 0 && a <= 4.5);
   taste.watched.add('n1');
   assert.equal(ctx._algoExploreBoost(catalog.n1, taste), 0);
+});
+
+test('saga difusa y orden de partes: la 2 no va antes que la 1', () => {
+  const catalog = {
+    p1: { id: 'p1', spanishTitle: 'Anabelle', partNumber: '', genre: 'Terror', type: 'movie' },
+    p2: { id: 'p2', spanishTitle: 'Annabelle', partNumber: 2, genre: 'Terror', type: 'movie' },
+  };
+  const ctx = context(catalog, []);
+  assert.equal(ctx._algoSameFranchise(catalog.p1, catalog.p2), true);
+  const taste = ctx._tasteProfile();
+  assert.ok(ctx._algoSequelBoost(catalog.p2, taste) < 0);
+  taste.watched.add('p1');
+  assert.ok(ctx._algoSequelBoost(catalog.p2, taste) > 0);
+});
+
+test('duración: se entiende el texto del editor', () => {
+  const ctx = context({});
+  assert.equal(ctx._algoDurationMinutes({ duration: '1 h 35 min' }), 95);
+  assert.equal(ctx._algoDurationMinutes({ duration: '10min' }), 10);
+  assert.equal(ctx._algoDurationMinutes({ duration: '2h' }), 120);
 });

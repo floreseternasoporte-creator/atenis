@@ -5945,6 +5945,7 @@
         <i class="fas fa-search" aria-hidden="true"></i>
         <h3 id="searchEmptyTitle">Sin resultados</h3>
         <p id="searchEmptyHint">Prueba con otro título, género o nombre del reparto.</p>
+        <div id="searchSuggestionsBox" style="display:none;flex-wrap:wrap;gap:8px;justify-content:center;margin:12px 0;"></div>
         <button type="button" id="searchResetType" onclick="setSearchTypeFilter(document.querySelector('[data-search-type=all]'),'all')" hidden>Ver todo</button>
         <button type="button" id="searchRequestTitle" onclick="goRequestTitle()" hidden>Pedir este título</button>
       </div>
@@ -8385,6 +8386,30 @@
       return card;
     }
 
+    // «Quizás buscabas»: títulos cercanos por sonido, prefijo o género
+    // cuando la consulta no encuentra nada.
+    function _searchSuggestions(query) {
+      const tokens = searchWords(query).split(' ').filter(t => t.length >= 3 && !_searchStopWords.has(t));
+      if (!tokens.length) return [];
+      return getBrowseItems().map(series => {
+        const title = searchWords(searchDisplayTitle(series) + ' ' + (series.titleEn || ''));
+        const words = title.split(' ');
+        const genres = searchGenreWords([series.genre, series.genres]);
+        let score = 0;
+        tokens.forEach(tok => {
+          const phon = _searchPhonetic(tok);
+          words.forEach(w => {
+            if (w.startsWith(tok) || tok.startsWith(w)) score += 40;
+            else if (_searchPhonetic(w) === phon) score += 34;
+            else if (searchOneEdit(tok, w)) score += 26;
+          });
+          if (genres.split(' ').includes(_searchSynonyms[tok] || tok)) score += 18;
+        });
+        return { series, score };
+      }).filter(x => x.score > 0)
+        .sort((a, b) => b.score - a.score)
+        .slice(0, 4).map(x => x.series);
+    }
     function displaySearchResults(list, query) {
       const resultsGrid = document.getElementById('searchResultsGrid');
       const noResults = document.getElementById('searchNoResults');
@@ -8397,6 +8422,23 @@
         document.getElementById('searchEmptyTitle').textContent = query ? 'No encontramos coincidencias' : 'No hay títulos para mostrar';
         document.getElementById('searchEmptyHint').textContent = filtered ? 'Prueba buscando en todo el catálogo.' :
           query ? 'Prueba con otro título, género o nombre del reparto.' : 'Vuelve más tarde para ver qué hay de nuevo.';
+        const _suggBox = document.getElementById('searchSuggestionsBox');
+        if (_suggBox) {
+          _suggBox.innerHTML = '';
+          const _suggs = query && !filtered ? _searchSuggestions(query) : [];
+          _suggBox.style.display = _suggs.length ? 'flex' : 'none';
+          _suggs.forEach(series => {
+            const chip = document.createElement('button');
+            chip.type = 'button';
+            chip.textContent = searchDisplayTitle(series);
+            chip.onclick = () => {
+              const input = document.getElementById('searchSectionInput');
+              if (input) input.value = searchDisplayTitle(series);
+              renderBrowseCatalog();
+            };
+            _suggBox.appendChild(chip);
+          });
+        }
         document.getElementById('searchResetType').hidden = !filtered;
         document.getElementById('searchRequestTitle').hidden = !query || filtered || !_planFeatures().requests;
         return;
@@ -9090,7 +9132,7 @@
       const empty = document.getElementById('newsEmpty');
       if (!content || !empty) return;
       const items = Object.values(seriesDatabase)
-        .filter(s2 => s2 && s2.id && !isDemoItem(s2))
+        .filter(s2 => s2 && s2.id && !isDemoItem(s2) && _isCatalogVisible(s2) && _isAllowedByParental(s2))
         .sort((a, b) => (Number(new Date(b.createdAt || b.releaseDate || 0)) || 0) - (Number(new Date(a.createdAt || a.releaseDate || 0)) || 0))
         .slice(0, 20);
       content.innerHTML = '';
@@ -9288,7 +9330,8 @@
       const r = String(series.rating || series.clasificacion || '').toUpperCase().replace(/[\s\-_]/g, '');
       if (['G','TVG','TVY','TVY7','ATP','TP','0','7'].includes(r)) return 0;
       if (['PG','TVPG','7+','10+'].includes(r)) return 1;
-      if (['PG13','TV14','13+','13','16+','16'].includes(r)) return 2;
+      if (['PG13','TV14','13+','13'].includes(r)) return 2;
+      if (['R','TVMA','NC17','16+','16','18+','18'].includes(r)) return 3;
       return 2;
     }
     function _isAllowedByParental(series) {
@@ -9715,10 +9758,20 @@
       const section = document.getElementById('myListHomeSection');
       const carousel = document.getElementById('myListCarousel');
       if (!section || !carousel) return;
-      const items = getMyListItems().filter(item => item.series && !item.series.isLocked);
+      const items = getMyListItems().filter(item => item.series && !item.series.isLocked &&
+        _isCatalogVisible(item.series) && _isAllowedByParental(item.series));
       section.style.display = items.length ? 'block' : 'none';
       carousel.innerHTML = '';
-      items.slice(0, 12).forEach(item => carousel.appendChild(createContentCard(item.series)));
+      // Mi Lista en el inicio: primero lo que más te va a gustar y lo
+      // que lleva más tiempo esperando, no solo lo último guardado.
+      const _listScore = item => {
+        const added = Date.parse(item.addedAt || '') || Date.now();
+        const waitingDays = Math.max(0, (Date.now() - added) / 86400000);
+        return (typeof _homeScore === 'function' ? _homeScore(item.series) : 0) +
+          Math.min(12, waitingDays * 0.5);
+      };
+      items.slice().sort((a, b) => _listScore(b) - _listScore(a))
+        .slice(0, 12).forEach(item => carousel.appendChild(createContentCard(item.series)));
     }
 
     function showMyListSection() {
@@ -10249,7 +10302,7 @@
       // un episodio o cuando cambia su disponibilidad.
       const inProgress = prunedHistory
         .map(item => ({ item, target: _resumeTargetFor(seriesDatabase[item.seriesId], item) }))
-        .filter(({ target }) => target.hasProgress)
+        .filter(({ item, target }) => target.hasProgress && _isAllowedByParental(seriesDatabase[item.seriesId]))
         .sort((a, b) => (typeof _continueScore === 'function'
           ? _continueScore(b) - _continueScore(a)
           : new Date(b.item.watchedAt) - new Date(a.item.watchedAt)))
@@ -10841,6 +10894,7 @@
       let heroTimer   = null;
       let heroPaused  = false;
       let _heroListenersBound = false;
+      let _heroDayApplied = '';
 
       // Aplica los datos de un item al hero (con animación de fade)
       function applyHeroSlide(item, animate) {
@@ -11003,7 +11057,17 @@
           _heroListenersBound = true;
         }
 
-        // No resetear al slide 0 en cada refresco: conservar el slide que mira el usuario.
+        // Cada día el destacado abre en un título distinto de los
+        // mejores (determinista por día y perfil); en refrescos del
+        // mismo día se conserva el slide que mira el usuario.
+        const _dayKey = new Date().toISOString().slice(0, 10) + '|' +
+          (typeof _activeProfileId !== 'undefined' ? _activeProfileId : 'main');
+        if (_heroDayApplied !== _dayKey && heroItems.length) {
+          _heroDayApplied = _dayKey;
+          let _hash = 2166136261;
+          for (let i = 0; i < _dayKey.length; i++) { _hash ^= _dayKey.charCodeAt(i); _hash = Math.imul(_hash, 16777619); }
+          heroIndex = (_hash >>> 0) % Math.min(4, heroItems.length);
+        }
         goToSlide(heroItems.length ? Math.min(heroIndex, heroItems.length - 1) : 0, false);
         startAutoPlay();
       }
@@ -11362,7 +11426,7 @@
     function _top10Ids() {
       if (_top10IdsCache) return _top10IdsCache;
       const ranked = Object.values(seriesDatabase || {})
-        .filter(x => x && x.id && _isCatalogVisible(x))
+        .filter(x => x && x.id && _isCatalogVisible(x) && _isAllowedByParental(x))
         .sort((a, b) => _rankScore(b) - _rankScore(a))
         .slice(0, 10);
       _top10IdsCache = new Map(ranked.map((x, i) => [x.id, i + 1]));
@@ -11455,7 +11519,7 @@
     function _autoTrendingIds() {
       if (_autoTrendingCache) return _autoTrendingCache;
       const ranked = Object.values(seriesDatabase || {})
-        .filter(x => x && x.id && _isCatalogVisible(x))
+        .filter(x => x && x.id && _isCatalogVisible(x) && _isAllowedByParental(x))
         .sort((a, b) => _autoScore(b) - _autoScore(a));
       const cut = Math.max(3, Math.ceil(ranked.length * 0.3));
       _autoTrendingCache = new Set(ranked.slice(0, cut).map(x => x.id));
@@ -11478,6 +11542,16 @@
         if (series.type) types[series.type] = (types[series.type] || 0) + w;
       };
       try { getMyListItems().forEach(({ series }) => { listed.add(series.id); add(series, 2); }); } catch (e) {}
+      // Tus estrellas: 5 empuja el género, 1 lo frena.
+      try {
+        const own = JSON.parse(localStorage.getItem('atenis_own_ratings_' +
+          (typeof _activeProfileId !== 'undefined' ? _activeProfileId : 'main')) || '{}');
+        Object.entries(own).forEach(([id, value]) => {
+          const s2 = seriesDatabase[id];
+          const v = Number(value) || 0;
+          if (s2 && v >= 1 && v <= 5) add(s2, (v - 3) * 2.4);
+        });
+      } catch (e) {}
       readAtenisHistory().forEach((h, i) => {
         const s2 = seriesDatabase[h.seriesId];
         if (!s2) return;
@@ -11515,6 +11589,69 @@
       const unit = ((hash >>> 0) % 1000) / 1000;
       return unit * 4.5 * (1 - signals / 25);
     }
+    // Misma saga aunque el título esté escrito casi igual
+    // (Anabelle / Annabelle): base igual o a 2 ediciones.
+    function _algoEditDistance(a, b) {
+      const m = a.length, n = b.length;
+      if (Math.abs(m - n) > 2) return 99;
+      let prev = Array.from({ length: n + 1 }, (_, j) => j);
+      for (let i = 1; i <= m; i++) {
+        const cur = [i];
+        for (let j = 1; j <= n; j++) {
+          cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+        }
+        prev = cur;
+      }
+      return prev[n];
+    }
+    function _algoSameFranchise(a, b) {
+      const baseA = _algoBaseTitle(a), baseB = _algoBaseTitle(b);
+      if (!baseA || !baseB) return false;
+      if (baseA === baseB) return true;
+      return baseA.length >= 5 && _algoEditDistance(baseA, baseB) <= 2;
+    }
+    // Orden de saga: la parte 2 no se recomienda antes de ver la 1;
+    // si ya viste la anterior, la siguiente sube fuerte.
+    function _algoSequelBoost(series, taste) {
+      const part = _partNumberOf(series);
+      if (!part || part < 2) return 0;
+      const prev = Object.values(seriesDatabase || {}).find(x =>
+        x && x.id !== series.id && _algoSameFranchise(x, series) &&
+        (_partNumberOf(x) === part - 1 || (part === 2 && _partNumberOf(x) === 0)));
+      if (!prev) return 0;
+      return taste.watched.has(prev.id) ? 14 : -16;
+    }
+    function _algoDurationMinutes(series) {
+      const raw = String((series && series.duration) || '').toLowerCase();
+      const h = raw.match(/(\d+)\s*h/);
+      const min = raw.match(/(\d+)\s*min/);
+      if (h || min) return (h ? Number(h[1]) * 60 : 0) + (min ? Number(min[1]) : 0);
+      const eps = (series && series.episodes) || [];
+      if (eps.length) return series.type === 'tv' ? 45 : 95;
+      return 0;
+    }
+    // Contexto: de noche apetece algo corto o terror; en la mañana,
+    // familiar; el fin de semana en la tarde, película larga.
+    function _algoContextBoost(series) {
+      if (!series) return 0;
+      const now = new Date();
+      const hour = now.getHours();
+      const weekend = [0, 6].includes(now.getDay());
+      const genres = _algoGenres(series);
+      const minutes = _algoDurationMinutes(series);
+      let boost = 0;
+      if (hour >= 22 || hour < 5) {
+        if (series.type === 'shortfilm' || (minutes && minutes <= 50)) boost += 5;
+        if (genres.includes('terror') || genres.includes('suspenso')) boost += 3;
+        if (minutes > 140) boost -= 4;
+      } else if (hour >= 6 && hour < 12) {
+        if (genres.includes('familiar') || genres.includes('animación') || genres.includes('animacion')) boost += 4;
+      } else if (hour >= 18 && hour < 22) {
+        if (series.type === 'movie') boost += 3;
+        if (weekend && minutes >= 100) boost += 2;
+      }
+      return boost;
+    }
     // Puntaje del inicio: gustos del usuario + tendencia + destacado +
     // vistas + frescura + emisión, y baja lo ya visto.
     function _homeScore(series) {
@@ -11525,6 +11662,7 @@
       });
       affinity += Math.max(-6, Math.min(8, (taste.types[series.type] || 0) * 0.8));
       return affinity + _autoScore(series) + _algoExploreBoost(series, taste) +
+        _algoSequelBoost(series, taste) + _algoContextBoost(series) +
         (taste.listed.has(series.id) ? 6 : 0) -
         (taste.watched.has(series.id) ? 26 : 0);
     }
@@ -11598,8 +11736,7 @@
       const ya = parseInt(a.year, 10), yb = parseInt(b.year, 10);
       if (ya && yb) score += Math.max(0, 6 - Math.abs(ya - yb) / 4);
       if (a.rating && b.rating && a.rating === b.rating) score += 3;
-      const baseA = _algoBaseTitle(a), baseB = _algoBaseTitle(b);
-      if (baseA && baseA === baseB) {
+      if (_algoSameFranchise(a, b)) {
         score += 30;
         const pa = _partNumberOf(a), pb = _partNumberOf(b);
         if (pa && pb === pa + 1) score += 26;
@@ -11688,7 +11825,7 @@
         return 46 * Math.exp(-ageDays / 18) + _homeScore(s) * 0.55;
       };
       const items = _diversify(
-        Object.values(seriesDatabase).filter(_isCatalogVisible), _freshScore, 10, 12);
+        Object.values(seriesDatabase).filter(x => _isCatalogVisible(x) && _isAllowedByParental(x)), _freshScore, 10, 12);
       container.innerHTML = '';
       if (items.length === 0) {
         if (options.loading) {
@@ -11947,7 +12084,7 @@
     }
 
     function getCatalogItemsForSection(sectionConfig) {
-      const items = Object.values(seriesDatabase).filter(_isCatalogVisible);
+      const items = Object.values(seriesDatabase).filter(x => _isCatalogVisible(x) && _isAllowedByParental(x));
 
       if (sectionConfig.featuredOnly) {
         return _diversify(items, s => _homeScore(s), 10, 18);
@@ -12194,7 +12331,7 @@
         return sweetSpot + _algoQuality(s) * 1.5 + _homeScore(s) * 0.12;
       };
       const _doneHist = readAtenisHistory()
-        .filter(h => h && seriesDatabase[h.seriesId] && _isCatalogVisible(seriesDatabase[h.seriesId]))
+        .filter(h => h && seriesDatabase[h.seriesId] && _isCatalogVisible(seriesDatabase[h.seriesId]) && _isAllowedByParental(seriesDatabase[h.seriesId]))
         .filter(h => (Number(h.progress) || 0) >= 95);
       const _againScores = new Map(_doneHist.map(h => [h.seriesId, _againScore(h)]));
       const done = _diversify(_doneHist.map(h => seriesDatabase[h.seriesId]),
@@ -12211,7 +12348,7 @@
       if (!calendarContent || !calendarEmpty) return;
 
       const upcomingItems = Object.values(seriesDatabase)
-        .filter(series => _isCatalogVisible(series) && ((series.releaseDate && !isMovieAvailable(series)) || nextScheduledEpisode(series)))
+        .filter(series => _isCatalogVisible(series) && _isAllowedByParental(series) && ((series.releaseDate && !isMovieAvailable(series)) || nextScheduledEpisode(series)))
         .sort((a, b) => {
           const da = (a.releaseDate && !isMovieAvailable(a)) ? _parseReleaseDate(a.releaseDate) : (nextScheduledEpisode(a) || {}).date;
           const db = (b.releaseDate && !isMovieAvailable(b)) ? _parseReleaseDate(b.releaseDate) : (nextScheduledEpisode(b) || {}).date;
@@ -12669,6 +12806,17 @@
       labelEl.textContent = parts.join(' · ');
     }
 
+    // Copia local de tus estrellas por perfil: el algoritmo de gustos
+    // aprende de ellas sin esperar a la red.
+    function _saveOwnRating(seriesId, value) {
+      try {
+        const key = 'atenis_own_ratings_' + (typeof _activeProfileId !== 'undefined' ? _activeProfileId : 'main');
+        const own = JSON.parse(localStorage.getItem(key) || '{}');
+        if (value >= 1 && value <= 5) own[seriesId] = value; else delete own[seriesId];
+        localStorage.setItem(key, JSON.stringify(own));
+        _tasteCache = null;
+      } catch (e) {}
+    }
     async function loadDetailRating(seriesId) {
       _detailRatingSeriesId = seriesId;
       _detailUserRating = 0;
@@ -12687,7 +12835,7 @@
         const aggSnap = results[1];
         if (userSnap && userSnap.val()) {
           const v = Math.round(Number(userSnap.val().value) || 0);
-          if (v >= 1 && v <= 5) _detailUserRating = v;
+          if (v >= 1 && v <= 5) { _detailUserRating = v; _saveOwnRating(seriesId, v); }
         }
         if (aggSnap && aggSnap.val()) {
           const a = aggSnap.val();
@@ -12708,6 +12856,7 @@
       const prev = _detailUserRating;
       const prevAgg = _detailRatingAgg ? { sum: _detailRatingAgg.sum, count: _detailRatingAgg.count } : null;
       _detailUserRating = value;
+      _saveOwnRating(seriesId, value);
       renderDetailRating();
       const uid = _atenisCurrentUid();
       if (!uid || !firebaseReady || !database) return; // sin sesión: solo estado local
@@ -12716,6 +12865,7 @@
       // agregado falla, se compensa borrando el voto y se revierte la UI.
       const _revertRating = () => {
         _detailUserRating = prev;
+        _saveOwnRating(seriesId, prev);
         _detailRatingAgg = prevAgg;
         renderDetailRating();
         showSettingsMessage('No se pudo guardar tu calificación');
@@ -14082,6 +14232,8 @@
         items.sort((a, b) => titleOf(a).localeCompare(titleOf(b), 'es'));
       } else if (browseState.sort === 'popular' || browseState.status === 'popular') {
         items.sort((a, b) => _autoScore(b) - _autoScore(a));
+      } else if (typeof _diversify === 'function' && typeof _homeScore === 'function') {
+        items = _diversify(items, item => _homeScore(item), items.length, 14);
       } else {
         items.sort((a, b) => {
           const dateA = Number(new Date(a.createdAt || a.releaseDate || 0)) || 0;
