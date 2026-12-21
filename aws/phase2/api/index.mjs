@@ -1,5 +1,5 @@
 import { DynamoDBClient } from '@aws-sdk/client-dynamodb';
-import { DynamoDBDocumentClient, GetCommand, PutCommand, DeleteCommand, ScanCommand } from '@aws-sdk/lib-dynamodb';
+import { DynamoDBDocumentClient, GetCommand, PutCommand, DeleteCommand, ScanCommand, UpdateCommand } from '@aws-sdk/lib-dynamodb';
 
 const db = DynamoDBDocumentClient.from(new DynamoDBClient({}));
 const CATALOG = process.env.CATALOG_TABLE;
@@ -37,22 +37,31 @@ export async function handler(event) {
         return reply(200, { ok: true });
       }
       const data = JSON.parse(event.body || '{}');
-      if (!isAdmin(event)) {
-        // Un usuario con sesión solo puede actualizar la calificación
-        // agregada (campo ratings); el resto del catálogo es del admin.
-        const keys = Object.keys(data || {});
-        const deltaKey = keys.length === 1 && ['viewsDelta', 'searchDelta', 'watchDelta'].includes(keys[0]) ? keys[0] : null;
-        const deltaVal = deltaKey ? Number(data[deltaKey]) : 0;
-        if (deltaKey && (deltaKey === 'watchDelta' ? (deltaVal >= 5 && deltaVal <= 60) : deltaVal === 1)) {
-          const existing = await db.send(new GetCommand({ TableName: CATALOG, Key: { id } }));
-          if (!existing.Item) return reply(404, { error: 'Título no encontrado' });
-          const field = deltaKey === 'viewsDelta' ? 'views' : deltaKey === 'watchDelta' ? 'watchSeconds' : 'searchCount';
-          const merged = { ...(existing.Item.data || {}), id };
-          merged[field] = (Number(merged[field]) || 0) + deltaVal;
-          merged.lastSignalAt = Date.now();
-          await db.send(new PutCommand({ TableName: CATALOG, Item: { id, data: merged } }));
-          return reply(200, { ok: true });
+      const keys = Object.keys(data || {});
+      const deltaKey = keys.length === 1 && ['viewsDelta', 'searchDelta', 'watchDelta'].includes(keys[0]) ? keys[0] : null;
+      const deltaVal = deltaKey ? Number(data[deltaKey]) : 0;
+      if (deltaKey && (deltaKey === 'watchDelta' ? (deltaVal >= 1 && deltaVal <= 60) : deltaVal === 1)) {
+        // Incremento atómico: dos usuarios a la vez no se pisan, y una
+        // edición del admin en paralelo no revierte el contador.
+        const field = deltaKey === 'viewsDelta' ? 'views' : deltaKey === 'watchDelta' ? 'watchSeconds' : 'searchCount';
+        try {
+          await db.send(new UpdateCommand({
+            TableName: CATALOG,
+            Key: { id },
+            UpdateExpression: 'SET #d.#f = if_not_exists(#d.#f, :zero) + :delta, #d.lastSignalAt = :now',
+            ConditionExpression: 'attribute_exists(id)',
+            ExpressionAttributeNames: { '#d': 'data', '#f': field },
+            ExpressionAttributeValues: { ':zero': 0, ':delta': deltaVal, ':now': Date.now() }
+          }));
+        } catch (err) {
+          if (err && err.name === 'ConditionalCheckFailedException') return reply(404, { error: 'Título no encontrado' });
+          throw err;
         }
+        return reply(200, { ok: true });
+      }
+      if (!isAdmin(event)) {
+        // Un usuario con sesión solo puede sumar contadores (arriba) o
+        // actualizar la calificación agregada; el resto es del admin.
         const r = data && data.ratings;
         const sum = Number(r && r.sum);
         const count = Number(r && r.count);
@@ -64,8 +73,23 @@ export async function handler(event) {
         await db.send(new PutCommand({ TableName: CATALOG, Item: { id, data: merged } }));
         return reply(200, { ok: true });
       }
-      data.id = id;
-      await db.send(new PutCommand({ TableName: CATALOG, Item: { id, data } }));
+      // Admin: guardar la ficha nunca borra contadores ni notas, y un
+      // delta que venga dentro de la ficha se suma, no se guarda crudo.
+      const existing = await db.send(new GetCommand({ TableName: CATALOG, Key: { id } }));
+      const prev = (existing.Item && existing.Item.data) || {};
+      const merged = { ...data, id };
+      for (const f of ['views', 'searchCount', 'watchSeconds', 'lastSignalAt', 'ratings']) {
+        if (merged[f] === undefined && prev[f] !== undefined) merged[f] = prev[f];
+      }
+      for (const [dk, f] of [['viewsDelta', 'views'], ['searchDelta', 'searchCount'], ['watchDelta', 'watchSeconds']]) {
+        const dv = Number(merged[dk]) || 0;
+        if (dv > 0) {
+          merged[f] = (Number(prev[f]) || 0) + Math.min(dv, dk === 'watchDelta' ? 60 : 1);
+          merged.lastSignalAt = Date.now();
+        }
+        delete merged[dk];
+      }
+      await db.send(new PutCommand({ TableName: CATALOG, Item: { id, data: merged } }));
       return reply(200, { ok: true });
     }
     if (parts[0] === 'me' && parts[1] && KINDS.has(parts[1])) {

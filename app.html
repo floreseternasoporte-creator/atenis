@@ -7365,7 +7365,7 @@
   </nav>
 
   <!-- Firebase SDKs -->
-  <script src="aws-adapter.js?v=7"></script>
+  <script src="aws-adapter.js?v=8"></script>
   <script src="catalog.js"></script>
   <script src="storage-config.js?v=3"></script>
 
@@ -17319,17 +17319,46 @@ ${_audioTracksSectionHtml('new', idx, [])}
     // reproducir; el cuerpo original vive en _showMiniPlayerInner.
     const _countedViews = new Set();
     let _nowPlayingId = null;
-    // Latido de tiempo visto: cada 30 s de reproducción real suma al
-    // servidor; así el Top mide minutos vistos, como la referencia.
+    // Latido de tiempo visto: se acumulan los segundos realmente
+    // reproducidos (con la velocidad del reproductor) y se envían en
+    // bloques; al pausar, cerrar u ocultar la app se vacía lo
+    // acumulado para no perder el tramo final ni contar de más.
+    let _watchAccumSec = 0;
+    let _watchLastTickAt = 0;
+    function _flushWatchSeconds(force) {
+      if (!_nowPlayingId) { _watchAccumSec = 0; return; }
+      const whole = Math.floor(_watchAccumSec);
+      if (whole < 5 && !force) return;
+      if (whole < 5) { _watchAccumSec = 0; return; }
+      const delta = Math.min(60, whole);
+      _watchAccumSec -= delta;
+      const id = _nowPlayingId;
+      try {
+        database.ref('catalog/' + id).update({ watchDelta: delta }).catch(() => {
+          if (_nowPlayingId === id) _watchAccumSec += delta;
+        });
+      } catch (e) { _watchAccumSec += delta; }
+      const s2 = seriesDatabase[id];
+      if (s2) {
+        s2.watchSeconds = (Number(s2.watchSeconds) || 0) + delta;
+        s2.lastSignalAt = Date.now();
+      }
+    }
     setInterval(() => {
       const vid = document.getElementById('miniPlayerVideo');
-      if (!_nowPlayingId || !vid || vid.paused || vid.ended || document.hidden) return;
-      try {
-        database.ref('catalog/' + _nowPlayingId).update({ watchDelta: 30 }).catch(() => {});
-      } catch (e) {}
-      const s2 = seriesDatabase[_nowPlayingId];
-      if (s2) s2.watchSeconds = (Number(s2.watchSeconds) || 0) + 30;
-    }, 30000);
+      const now = Date.now();
+      const playing = _nowPlayingId && vid && !vid.paused && !vid.ended &&
+        !document.hidden && !_miniTrailerMode && vid.readyState >= 2;
+      if (playing && _watchLastTickAt) {
+        const elapsed = Math.min(10, (now - _watchLastTickAt) / 1000);
+        _watchAccumSec += elapsed * (Number(vid.playbackRate) || 1);
+        if (_watchAccumSec >= 15) _flushWatchSeconds(false);
+      }
+      _watchLastTickAt = playing ? now : 0;
+    }, 5000);
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) { _flushWatchSeconds(true); _watchLastTickAt = 0; }
+    });
     // Refresco en vivo: cada minuto se traen las señales nuevas de
     // todos los usuarios y el inicio se reordena solo, sin recargar.
     setInterval(() => {
@@ -17340,7 +17369,7 @@ ${_audioTracksSectionHtml('new', idx, [])}
         Object.values(fresh).forEach(item => {
           const cur = item && seriesDatabase[item.id];
           if (!cur) return;
-          ['views', 'searchCount', 'watchSeconds'].forEach(f => {
+          ['views', 'searchCount', 'watchSeconds', 'lastSignalAt'].forEach(f => {
             if (Number(item[f]) !== Number(cur[f])) { cur[f] = item[f]; changed = true; }
           });
           if (item.ratings && JSON.stringify(item.ratings) !== JSON.stringify(cur.ratings)) {
@@ -17358,20 +17387,26 @@ ${_audioTracksSectionHtml('new', idx, [])}
       const key = field + ':' + seriesId;
       if (_countedViews.has(key)) return;
       _countedViews.add(key);
+      const localField = field === 'viewsDelta' ? 'views' : 'searchCount';
+      const s2 = seriesDatabase[seriesId];
+      if (s2) {
+        s2[localField] = (Number(s2[localField]) || 0) + 1;
+        s2.lastSignalAt = Date.now();
+      }
       try {
         const patch = {};
         patch[field] = 1;
-        database.ref('catalog/' + seriesId).update(patch).catch(() => {});
-      } catch (e) {}
-      const s2 = seriesDatabase[seriesId];
-      if (s2) s2[field === 'viewsDelta' ? 'views' : 'searchCount'] =
-        (Number(s2[field === 'viewsDelta' ? 'views' : 'searchCount']) || 0) + 1;
+        database.ref('catalog/' + seriesId).update(patch).catch(() => {
+          // Si no llegó al servidor, no queda marcada como contada:
+          // el próximo intento la vuelve a enviar.
+          _countedViews.delete(key);
+          if (s2) s2[localField] = Math.max(0, (Number(s2[localField]) || 0) - 1);
+        });
+      } catch (e) { _countedViews.delete(key); }
     }
     function showMiniPlayer(miniId, epIdx, startTime) {
       const mini = seriesDatabase[miniId];
       if (!mini) return;
-      _countSignal(miniId, 'viewsDelta');
-      _nowPlayingId = miniId;
       if (_isBlockedForViewer(mini)) { showTitleUnavailable(); return; }
       // Ronda 69: «Solo WiFi» vale venga de donde venga el toque.
       if (_wifiGateBlocks()) { showSettingsMessage('Solo WiFi activado: conéctate a WiFi para ver.'); return; }
@@ -17423,6 +17458,12 @@ ${_audioTracksSectionHtml('new', idx, [])}
     function _showMiniPlayerInner(miniId, epIdx, startTime) {
       const mini = seriesDatabase[miniId];
       if (!mini) return;
+      // La vista cuenta cuando el reproductor abre de verdad (después
+      // de bloqueos, WiFi y PIN), no al tocar la tarjeta.
+      if (_nowPlayingId && _nowPlayingId !== miniId) _flushWatchSeconds(true);
+      _nowPlayingId = miniId;
+      _watchLastTickAt = 0;
+      _countSignal(miniId, 'viewsDelta');
 
       // Cerrar el detalle si está abierto (evita z-index latente).
       if (document.getElementById('detailView')?.classList.contains('active')) {
@@ -17475,12 +17516,18 @@ ${_audioTracksSectionHtml('new', idx, [])}
       const _miniSyncVid = document.getElementById('miniPlayerVideo');
       if (_miniSyncVid && !_miniSyncVid.dataset.watchSyncPause) {
         _miniSyncVid.dataset.watchSyncPause = 'true';
-        _miniSyncVid.addEventListener('pause', () => { try { flushWatchProgressSync(); } catch (e) {} });
+        _miniSyncVid.addEventListener('pause', () => {
+          try { flushWatchProgressSync(); } catch (e) {}
+          try { _flushWatchSeconds(true); _watchLastTickAt = 0; } catch (e) {}
+        });
       }
       updateMiniPipBtn();
     }
 
     function closeMiniPlayer() {
+      _flushWatchSeconds(true);
+      _nowPlayingId = null;
+      _watchLastTickAt = 0;
       const player = document.getElementById('miniPlayer');
       if (player) player.classList.remove('active');
 

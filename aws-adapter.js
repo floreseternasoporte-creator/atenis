@@ -264,8 +264,34 @@
         return apiFetch('/catalog/' + encodeURIComponent(parts[1]), { method: 'PUT', body: JSON.stringify(data) })
           .then(function () { catalogCache = null; });
       };
-      if (merge) return getCatalog().then(function (c) { return put(Object.assign({}, c[parts[1]] || {}, value)); });
-      return put(value);
+      // Contadores: el incremento viaja SOLO ({viewsDelta:1}), tal como
+      // lo espera la Lambda. Antes se mezclaba con la ficha entera: el
+      // servidor lo rechazaba a usuarios normales y al admin le guardaba
+      // el delta crudo sin sumar, y el contador quedó siempre en cero.
+      var keys = value && typeof value === 'object' ? Object.keys(value) : [];
+      var isSignal = keys.length === 1 &&
+        ['viewsDelta', 'searchDelta', 'watchDelta', 'ratings'].indexOf(keys[0]) !== -1;
+      if (isSignal) return put(value);
+      var freshCatalog = function () {
+        return apiFetch('/catalog').then(function (d) { catalogCache = d || {}; return catalogCache; })
+          .catch(function () { return getCatalog(); });
+      };
+      if (merge) {
+        // Mezclar sobre el catálogo recién traído, no sobre la caché,
+        // para no revertir contadores ni ediciones de otros.
+        return freshCatalog().then(function (c) { return put(Object.assign({}, c[parts[1]] || {}, value)); });
+      }
+      // Guardado completo (editor): la ficha no trae contadores, así que
+      // se conservan los del servidor en vez de borrarlos al editar.
+      return freshCatalog().then(function (c) {
+        var existing = c[parts[1]] || {};
+        var data = Object.assign({}, value);
+        ['views', 'searchCount', 'watchSeconds', 'lastSignalAt', 'ratings'].forEach(function (f) {
+          if (data[f] === undefined && existing[f] !== undefined) data[f] = existing[f];
+        });
+        delete data.viewsDelta; delete data.searchDelta; delete data.watchDelta;
+        return put(data);
+      });
     }
     if (parts[0] === 'catalog' || parts[0] === 'miniDramas' || parts[0] === 'adVideos') return Promise.resolve();
     if (parts[0] === 'users') {

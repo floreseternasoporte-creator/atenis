@@ -54,6 +54,7 @@ test('un tráiler no guarda historial al cerrar ni al actualizar la barra de rep
     _miniRecovery: null, _disposeMiniPlayback:()=>{}, _miniTapTimer: null, _miniControlsTimer: null, _miniProgressInterval: null,
     _miniLastHistorySaveAt: 0, _miniLastHistoryPct: 0, _clearMiniSubtitleOverlay:()=>{}, _resetMiniMediaTracks:()=>{}, closeMiniTracksModal:()=>{}, _miniSubtitleCuesByLang:{},
     saveToHistory: () => { saves++; }, flushWatchProgressSync:()=>{}, _resetMiniZoom:()=>{},
+    _flushWatchSeconds:()=>{}, _nowPlayingId: null, _watchLastTickAt: 0,
     clearTimeout,clearInterval,setTimeout:()=>{},_cancelMiniAutoplay:()=>{},_exitMiniPip:()=>{},
     _closeMiniEpsSheet:()=>{},closeMiniInfoSheet:()=>{},showBottomNav:()=>{},buildContinueWatchingSection:()=>{},
     _updateMiniSubtitleOverlay:()=>{},
