@@ -3279,7 +3279,7 @@ body.settings-open .bottom-nav { display: flex !important; }
 .mini-player {
   position: fixed !important; inset: 0 !important;
   width: 100% !important; height: 100dvh !important;
-  background: #000 !important; z-index: 4000 !important;
+  background: #000 !important; z-index: 4700 !important; /* sobre .detail-view (4500): el tráiler no se reproduce detrás de la ficha */
 }
 .mini-player-video {
   position: absolute !important; inset: 0 !important;

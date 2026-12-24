@@ -102,3 +102,15 @@ test('Continuar viendo abre el reproductor sin ocultar la pantalla que queda det
   ctx.resumeSeriesFromHistory('sample');
   assert.deepEqual(calls, [['sample',3,60]]);
 });
+
+test('el reproductor del tráiler queda por encima de la ficha, no detrás', () => {
+  const css = readFileSync(require('node:path').join(__dirname, '..', 'uber-theme.css'), 'utf8');
+  const zOf = (src, sel) => {
+    const m = new RegExp(sel.replace(/[.#]/g, '\\$&') + ' \\{[^}]*z-index: (\\d+)').exec(src);
+    assert.ok(m, sel);
+    return Number(m[1]);
+  };
+  const detailZ = zOf(html, '.detail-view');
+  assert.ok(zOf(html, '.mini-player') > detailZ, 'app.html: mini-player sobre detail-view');
+  assert.ok(zOf(css, '.mini-player') > detailZ, 'uber-theme.css: mini-player sobre detail-view');
+});

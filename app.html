@@ -4125,10 +4125,13 @@
     .mini-card-locked i { font-size: 18px; }
 
     /* ===== MINI PLAYER — DeepSeek Navy style ===== */
+    /* Por encima de la ficha (.detail-view, 4500): el tráiler se abre
+       desde la ficha sin cerrarla y debe verse el reproductor, no
+       reproducirse detrás. Al cerrar el tráiler se vuelve a la ficha. */
     .mini-player {
       position: fixed; inset: 0;
       background: #000;
-      z-index: 4000;
+      z-index: 4700;
       display: none;
       flex-direction: column;
       align-items: stretch;
@@ -5637,7 +5640,7 @@
     }
 
   </style>
-  <link rel="stylesheet" href="uber-theme.css?v=97">
+  <link rel="stylesheet" href="uber-theme.css?v=98">
 </head>
 <body>
   <div id="google_translate_element" style="display: none;"></div>
