@@ -17,7 +17,7 @@ vm.runInContext([
   '_audioTrackKey', '_audioTrackLabelForKey', '_normalizeAudioTracks',
   '_buildDubbedAudioMap', '_audioContentType', '_validateAudioFile',
   '_isValidEditorYear', '_editorCompleteness', '_adminSeriesMissing',
-  '_adminSeriesMatches'
+  '_adminSeriesMatches', '_fileFingerprint', '_sameUploadFile', '_dedupeUploadSessions'
 ].map(fn).join('\n'), ctx);
 
 test('el nombre de la pista se normaliza a clave de idioma', () => {
@@ -91,4 +91,23 @@ test('Administrar Series no se sale de la pantalla', () => {
   // Editar/Reanudar van en columna, sin apretar la información.
   assert.match(css, /\.admin-row-actions \{[^}]*flex-direction: column/);
   assert.match(html, /actions\.className = 'admin-row-actions'/);
+});
+
+
+test('reanudar acepta el mismo video aunque el iPhone cambie nombre y fecha', () => {
+  const session = { fingerprint: 'Thor.mp4|1500000000|111|video/mp4', fileName: 'Thor.mp4', size: 1500000000, type: 'video/mp4' };
+  assert.equal(ctx._sameUploadFile({ name: 'IMG_0042.MOV', size: 1500000000, lastModified: 999, type: '' }, session), true);
+  assert.equal(ctx._sameUploadFile({ name: 'Thor.mp4', size: 1400000000, lastModified: 111, type: 'video/mp4' }, session), false);
+  assert.equal(ctx._sameUploadFile(null, session), false);
+});
+
+test('sesiones duplicadas de la misma ficha se quedan en una sola', () => {
+  const active = { id: 'a', seriesId: 'thor', episodeId: 'ep1', progress: 31, parts: [1, 2], createdAt: 2 };
+  const paused = { id: 'b', seriesId: 'thor', episodeId: 'ep1', progress: 31, parts: [1, 2, 3], createdAt: 1 };
+  const other = { id: 'c', seriesId: 'annabelle', episodeId: 'ep1', progress: 0, parts: [], createdAt: 3 };
+  const r = ctx._dedupeUploadSessions([paused, active, other], ['a']);
+  assert.deepEqual(r.keep.map(x => x.id).sort(), ['a', 'c']);
+  assert.deepEqual(r.drop.map(x => x.id), ['b']);
+  const r2 = ctx._dedupeUploadSessions([active, paused], []);
+  assert.deepEqual(r2.keep.map(x => x.id), ['b']); // sin activa manda la que más partes tiene
 });

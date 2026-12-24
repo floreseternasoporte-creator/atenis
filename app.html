@@ -14727,6 +14727,7 @@ ${_audioTracksSectionHtml('edit', i, ep.audioTracks)}
         { key: 'edit:' + _miniEditId + ':' + (_epObj ? _epObj.id : idx), seriesId: _miniEditId, episodeId: _epObj ? _epObj.id : '', node: _miniEditNode },
         { title: (_epTitleEl && _epTitleEl.value.trim()) || (_epObj && _epObj.title) || '', season: Math.max(1, parseInt(_epSeasonEl ? _epSeasonEl.value : '1', 10) || 1), releaseDate: (_epReleaseEl && _epReleaseEl.value) || '' });
       if (_epObj) _epObj.uploadSessionId = session.id;
+      _uploadFiles.set(session.id, file);
       _idbPutFile(session.id, file);
       _markUploadActive(session.id, true);
 
@@ -16534,6 +16535,7 @@ ${_audioTracksSectionHtml('new', idx, [])}
         { key: 'create:' + idx, seriesId: miniUploadData.draftId, episodeId: _epRef ? _epRef.savedEpisodeId : '', node: 'catalog' },
         { title: (_epTitleEl && _epTitleEl.value.trim()) || '', season: Math.max(1, parseInt(_epSeasonEl ? _epSeasonEl.value : '1', 10) || 1), releaseDate: (_epReleaseEl && _epReleaseEl.value) || '' });
       if (_epRef) _epRef.uploadSessionId = session.id;
+      _uploadFiles.set(session.id, file);
       _idbPutFile(session.id, file);
       _markUploadActive(session.id, true);
       _ensureCreateDraftSaved();
@@ -16631,14 +16633,19 @@ ${_audioTracksSectionHtml('new', idx, [])}
       if (now - _lastUploadPersistAt < 1000) return;
       _lastUploadPersistAt = now;
       _upsertUploadSession(session);
-      const adminList = document.getElementById('adminSeriesList');
-      if (adminList && adminList.offsetParent !== null && now - _lastAdminUploadRefreshAt > 2500) {
+      // Actualizar solo la etiqueta de progreso, en el sitio: recargar
+      // la lista entera recreaba los botones y cortaba el toque en Reanudar.
+      if (now - _lastAdminUploadRefreshAt > 900) {
         _lastAdminUploadRefreshAt = now;
-        loadAdminSeries();
+        document.querySelectorAll('[data-upload-badge="' + session.id + '"]').forEach(el => {
+          el.textContent = 'Subiendo ' + _safeUploadPct(session.progress) + '%';
+        });
       }
     }
     const _activeUploadSessions = new Set();
-    const _resumeAttempted = new Set();
+    const _resumeLastAttempt = new Map();
+    const _uploadFiles = new Map();
+    const _uploadRetryTimers = new Map();
     function _loadUploadSessions() {
       try { const v = JSON.parse(localStorage.getItem(_uploadSessionsKey) || '[]'); return Array.isArray(v) ? v : []; } catch (e) { return []; }
     }
@@ -16657,13 +16664,56 @@ ${_audioTracksSectionHtml('new', idx, [])}
     function _fileFingerprint(file) {
       return [file.name || '', file.size || 0, file.lastModified || 0, file.type || ''].join('|');
     }
+    // El iPhone cambia nombre/fecha/tipo al re-elegir el mismo video:
+    // el tamaño exacto es la identidad que no cambia.
+    function _sameUploadFile(file, session) {
+      if (!file || !session) return false;
+      if (session.fingerprint && _fileFingerprint(file) === session.fingerprint) return true;
+      const size = Number(session.size) || 0;
+      if (size > 0) return Number(file.size) === size;
+      return !!session.fileName && file.name === session.fileName;
+    }
+    // Una sola sesión por ficha/episodio: las duplicadas hacían salir
+    // «Subiendo» y «Reanudar» a la vez y competían entre ellas.
+    function _dedupeUploadSessions(list, activeIds) {
+      const active = new Set(activeIds || []);
+      const groups = new Map();
+      const score = x => (active.has(x.id) ? 1e12 : 0)
+        + ((x.parts || []).length * 1e6) + (Number(x.progress) || 0) * 1e3
+        + Math.min(999, Math.floor((Number(x.createdAt) || 0) / 1e10));
+      (list || []).forEach(x => {
+        if (!x || !x.id) return;
+        const key = (x.seriesId && x.episodeId)
+          ? 'ep:' + x.seriesId + ':' + x.episodeId
+          : (x.fingerprint ? 'fp:' + x.fingerprint + ':' + (x.targetKey || '') : 'id:' + x.id);
+        const cur = groups.get(key);
+        if (!cur || score(x) > score(cur)) groups.set(key, x);
+      });
+      const keepIds = new Set([...groups.values()].map(x => x.id));
+      return {
+        keep: (list || []).filter(x => x && keepIds.has(x.id)),
+        drop: (list || []).filter(x => x && !keepIds.has(x.id))
+      };
+    }
     function _markUploadActive(id, on) {
       if (on) _activeUploadSessions.add(id); else _activeUploadSessions.delete(id);
     }
     function _startUploadSession(file, target, episodeMeta) {
       const fp = _fileFingerprint(file);
-      const existing = _loadUploadSessions().find(x => x.fingerprint === fp && x.targetKey === target.key);
+      const all = _loadUploadSessions();
+      const existing = all.find(x => (x.fingerprint === fp && x.targetKey === target.key)
+        || (target.seriesId && target.episodeId && x.seriesId === target.seriesId
+            && x.episodeId === target.episodeId && _sameUploadFile(file, x)));
+      // Fuera duplicadas de la misma ficha/episodio que no sean esta.
+      const dupes = all.filter(x => x !== existing && target.seriesId && target.episodeId
+        && x.seriesId === target.seriesId && x.episodeId === target.episodeId
+        && !_activeUploadSessions.has(x.id));
+      dupes.forEach(x => { _removeUploadSession(x.id); _idbDeleteFile(x.id); });
       if (existing) {
+        existing.fingerprint = fp;
+        existing.fileName = file.name || existing.fileName;
+        existing.size = file.size || existing.size;
+        existing.type = file.type || existing.type;
         existing.status = 'uploading';
         existing.seriesId = target.seriesId || existing.seriesId;
         existing.episodeId = target.episodeId || existing.episodeId;
@@ -16700,7 +16750,8 @@ ${_audioTracksSectionHtml('new', idx, [])}
           tx.oncomplete = resolve; tx.onerror = () => reject(tx.error);
         });
         db.close();
-      } catch (e) {}
+        return true;
+      } catch (e) { return false; }
     }
     async function _idbGetFile(id) {
       try {
@@ -16759,57 +16810,103 @@ ${_audioTracksSectionHtml('new', idx, [])}
       loadAdminSeries();
       return true;
     }
+    function _scheduleUploadRetry(session, delayMs) {
+      if (_uploadRetryTimers.has(session.id)) return;
+      const timer = setTimeout(() => {
+        _uploadRetryTimers.delete(session.id);
+        const fresh = _loadUploadSessions().find(x => x.id === session.id);
+        if (!fresh || _activeUploadSessions.has(fresh.id)) return;
+        const file = _uploadFiles.get(fresh.id);
+        if (file) _runUploadSession(fresh, file);
+        else _resumePendingUploads();
+      }, delayMs);
+      _uploadRetryTimers.set(session.id, timer);
+    }
     async function _runUploadSession(session, file) {
       if (_activeUploadSessions.has(session.id)) return;
       _markUploadActive(session.id, true);
+      if (file) _uploadFiles.set(session.id, file);
       session.status = 'uploading';
+      session.error = '';
       _upsertUploadSession(session);
+      if (typeof renderAdminSeriesList === 'function' && _adminSeriesItems.length) renderAdminSeriesList();
       try {
         const url = await uploadToCloudinary(file, pct => { session.progress = _safeUploadPct(pct); _persistUploadProgress(session); }, true, session);
         const applied = await _applyUploadToCatalog(session, url);
         if (applied === false) throw new Error('El borrador de esta subida ya no existe.');
         _removeUploadSession(session.id);
+        _uploadFiles.delete(session.id);
         _idbDeleteFile(session.id);
         showSettingsMessage('Subida lista: ' + (session.fileName || 'video'));
+        if (typeof loadAdminSeries === 'function') loadAdminSeries();
       } catch (err) {
         session.status = 'paused';
         session.error = err.message || '';
         _upsertUploadSession(session);
+        // Reintento solo, en paralelo, sin esperar a recargar la página.
+        // Solo se rinde si el borrador ya no existe.
+        if (!/ya no existe/i.test(session.error) && (Number(session.retryCount) || 0) < 30) {
+          session.retryCount = (Number(session.retryCount) || 0) + 1;
+          _upsertUploadSession(session);
+          _scheduleUploadRetry(session, Math.min(60000, 10000 * session.retryCount));
+        }
+        if (typeof renderAdminSeriesList === 'function' && _adminSeriesItems.length) renderAdminSeriesList();
       } finally {
         _markUploadActive(session.id, false);
       }
     }
     async function _resumePendingUploads() {
       if (!isSeriesAdmin()) return;
-      const sessions = _loadUploadSessions();
-      for (const session of sessions) {
+      // Primero una sola sesión por ficha: las duplicadas competían.
+      const deduped = _dedupeUploadSessions(_loadUploadSessions(), [..._activeUploadSessions]);
+      deduped.drop.forEach(x => { _idbDeleteFile(x.id); _uploadFiles.delete(x.id); });
+      if (deduped.drop.length) _saveUploadSessions(deduped.keep);
+      const now = Date.now();
+      // Todas en paralelo: ninguna espera a que termine la otra.
+      await Promise.all(deduped.keep.map(async session => {
         if (session.seriesId && Object.keys(seriesDatabase).length && !seriesDatabase[session.seriesId]) {
           _removeUploadSession(session.id);
           _idbDeleteFile(session.id);
-          continue;
+          return;
         }
-        if (_activeUploadSessions.has(session.id) || _resumeAttempted.has(session.id)) continue;
-        _resumeAttempted.add(session.id);
-        const file = await _idbGetFile(session.id);
-        if (file && _fileFingerprint(file) === session.fingerprint) {
+        if (_activeUploadSessions.has(session.id)) return;
+        // Sin bloqueo permanente: si falló, se vuelve a intentar.
+        if (now - (_resumeLastAttempt.get(session.id) || 0) < 15000) return;
+        _resumeLastAttempt.set(session.id, now);
+        const file = _uploadFiles.get(session.id) || await _idbGetFile(session.id);
+        if (file && _sameUploadFile(file, session)) {
           _runUploadSession(session, file);
-        } else {
+        } else if (session.status !== 'needs-file') {
           session.status = 'needs-file';
           _upsertUploadSession(session);
+          if (typeof renderAdminSeriesList === 'function' && _adminSeriesItems.length) renderAdminSeriesList();
         }
-      }
+      }));
     }
     function _resumeUploadWithFile(sessionId, file) {
       if (!file) return;
       const session = _loadUploadSessions().find(x => x.id === sessionId);
       if (!session) return;
-      if (_fileFingerprint(file) !== session.fingerprint) {
-        alert('Ese no es el mismo archivo. Elige el video original para continuar donde iba la subida.');
+      if (!_sameUploadFile(file, session)) {
+        alert('Ese archivo no es el mismo video de la subida pausada. Elige el video original para continuar donde iba.');
         return;
       }
+      // Aceptar la identidad nueva que le dio el teléfono y seguir ya.
+      session.fingerprint = _fileFingerprint(file);
+      session.fileName = file.name || session.fileName;
+      session.type = file.type || session.type;
+      session.retryCount = 0;
+      _resumeLastAttempt.delete(session.id);
       _idbPutFile(session.id, file);
       _runUploadSession(session, file);
-      setTimeout(loadAdminSeries, 600);
+    }
+    // Al volver a la app o recuperar conexión, seguir subiendo solo.
+    if (typeof document !== 'undefined' && !window._atenisUploadResumeBound) {
+      window._atenisUploadResumeBound = true;
+      document.addEventListener('visibilitychange', () => {
+        if (!document.hidden) _resumePendingUploads();
+      });
+      window.addEventListener('online', () => _resumePendingUploads());
     }
     function _ensureCreateDraftSaved() {
       const titleEl = document.getElementById('miniTitleInput');
@@ -19005,20 +19102,27 @@ ${_audioTracksSectionHtml('new', idx, [])}
 
         const badges = document.createElement('div');
         badges.className = 'admin-badge-row';
-        const addBadge = (text, cls) => {
+        const addBadge = (text, cls, uploadId) => {
           const badge = document.createElement('span');
           badge.className = 'admin-badge ' + (cls || '');
+          if (uploadId) badge.dataset.uploadBadge = uploadId;
           badge.textContent = text;
           badges.appendChild(badge);
         };
         if (series.publishStatus === 'draft') addBadge('Borrador', 'is-draft');
         else addBadge('Publicado', 'is-live');
         if (series.isLocked) addBadge('Bloqueado', 'is-warn');
-        const uploadSessions = _loadUploadSessions().filter(x => x.seriesId === series.id);
+        // Una sola sesión por ficha: nunca «Subiendo» y «Reanudar» a la vez.
+        const uploadSessions = _dedupeUploadSessions(
+          _loadUploadSessions().filter(x => x.seriesId === series.id),
+          [..._activeUploadSessions]).keep;
         const activeUpload = uploadSessions.find(x => _activeUploadSessions.has(x.id));
-        if (activeUpload) addBadge('Subiendo ' + _safeUploadPct(activeUpload.progress) + '%', 'is-upload');
-        else if (uploadSessions.length) addBadge('Subida pausada', 'is-warn');
-        _adminSeriesMissing(series).slice(0, 3).forEach(m => addBadge(m, 'is-warn'));
+        const pausedUpload = !activeUpload && uploadSessions[0];
+        if (activeUpload) addBadge('Subiendo ' + _safeUploadPct(activeUpload.progress) + '%', 'is-upload', activeUpload.id);
+        else if (pausedUpload) addBadge('Subida pausada ' + _safeUploadPct(pausedUpload.progress) + '%', 'is-warn', pausedUpload.id);
+        _adminSeriesMissing(series)
+          .filter(m => !(uploadSessions.length && m === 'Sin video'))
+          .slice(0, 3).forEach(m => addBadge(m, 'is-warn'));
         if (series._node === 'miniDramas') addBadge('Legado', '');
         info.appendChild(badges);
 
@@ -19034,7 +19138,7 @@ ${_audioTracksSectionHtml('new', idx, [])}
         actions.appendChild(edit);
         row.append(poster, info, actions);
 
-        const pausedSession = uploadSessions.find(x => !_activeUploadSessions.has(x.id));
+        const pausedSession = pausedUpload || null;
         if (pausedSession) {
           const resume = document.createElement('button');
           resume.className = 'admin-edit-btn is-resume';
@@ -19079,6 +19183,7 @@ ${_audioTracksSectionHtml('new', idx, [])}
           .sort((a, b) => (b.updatedAt || b.createdAt || 0) - (a.updatedAt || a.createdAt || 0));
         _adminSeriesItems = items;
         renderAdminSeriesList();
+        _resumePendingUploads();
       } catch (error) {
         console.error('Error cargando las series para administración:', error);
         container.innerHTML = '<div style="text-align:center;padding:24px;color:#ff8a8a;font-size:13px;line-height:1.5;">No se pudieron cargar las series. Inténtalo nuevamente.</div>';
