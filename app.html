@@ -17019,8 +17019,8 @@ ${_audioTracksSectionHtml('new', idx, [])}
           }
         };
         xhr.onerror = () => reject(new Error('Error de red al conectar con Cloudinary'));
-        xhr.ontimeout = () => reject(new Error('La subida tardó demasiado (120 s). Inténtalo de nuevo.'));
-        xhr.timeout = 120000;
+        xhr.ontimeout = () => reject(new Error('La subida tardó demasiado. Inténtalo de nuevo.'));
+        xhr.timeout = 30 * 60 * 1000;
         xhr.open('POST', `https://api.cloudinary.com/v1_1/${CLOUDINARY_CLOUD_NAME}/auto/upload`);
         xhr.send(formData);
       });
@@ -17028,11 +17028,19 @@ ${_audioTracksSectionHtml('new', idx, [])}
 
     async function _presignPost(aws, user, payload) {
       const idToken = await user.getIdToken();
-      const resp = await fetch(aws.presignEndpoint, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + idToken },
-        body: JSON.stringify(payload)
-      });
+      const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+      const timer = ctrl ? setTimeout(() => ctrl.abort(), 30000) : null;
+      let resp;
+      try {
+        resp = await fetch(aws.presignEndpoint, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + idToken },
+          body: JSON.stringify(payload),
+          signal: ctrl ? ctrl.signal : undefined
+        });
+      } catch (e) {
+        throw new Error('AWS no respondió al preparar la subida. Reintentando…');
+      } finally { if (timer) clearTimeout(timer); }
       const data = await resp.json().catch(() => ({}));
       if (!resp.ok) throw new Error(data.error || `No se pudo preparar la subida a AWS (${resp.status})`);
       return data;
@@ -17041,27 +17049,42 @@ ${_audioTracksSectionHtml('new', idx, [])}
     function _putPartToS3(url, blob, onPartProgress) {
       return new Promise((resolve, reject) => {
         const xhr = new XMLHttpRequest();
+        let lastLoaded = 0;
+        let lastAdvanceAt = Date.now();
+        let settled = false;
+        const done = fn => value => { if (!settled) { settled = true; clearInterval(watchdog); fn(value); } };
+        // Si la parte deja de avanzar, se corta y el trabajador la
+        // reintenta: antes se quedaba a la mitad hasta 30 minutos.
+        const watchdog = setInterval(() => {
+          if (Date.now() - lastAdvanceAt > 45000) {
+            try { xhr.abort(); } catch (e) {}
+            done(reject)(new Error('Una parte se quedó sin avance y se reintenta.'));
+          }
+        }, 5000);
         xhr.upload.onprogress = e => {
-          if (e.lengthComputable && onPartProgress) onPartProgress(e.loaded);
+          if (e.lengthComputable) {
+            if (e.loaded > lastLoaded) { lastLoaded = e.loaded; lastAdvanceAt = Date.now(); }
+            if (onPartProgress) onPartProgress(e.loaded);
+          }
         };
         xhr.onload = () => {
           if (xhr.status >= 200 && xhr.status < 300) {
             const etag = xhr.getResponseHeader('ETag');
-            if (etag) resolve(etag);
-            else reject(new Error('S3 no devolvió el identificador de la parte'));
+            if (etag) done(resolve)(etag);
+            else done(reject)(new Error('S3 no devolvió el identificador de la parte'));
           } else {
-            reject(new Error(`Error al subir una parte a S3 (${xhr.status})`));
+            done(reject)(new Error(`Error al subir una parte a S3 (${xhr.status})`));
           }
         };
-        xhr.onerror = () => reject(new Error('Error de red al conectar con S3'));
-        xhr.ontimeout = () => reject(new Error('Una parte tardó demasiado. Inténtalo de nuevo.'));
+        xhr.onerror = () => done(reject)(new Error('Error de red al conectar con S3'));
+        xhr.ontimeout = () => done(reject)(new Error('Una parte tardó demasiado. Inténtalo de nuevo.'));
         xhr.timeout = 30 * 60 * 1000;
         xhr.open('PUT', url);
         xhr.send(blob);
       });
     }
 
-    async function _uploadToAwsMultipart(aws, user, file, onProgress, session) {
+    async function _uploadToAwsMultipart(aws, user, file, onProgress, session, kind) {
       if (!file || !(file.size > 0)) throw new Error('El archivo está vacío.');
       let uploadId = session && session.uploadId;
       let key = session && session.key;
@@ -17072,9 +17095,10 @@ ${_audioTracksSectionHtml('new', idx, [])}
         const created = await _presignPost(aws, user, {
           action: 'createMultipart',
           fileName: file.name || 'media',
-          contentType: _videoContentType(file) || 'video/mp4',
+          contentType: kind === 'audio' ? (_audioContentType(file) || 'audio/mpeg')
+            : (_videoContentType(file) || 'video/mp4'),
           size: file.size || 0,
-          kind: 'video'
+          kind: kind || 'video'
         });
         uploadId = created.uploadId;
         key = created.key;
@@ -17113,7 +17137,7 @@ ${_audioTracksSectionHtml('new', idx, [])}
           if (parts[i]) continue;
           const blob = file.slice(i * partSize, Math.min(file.size, (i + 1) * partSize));
           let lastErr = null;
-          for (let attempt = 0; attempt < 3; attempt++) {
+          for (let attempt = 0; attempt < 5; attempt++) {
             try {
               const signed = await _presignPost(aws, user, { action: 'signPart', key, uploadId, partNumber: i + 1 });
               const etag = await _putPartToS3(signed.uploadUrl, blob, loaded => {
@@ -17169,11 +17193,13 @@ ${_audioTracksSectionHtml('new', idx, [])}
       if (!user || typeof user.getIdToken !== 'function') {
         throw new Error('Inicia sesión como administrador para subir a AWS.');
       }
-      if (isVideo) {
-        return _uploadToAwsMultipart(aws, user, file, onProgress, session);
+      // Las pistas de audio grandes también por partes: en una sola
+      // pieza se quedaban a la mitad sin reintentar.
+      if (isVideo || (kind === 'audio' && file.size > 8 * 1024 * 1024)) {
+        return _uploadToAwsMultipart(aws, user, file, onProgress, session, kind);
       }
       let lastErr = null;
-      for (let attempt = 0; attempt < 2; attempt++) {
+      for (let attempt = 0; attempt < 3; attempt++) {
       const presign = await _presignPost(aws, user, {
         fileName: file.name || 'media',
         contentType: kind === 'audio' ? (_audioContentType(file) || file.type || 'audio/mpeg')
@@ -17192,15 +17218,26 @@ ${_audioTracksSectionHtml('new', idx, [])}
       try {
         return await new Promise((resolve, reject) => {
         const xhr = new XMLHttpRequest();
+        let lastLoaded = 0;
+        let lastAdvanceAt = Date.now();
+        let settled = false;
+        const done = fn => value => { if (!settled) { settled = true; clearInterval(watchdog); fn(value); } };
+        const watchdog = setInterval(() => {
+          if (Date.now() - lastAdvanceAt > 45000) {
+            try { xhr.abort(); } catch (e) {}
+            done(reject)(new Error('La subida se quedó sin avance y se reintenta.'));
+          }
+        }, 5000);
         xhr.upload.onprogress = e => {
+          if (e.lengthComputable && e.loaded > lastLoaded) { lastLoaded = e.loaded; lastAdvanceAt = Date.now(); }
           if (e.lengthComputable && e.total > 0 && onProgress) onProgress(_safeUploadPct(e.loaded / e.total * 100));
         };
         xhr.onload = () => {
-          if (xhr.status >= 200 && xhr.status < 300) resolve(presign.publicUrl);
-          else reject(new Error(`Error al subir a S3 (${xhr.status})`));
+          if (xhr.status >= 200 && xhr.status < 300) done(resolve)(presign.publicUrl);
+          else done(reject)(new Error(`Error al subir a S3 (${xhr.status})`));
         };
-        xhr.onerror = () => reject(new Error('Error de red al conectar con S3'));
-        xhr.ontimeout = () => reject(new Error('La subida a S3 tardó demasiado. Inténtalo de nuevo.'));
+        xhr.onerror = () => done(reject)(new Error('Error de red al conectar con S3'));
+        xhr.ontimeout = () => done(reject)(new Error('La subida a S3 tardó demasiado. Inténtalo de nuevo.'));
         xhr.timeout = 30 * 60 * 1000;
         if (presign.upload && presign.upload.url) {
           const formData = new FormData();
@@ -17221,7 +17258,7 @@ ${_audioTracksSectionHtml('new', idx, [])}
         });
       } catch (err) {
         lastErr = err;
-        if (attempt === 0) await new Promise(r => setTimeout(r, 1200));
+        if (attempt < 2) await new Promise(r => setTimeout(r, 1200 * (attempt + 1)));
       }
       }
       throw lastErr || new Error('Error al subir a S3');

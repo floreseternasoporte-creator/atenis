@@ -118,3 +118,10 @@ test('Reanudar sigue solo con la copia guardada y solo pide archivo si no está'
   assert.match(html, /picker\.accept = '\.mp4,\.mov,\.m4v,\.webm'/);
   assert.doesNotMatch(html, /picker\.accept = 'video\/\*'/);
 });
+
+test('las pistas de audio suben por partes con reintentos, no en una sola pieza', () => {
+  assert.match(html, /kind === 'audio' && file\.size > 8 \* 1024 \* 1024/);
+  assert.match(html, /_uploadToAwsMultipart\(aws, user, file, onProgress, session, kind\)/);
+  assert.match(html, /contentType: kind === 'audio' \? \(_audioContentType\(file\)/);
+  assert.match(html, /sin avance/i);
+});
