@@ -5640,7 +5640,7 @@
     }
 
   </style>
-  <link rel="stylesheet" href="uber-theme.css?v=99">
+  <link rel="stylesheet" href="uber-theme.css?v=100">
 </head>
 <body>
   <div id="google_translate_element" style="display: none;"></div>
@@ -14727,8 +14727,7 @@ ${_audioTracksSectionHtml('edit', i, ep.audioTracks)}
         { key: 'edit:' + _miniEditId + ':' + (_epObj ? _epObj.id : idx), seriesId: _miniEditId, episodeId: _epObj ? _epObj.id : '', node: _miniEditNode },
         { title: (_epTitleEl && _epTitleEl.value.trim()) || (_epObj && _epObj.title) || '', season: Math.max(1, parseInt(_epSeasonEl ? _epSeasonEl.value : '1', 10) || 1), releaseDate: (_epReleaseEl && _epReleaseEl.value) || '' });
       if (_epObj) _epObj.uploadSessionId = session.id;
-      _uploadFiles.set(session.id, file);
-      _idbPutFile(session.id, file);
+      _storeUploadFile(session, file);
       _markUploadActive(session.id, true);
 
       const _editSeriesAtStart = _miniEditId;
@@ -14745,7 +14744,7 @@ ${_audioTracksSectionHtml('edit', i, ep.audioTracks)}
         if (_epObj) { _epObj.videoUrl = url; _epObj.uploadError = false; _epObj.uploading = false; _epObj.uploadPaused = false; }
         await _applyUploadToCatalog(session, url);
         _removeUploadSession(session.id);
-        _idbDeleteFile(session.id);
+        _deleteStoredUploadFile(session);
         if (_miniEditId === _editSeriesAtStart) {
           if (label) label.textContent = '✓ ' + t('upload_done');
           if (area)  area.classList.add('ok');
@@ -16535,8 +16534,7 @@ ${_audioTracksSectionHtml('new', idx, [])}
         { key: 'create:' + idx, seriesId: miniUploadData.draftId, episodeId: _epRef ? _epRef.savedEpisodeId : '', node: 'catalog' },
         { title: (_epTitleEl && _epTitleEl.value.trim()) || '', season: Math.max(1, parseInt(_epSeasonEl ? _epSeasonEl.value : '1', 10) || 1), releaseDate: (_epReleaseEl && _epReleaseEl.value) || '' });
       if (_epRef) _epRef.uploadSessionId = session.id;
-      _uploadFiles.set(session.id, file);
-      _idbPutFile(session.id, file);
+      _storeUploadFile(session, file);
       _markUploadActive(session.id, true);
       _ensureCreateDraftSaved();
 
@@ -16552,7 +16550,7 @@ ${_audioTracksSectionHtml('new', idx, [])}
         if (ep) { ep.videoUrl = url; ep.uploadError = false; ep.uploading = false; ep.uploadPaused = false; }
         await _applyUploadToCatalog(session, url);
         _removeUploadSession(session.id);
-        _idbDeleteFile(session.id);
+        _deleteStoredUploadFile(session);
         const probe = document.createElement('video');
         probe.preload = 'metadata';
         probe.onloadedmetadata = () => updateManualSubtitleDurations(idx, probe.duration);
@@ -16708,7 +16706,7 @@ ${_audioTracksSectionHtml('new', idx, [])}
       const dupes = all.filter(x => x !== existing && target.seriesId && target.episodeId
         && x.seriesId === target.seriesId && x.episodeId === target.episodeId
         && !_activeUploadSessions.has(x.id));
-      dupes.forEach(x => { _removeUploadSession(x.id); _idbDeleteFile(x.id); });
+      dupes.forEach(x => { _removeUploadSession(x.id); _deleteStoredUploadFile(x); });
       if (existing) {
         existing.fingerprint = fp;
         existing.fileName = file.name || existing.fileName;
@@ -16776,6 +16774,69 @@ ${_audioTracksSectionHtml('new', idx, [])}
         db.close();
       } catch (e) {}
     }
+    // Copia guardada del archivo para reanudar sin volver a elegirlo.
+    // Safari a veces no guarda el File en IndexedDB (o lo devuelve
+    // vacío): se valida el tamaño y se respalda en OPFS, el
+    // almacenamiento privado del navegador.
+    function _opfsName(session) {
+      const ext = String(session.fileName || '').split('.').pop().toLowerCase();
+      return session.id + (/^(mp4|mov|m4v|webm)$/.test(ext) ? '.' + ext : '.mp4');
+    }
+    async function _opfsPutFile(session, file) {
+      try {
+        if (!navigator.storage || !navigator.storage.getDirectory) return false;
+        if (navigator.storage.estimate) {
+          const est = await navigator.storage.estimate();
+          if (est && est.quota && est.usage != null && (est.quota - est.usage) < file.size) return false;
+        }
+        const root = await navigator.storage.getDirectory();
+        const handle = await root.getFileHandle(_opfsName(session), { create: true });
+        if (!handle.createWritable) return false;
+        const writable = await handle.createWritable();
+        if (file.stream) await file.stream().pipeTo(writable);
+        else { await writable.write(file); await writable.close(); }
+        return true;
+      } catch (e) { return false; }
+    }
+    async function _opfsGetFile(session) {
+      try {
+        if (!navigator.storage || !navigator.storage.getDirectory) return null;
+        const root = await navigator.storage.getDirectory();
+        const handle = await root.getFileHandle(_opfsName(session));
+        const file = await handle.getFile();
+        return file && file.size === Number(session.size) ? file : null;
+      } catch (e) { return null; }
+    }
+    async function _deleteStoredUploadFile(sessionOrId) {
+      const id = typeof sessionOrId === 'string' ? sessionOrId : sessionOrId.id;
+      _idbDeleteFile(id);
+      try {
+        if (navigator.storage && navigator.storage.getDirectory) {
+          const root = await navigator.storage.getDirectory();
+          const names = typeof sessionOrId === 'string'
+            ? [id + '.mp4', id + '.mov', id + '.m4v', id + '.webm']
+            : [_opfsName(sessionOrId)];
+          for (const name of names) { try { await root.removeEntry(name); } catch (e) {} }
+        }
+      } catch (e) {}
+    }
+    async function _storeUploadFile(session, file) {
+      _uploadFiles.set(session.id, file);
+      const inIdb = await _idbPutFile(session.id, file);
+      const check = inIdb ? await _idbGetFile(session.id) : null;
+      if (check && check.size === file.size) { session.fileStored = true; _upsertUploadSession(session); return true; }
+      const inOpfs = await _opfsPutFile(session, file);
+      session.fileStored = !!inOpfs;
+      _upsertUploadSession(session);
+      return !!inOpfs;
+    }
+    async function _getStoredUploadFile(session) {
+      const mem = _uploadFiles.get(session.id);
+      if (mem && _sameUploadFile(mem, session)) return mem;
+      const fromIdb = await _idbGetFile(session.id);
+      if (fromIdb && fromIdb.size === Number(session.size)) return fromIdb;
+      return _opfsGetFile(session);
+    }
     function _rebuildSeasonsFromEpisodes(episodes) {
       const map = {};
       (episodes || []).forEach((ep, flatIdx) => {
@@ -16836,7 +16897,7 @@ ${_audioTracksSectionHtml('new', idx, [])}
         if (applied === false) throw new Error('El borrador de esta subida ya no existe.');
         _removeUploadSession(session.id);
         _uploadFiles.delete(session.id);
-        _idbDeleteFile(session.id);
+        _deleteStoredUploadFile(session);
         showSettingsMessage('Subida lista: ' + (session.fileName || 'video'));
         if (typeof loadAdminSeries === 'function') loadAdminSeries();
       } catch (err) {
@@ -16859,21 +16920,21 @@ ${_audioTracksSectionHtml('new', idx, [])}
       if (!isSeriesAdmin()) return;
       // Primero una sola sesión por ficha: las duplicadas competían.
       const deduped = _dedupeUploadSessions(_loadUploadSessions(), [..._activeUploadSessions]);
-      deduped.drop.forEach(x => { _idbDeleteFile(x.id); _uploadFiles.delete(x.id); });
+      deduped.drop.forEach(x => { _deleteStoredUploadFile(x); _uploadFiles.delete(x.id); });
       if (deduped.drop.length) _saveUploadSessions(deduped.keep);
       const now = Date.now();
       // Todas en paralelo: ninguna espera a que termine la otra.
       await Promise.all(deduped.keep.map(async session => {
         if (session.seriesId && Object.keys(seriesDatabase).length && !seriesDatabase[session.seriesId]) {
           _removeUploadSession(session.id);
-          _idbDeleteFile(session.id);
+          _deleteStoredUploadFile(session);
           return;
         }
         if (_activeUploadSessions.has(session.id)) return;
         // Sin bloqueo permanente: si falló, se vuelve a intentar.
         if (now - (_resumeLastAttempt.get(session.id) || 0) < 15000) return;
         _resumeLastAttempt.set(session.id, now);
-        const file = _uploadFiles.get(session.id) || await _idbGetFile(session.id);
+        const file = await _getStoredUploadFile(session);
         if (file && _sameUploadFile(file, session)) {
           _runUploadSession(session, file);
         } else if (session.status !== 'needs-file') {
@@ -16897,8 +16958,26 @@ ${_audioTracksSectionHtml('new', idx, [])}
       session.type = file.type || session.type;
       session.retryCount = 0;
       _resumeLastAttempt.delete(session.id);
-      _idbPutFile(session.id, file);
+      _storeUploadFile(session, file);
       _runUploadSession(session, file);
+    }
+    async function _resumeUpload(sessionId) {
+      const session = _loadUploadSessions().find(x => x.id === sessionId);
+      if (!session || _activeUploadSessions.has(session.id)) return;
+      session.retryCount = 0;
+      _resumeLastAttempt.delete(session.id);
+      const stored = await _getStoredUploadFile(session);
+      if (stored) { _runUploadSession(session, stored); return; }
+      // El teléfono no guardó la copia: elegir el mismo video una vez.
+      // Extensiones, no video/*, para ir directo a Archivos sin el
+      // menú Photo Library / Take Video del iPhone.
+      const picker = document.createElement('input');
+      picker.type = 'file';
+      picker.accept = '.mp4,.mov,.m4v,.webm';
+      picker.style.display = 'none';
+      picker.addEventListener('change', () => { _resumeUploadWithFile(session.id, picker.files[0]); picker.remove(); });
+      document.body.appendChild(picker);
+      picker.click();
     }
     // Al volver a la app o recuperar conexión, seguir subiendo solo.
     if (typeof document !== 'undefined' && !window._atenisUploadResumeBound) {
@@ -19144,16 +19223,14 @@ ${_audioTracksSectionHtml('new', idx, [])}
           resume.className = 'admin-edit-btn is-resume';
           resume.type = 'button';
           resume.textContent = 'Reanudar';
-          resume.addEventListener('click', () => {
-            const picker = document.createElement('input');
-            picker.type = 'file';
-            picker.accept = 'video/*';
-            picker.style.display = 'none';
-            picker.addEventListener('change', () => { _resumeUploadWithFile(pausedSession.id, picker.files[0]); picker.remove(); });
-            document.body.appendChild(picker);
-            picker.click();
-          });
+          resume.addEventListener('click', () => _resumeUpload(pausedSession.id));
           actions.appendChild(resume);
+          const hint = document.createElement('div');
+          hint.className = 'admin-upload-hint';
+          hint.textContent = pausedSession.error
+            ? 'Se pausó: ' + pausedSession.error
+            : 'Sigue desde el ' + _safeUploadPct(pausedSession.progress) + '% sin empezar de cero.';
+          info.appendChild(hint);
         }
         container.appendChild(row);
       });

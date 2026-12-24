@@ -111,3 +111,10 @@ test('sesiones duplicadas de la misma ficha se quedan en una sola', () => {
   const r2 = ctx._dedupeUploadSessions([active, paused], []);
   assert.deepEqual(r2.keep.map(x => x.id), ['b']); // sin activa manda la que más partes tiene
 });
+
+test('Reanudar sigue solo con la copia guardada y solo pide archivo si no está', () => {
+  assert.match(html, /async function _resumeUpload\(sessionId\)/);
+  assert.match(html, /_getStoredUploadFile\(session\)/);
+  assert.match(html, /picker\.accept = '\.mp4,\.mov,\.m4v,\.webm'/);
+  assert.doesNotMatch(html, /picker\.accept = 'video\/\*'/);
+});

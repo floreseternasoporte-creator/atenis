@@ -4574,3 +4574,4 @@ body.detail-open .skiptranslate, body.detail-open .goog-te-banner-frame { displa
   .admin-edit-btn { padding: 8px 10px !important; font-size: 12px !important; }
   .admin-chip { padding: 7px 11px !important; font-size: 12px !important; }
 }
+.admin-upload-hint { font-size: 11px !important; color: #98A2B3 !important; margin-top: 6px !important; line-height: 1.35 !important; overflow-wrap: anywhere !important; }
