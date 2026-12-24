@@ -5640,7 +5640,7 @@
     }
 
   </style>
-  <link rel="stylesheet" href="uber-theme.css?v=98">
+  <link rel="stylesheet" href="uber-theme.css?v=99">
 </head>
 <body>
   <div id="google_translate_element" style="display: none;"></div>
@@ -19027,7 +19027,12 @@ ${_audioTracksSectionHtml('new', idx, [])}
         edit.type = 'button';
         edit.innerHTML = '<i class="fas fa-pen"></i> Editar';
         edit.addEventListener('click', () => openSeriesEdit(series.id));
-        row.append(poster, info, edit);
+        // Acciones en columna: Editar y Reanudar uno debajo del otro,
+        // sin apretar título, meta ni etiquetas fuera de la tarjeta.
+        const actions = document.createElement('div');
+        actions.className = 'admin-row-actions';
+        actions.appendChild(edit);
+        row.append(poster, info, actions);
 
         const pausedSession = uploadSessions.find(x => !_activeUploadSessions.has(x.id));
         if (pausedSession) {
@@ -19044,7 +19049,7 @@ ${_audioTracksSectionHtml('new', idx, [])}
             document.body.appendChild(picker);
             picker.click();
           });
-          row.appendChild(resume);
+          actions.appendChild(resume);
         }
         container.appendChild(row);
       });

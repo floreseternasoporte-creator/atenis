@@ -81,3 +81,14 @@ test('catálogo admin: buscar sin acentos y filtrar incompletas', () => {
   assert.ok(ctx._adminSeriesMissing(mako).includes('Sin logo'));
   assert.ok(ctx._adminSeriesMissing(mako).includes('Sin video'));
 });
+
+test('Administrar Series no se sale de la pantalla', () => {
+  const css = readFileSync(join(__dirname, '..', 'uber-theme.css'), 'utf8');
+  // Margen lateral propio: nada pegado ni cortado en el borde derecho.
+  assert.match(css, /#settingsSubSeries \.settings-sub-body \{[^}]*padding: 14px 16px/);
+  // Los filtros se acomodan en filas, ninguno queda cortado.
+  assert.match(css, /\.admin-filter-row \{[^}]*flex-wrap: wrap/);
+  // Editar/Reanudar van en columna, sin apretar la información.
+  assert.match(css, /\.admin-row-actions \{[^}]*flex-direction: column/);
+  assert.match(html, /actions\.className = 'admin-row-actions'/);
+});

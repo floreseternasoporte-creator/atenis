@@ -4545,3 +4545,32 @@ body.detail-open .skiptranslate, body.detail-open .goog-te-banner-frame { displa
 .detail-badges-row { justify-content: center !important; }
 .detail-top-badge { background: #1D6FF2 !important; }
 .card-top10-chip { background: #1D6FF2 !important; }
+
+/* R148: Administrar Series dentro de la pantalla, sin cortes.
+   El cuerpo de las subpáginas perdió su margen lateral y esta pantalla
+   quedó pegada a los bordes: filtros cortados, tarjetas y botón Nueva
+   tocando el borde derecho, y Editar+Reanudar apretando la ficha. */
+#settingsSubSeries { overflow-x: clip !important; }
+#settingsSubSeries .settings-sub-body {
+  width: 100% !important; max-width: 100% !important; box-sizing: border-box !important;
+  padding: 14px 16px calc(118px + env(safe-area-inset-bottom, 0px)) !important;
+}
+#settingsSubSeries .settings-sub-group { border-bottom: 0 !important; min-width: 0 !important; max-width: 100% !important; }
+.admin-series-head { padding: 2px 0 12px !important; }
+.admin-series-head > div { flex: 1 1 auto !important; min-width: 0 !important; }
+.admin-new-btn { flex: 0 0 auto !important; }
+.admin-search { margin: 0 0 10px !important; box-sizing: border-box !important; max-width: 100% !important; }
+.admin-filter-row {
+  flex-wrap: wrap !important; overflow-x: visible !important;
+  padding: 2px 0 12px !important; max-width: 100% !important; box-sizing: border-box !important;
+}
+.admin-series-list, .admin-series-row { width: 100% !important; max-width: 100% !important; box-sizing: border-box !important; min-width: 0 !important; }
+.admin-series-row { align-items: flex-start !important; }
+.admin-series-meta { overflow-wrap: anywhere !important; }
+.admin-row-actions { display: flex !important; flex-direction: column !important; gap: 8px !important; flex: 0 0 auto !important; }
+.admin-row-actions .admin-edit-btn { width: 100% !important; white-space: nowrap !important; }
+@media (max-width: 380px) {
+  .admin-series-poster { width: 42px !important; height: 60px !important; }
+  .admin-edit-btn { padding: 8px 10px !important; font-size: 12px !important; }
+  .admin-chip { padding: 7px 11px !important; font-size: 12px !important; }
+}
