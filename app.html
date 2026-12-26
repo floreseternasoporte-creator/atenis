@@ -1853,7 +1853,7 @@
       border: 1px solid #D5D9D9;
       border-radius: 999px;
       display: grid;
-      grid-template-columns: repeat(4, 1fr);
+      grid-template-columns: repeat(5, 1fr);
       align-items: stretch;
       padding: 8px 6px;
       z-index: 3000;
@@ -1904,6 +1904,41 @@
     .bottom-nav button:active {
       transform: scale(0.94);
     }
+    body.shorts-open .bottom-nav { background: rgba(12,12,14,.92); border-color: rgba(255,255,255,.14); box-shadow: 0 10px 30px rgba(0,0,0,.45); }
+    body.shorts-open .bottom-nav button { color: rgba(255,255,255,.62); border-radius: 999px; }
+    body.shorts-open .bottom-nav button.active { color: #fff; background: rgba(255,255,255,.14); }
+
+    /* Shorts: escenas verticales a pantalla completa, como Netflix */
+    .shorts-section { position: fixed; inset: 0; z-index: 2500; background: #000; display: none; }
+    .shorts-section.active { display: block; }
+    .shorts-feed { height: 100dvh; overflow-y: auto; scroll-snap-type: y mandatory; scrollbar-width: none; }
+    .shorts-feed::-webkit-scrollbar { display: none; }
+    .short-slide { position: relative; height: 100dvh; scroll-snap-align: start; scroll-snap-stop: always; overflow: hidden; background: #000; }
+    .short-video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+    .short-shade { position: absolute; inset: 0; pointer-events: none; background: linear-gradient(to bottom, rgba(0,0,0,.42) 0%, transparent 22%, transparent 52%, rgba(0,0,0,.88) 100%); }
+    .short-rating { position: absolute; top: calc(14px + env(safe-area-inset-top)); right: 16px; z-index: 3; background: rgba(0,0,0,.55); color: #fff; font-size: 12px; font-weight: 700; padding: 4px 8px; border-radius: 5px; }
+    .short-actions { position: absolute; right: 16px; bottom: calc(238px + env(safe-area-inset-bottom)); z-index: 3; display: flex; flex-direction: column; gap: 18px; }
+    .short-action { width: 56px; height: 56px; border-radius: 50%; border: none; background: rgba(40,36,36,.62); color: #fff; display: flex; align-items: center; justify-content: center; cursor: pointer; backdrop-filter: blur(6px); -webkit-tap-highlight-color: transparent; }
+    .short-action svg { width: 27px; height: 27px; }
+    .short-action:active { transform: scale(.93); }
+    .short-action.in-list { background: #1D6FF2; }
+    .short-info { position: absolute; left: 16px; right: 108px; bottom: calc(118px + env(safe-area-inset-bottom)); z-index: 3; color: #fff; }
+    .short-title { font-size: 25px; font-weight: 800; line-height: 1.15; margin: 0 0 8px; text-shadow: 0 2px 12px rgba(0,0,0,.65); }
+    .short-meta { font-size: 13px; font-weight: 600; color: rgba(255,255,255,.92); margin-bottom: 8px; }
+    .short-desc { font-size: 14px; line-height: 1.4; color: rgba(255,255,255,.92); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+    .short-progress { position: absolute; left: 16px; right: 108px; bottom: calc(102px + env(safe-area-inset-bottom)); z-index: 3; display: flex; align-items: center; gap: 10px; color: rgba(255,255,255,.85); font-size: 12px; font-weight: 600; }
+    .short-progress-track { flex: 1; height: 3px; border-radius: 99px; background: rgba(255,255,255,.32); overflow: hidden; }
+    .short-progress-fill { height: 100%; width: 0%; background: #fff; border-radius: 99px; }
+    .short-poster-wrap { position: absolute; right: 16px; bottom: calc(104px + env(safe-area-inset-bottom)); z-index: 3; width: 76px; display: flex; flex-direction: column; align-items: center; gap: 4px; background: none; border: none; padding: 0; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+    .short-poster { width: 72px; height: 72px; border-radius: 50%; object-fit: cover; border: 2px solid rgba(255,255,255,.85); box-shadow: 0 8px 22px rgba(0,0,0,.45); background: #111; }
+    .short-logo { max-width: 76px; max-height: 30px; object-fit: contain; filter: drop-shadow(0 2px 8px rgba(0,0,0,.8)); }
+    .short-play-state { position: absolute; inset: 0; z-index: 2; display: flex; align-items: center; justify-content: center; pointer-events: none; opacity: 0; transition: opacity .18s; }
+    .short-play-state.show { opacity: 1; }
+    .short-play-state span { width: 76px; height: 76px; border-radius: 50%; background: rgba(0,0,0,.5); display: flex; align-items: center; justify-content: center; color: #fff; }
+    .short-play-state svg { width: 34px; height: 34px; }
+    .shorts-empty { height: 100dvh; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; color: #fff; text-align: center; padding: 32px; box-sizing: border-box; }
+    .shorts-empty h3 { margin: 0; font-size: 22px; }
+    .shorts-empty p { margin: 0; color: rgba(255,255,255,.72); font-size: 14px; }
 
 
 
@@ -7375,11 +7410,20 @@
     </div>
   </div>
 
-  <!-- Navegación inferior — 4 ítems -->
+  <!-- Shorts: escenas verticales de lo disponible en Atenis -->
+  <section id="shortsSection" class="shorts-section" aria-hidden="true" aria-label="Shorts">
+    <div class="shorts-feed" id="shortsFeed"></div>
+  </section>
+
+  <!-- Navegación inferior — 5 ítems -->
   <nav class="bottom-nav">
     <button id="navHome" class="active" aria-label="Inicio">
       <svg class="nav-ic" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M11.47 3.841a.75.75 0 0 1 1.06 0l8.69 8.69a.75.75 0 1 0 1.06-1.061l-8.689-8.69a2.25 2.25 0 0 0-3.182 0l-8.69 8.69a.75.75 0 0 0 1.061 1.06l8.69-8.69Z"/><path d="M12 5.432l8.159 8.159c.03.03.06.058.091.086v6.198c0 1.035-.84 1.875-1.875 1.875H15a.75.75 0 0 1-.75-.75v-4.5a.75.75 0 0 0-.75-.75h-3a.75.75 0 0 0-.75.75V20.25a.75.75 0 0 1-.75.75H5.625a1.875 1.875 0 0 1-1.875-1.875v-6.198a2.29 2.29 0 0 0 .091-.086L12 5.43Z"/></svg>
       <span>Inicio</span>
+    </button>
+    <button id="navShorts" aria-label="Shorts">
+      <svg class="nav-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" aria-hidden="true"><rect x="7" y="3" width="13" height="18" rx="3"/><path d="M4 7v11a3 3 0 0 0 3 3" stroke-linecap="round"/><path d="m12.2 9.2 4.3 2.8-4.3 2.8Z" fill="currentColor" stroke="none"/></svg>
+      <span>Shorts</span>
     </button>
     <button id="navSearch" aria-label="Buscar">
       <svg class="nav-ic" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M11 4.5a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13Zm0 2.5a4 4 0 1 0 0 8 4 4 0 0 0 0-8Z" clip-rule="evenodd"/><path d="m15.8 15.8 4.7 4.7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>
@@ -7890,6 +7934,8 @@
 
           if (buttonId === 'navHome') {
             showHomeSection();
+          } else if (buttonId === 'navShorts') {
+            showShortsSection();
           } else if (buttonId === 'navSearch') {
             showSearchSection();
           } else if (buttonId === 'navMyList') {
@@ -8051,6 +8097,181 @@
       try { document.documentElement.scrollTop = 0; document.body.scrollTop = 0; document.getElementById('homeSection').scrollTop = 0; } catch (e) {}
     }
 
+    // ── Shorts ───────────────────────────────────────────────────────
+    // Escenas reales de lo disponible: cada clip reproduce un tramo
+    // del video del título, recortado a vertical (cover), en bucle.
+    let _shortsObserver = null;
+    let _shortsMuted = true;
+    const _SHORT_SECONDS = 30;
+    function _shortsClips() {
+      const titles = Object.values(seriesDatabase || {})
+        .filter(x => x && x.id && _isCatalogVisible(x) && _isAllowedByParental(x) &&
+          !x.isLocked && isMovieAvailable(x))
+        .sort((a, b) => _homeScore(b) - _homeScore(a));
+      const clips = [];
+      titles.forEach(series => {
+        const eps = (series.episodes || []).filter(ep => ep && ep.videoUrl && isEpisodeAvailable(ep));
+        if (_seriesType(series) === 'tv') {
+          eps.slice(0, 4).forEach((ep, i) => clips.push({ series, ep, frac: [0.16, 0.42, 0.68, 0.3][i % 4] }));
+        } else if (eps.length) {
+          [0.14, 0.42, 0.7].forEach(frac => clips.push({ series, ep: eps[0], frac }));
+        }
+      });
+      // Orden del día: mezcla estable para que no salgan seguidos
+      // tres clips del mismo título.
+      const day = Math.floor(Date.now() / 86400000);
+      const byTitle = new Map();
+      clips.forEach(c => {
+        if (!byTitle.has(c.series.id)) byTitle.set(c.series.id, []);
+        byTitle.get(c.series.id).push(c);
+      });
+      const queues = [...byTitle.values()];
+      const out = [];
+      let round = 0;
+      while (out.length < Math.min(36, clips.length)) {
+        let added = false;
+        queues.forEach((q, i) => {
+          const c = q[(round + day + i) % q.length];
+          if (c && !out.includes(c)) { out.push(c); added = true; }
+        });
+        if (!added) break;
+        round++;
+      }
+      return out.slice(0, 36);
+    }
+    function _shortStart(video, frac) {
+      const d = video.duration;
+      if (!Number.isFinite(d) || d <= _SHORT_SECONDS + 5) return 0;
+      return Math.min(d - _SHORT_SECONDS - 1, Math.max(20, d * frac));
+    }
+    function _stopShorts() {
+      if (_shortsObserver) { _shortsObserver.disconnect(); _shortsObserver = null; }
+      document.querySelectorAll('#shortsFeed video').forEach(v => { try { v.pause(); } catch (e) {} });
+    }
+    function showShortsSection() {
+      hideAllSections();
+      showBottomNav();
+      setTopBarMode(true);
+      document.body.classList.add('shorts-open');
+      document.querySelectorAll('.bottom-nav button').forEach(b => b.classList.remove('active'));
+      document.getElementById('navShorts')?.classList.add('active');
+      const section = document.getElementById('shortsSection');
+      section.classList.add('active');
+      section.setAttribute('aria-hidden', 'false');
+      try { _setThemeColor('#000000'); } catch (e) {}
+      renderShorts();
+    }
+    function renderShorts() {
+      const feed = document.getElementById('shortsFeed');
+      if (!feed) return;
+      _stopShorts();
+      const clips = _shortsClips();
+      if (!clips.length) {
+        feed.innerHTML = '<div class="shorts-empty"><h3>Todavía no hay Shorts</h3><p>Cuando haya películas o series disponibles, sus escenas saldrán aquí.</p></div>';
+        return;
+      }
+      const soundSvg = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H3v6h3l5 4Z" fill="currentColor" stroke="none"/><path class="short-sound-waves" d="M15.5 8.5a5 5 0 0 1 0 7M18.4 5.6a9 9 0 0 1 0 12.8"/></svg>';
+      const shareSvg = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 3 10.5 13.5M21 3l-6.8 18-3.7-7.5L3 9.8Z"/></svg>';
+      feed.innerHTML = clips.map(({ series, ep, frac }, i) => {
+        const title = _seriesTitleWithPart(series);
+        const poster = safePosterUrl(_seriesPoster(series));
+        const logo = normalizeMediaUrl(series.logo || '');
+        const inList = isInMyList(series.id);
+        return `<article class="short-slide" data-short-idx="${i}">
+          <video class="short-video" playsinline webkit-playsinline muted loop preload="none"
+                 poster="${escapeAttr(safePosterUrl(_seriesPoster(series, true)))}"
+                 data-src="${escapeAttr(ep.videoUrl)}" data-frac="${frac}"></video>
+          <div class="short-shade"></div>
+          ${_seriesRating(series) ? `<div class="short-rating">${escapeHtml(_seriesRating(series))}</div>` : ''}
+          <div class="short-play-state"><span><svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7Z"/></svg></span></div>
+          <div class="short-actions">
+            <button type="button" class="short-action short-sound" aria-label="Sonido">${soundSvg}</button>
+            <button type="button" class="short-action short-list ${inList ? 'in-list' : ''}" data-series-id="${escapeAttr(series.id)}" aria-label="Mi Lista"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">${inList ? '<path d="m5 13 4 4L19 7"/>' : '<path d="M12 5v14M5 12h14"/>'}</svg></button>
+            <button type="button" class="short-action short-share" data-series-id="${escapeAttr(series.id)}" aria-label="Compartir">${shareSvg}</button>
+          </div>
+          <div class="short-info">
+            <h3 class="short-title">${escapeHtml(title)}</h3>
+            <div class="short-meta">${escapeHtml([_seriesGenres(series).join(' · '), _seriesYear(series)].filter(Boolean).join(' · '))}</div>
+            <div class="short-desc">${escapeHtml(_seriesDescription(series))}</div>
+          </div>
+          <div class="short-progress"><div class="short-progress-track"><div class="short-progress-fill"></div></div><span class="short-remaining">0:${_SHORT_SECONDS}</span></div>
+          <button type="button" class="short-poster-wrap" data-series-id="${escapeAttr(series.id)}" aria-label="Ver ${escapeAttr(title)}">
+            ${poster ? `<img class="short-poster" src="${escapeAttr(poster)}" alt="" loading="lazy" onerror="handlePosterError(this)">` : ''}
+            ${logo ? `<img class="short-logo" src="${escapeAttr(logo)}" alt="" loading="lazy" onerror="this.remove()">` : ''}
+          </button>
+        </article>`;
+      }).join('');
+      feed.scrollTop = 0;
+      feed.querySelectorAll('.short-slide').forEach(slide => {
+        const video = slide.querySelector('video');
+        const fill = slide.querySelector('.short-progress-fill');
+        const remaining = slide.querySelector('.short-remaining');
+        const state = slide.querySelector('.short-play-state');
+        video.addEventListener('loadedmetadata', () => {
+          video.currentTime = _shortStart(video, parseFloat(video.dataset.frac) || 0.2);
+        });
+        video.addEventListener('timeupdate', () => {
+          const start = _shortStart(video, parseFloat(video.dataset.frac) || 0.2);
+          const elapsed = video.currentTime - start;
+          if (elapsed >= _SHORT_SECONDS) { video.currentTime = start; return; }
+          if (fill) fill.style.width = Math.max(0, Math.min(100, elapsed / _SHORT_SECONDS * 100)) + '%';
+          if (remaining) remaining.textContent = '0:' + String(Math.max(0, Math.ceil(_SHORT_SECONDS - elapsed))).padStart(2, '0');
+        });
+        video.addEventListener('click', () => {
+          if (video.paused) { video.play().catch(() => {}); state.classList.remove('show'); }
+          else { video.pause(); state.classList.add('show'); }
+        });
+        slide.querySelector('.short-sound').onclick = () => {
+          _shortsMuted = !_shortsMuted;
+          feed.querySelectorAll('video').forEach(v => { v.muted = _shortsMuted; });
+          feed.querySelectorAll('.short-sound-waves').forEach(w => { w.style.opacity = _shortsMuted ? '0.25' : '1'; });
+          if (!_shortsMuted) video.play().catch(() => {});
+        };
+        slide.querySelector('.short-list').onclick = (e) => {
+          const btn = e.currentTarget;
+          const series = seriesDatabase[btn.dataset.seriesId];
+          if (!series) return;
+          if (isInMyList(series.id)) removeFromMyList(series.id);
+          else { addSeriesToMyList(series.id, series); refreshMyListViews(); }
+          const nowIn = isInMyList(series.id);
+          feed.querySelectorAll(`.short-list[data-series-id="${CSS.escape(series.id)}"]`).forEach(b => {
+            b.classList.toggle('in-list', nowIn);
+            b.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">${nowIn ? '<path d="m5 13 4 4L19 7"/>' : '<path d="M12 5v14M5 12h14"/>'}</svg>`;
+          });
+        };
+        slide.querySelector('.short-share').onclick = (e) => {
+          const series = seriesDatabase[e.currentTarget.dataset.seriesId];
+          if (!series) return;
+          const url = getSeriesShareUrl(series.id);
+          const title = _seriesTitleWithPart(series, 'Atenis');
+          if (navigator.share) navigator.share({ title, text: title, url }).catch(() => {});
+          else if (navigator.clipboard) navigator.clipboard.writeText(url).then(() => showMiniToast('Enlace copiado')).catch(() => {});
+        };
+        slide.querySelector('.short-poster-wrap').onclick = (e) => {
+          _stopShorts();
+          showSeriesDetail(e.currentTarget.dataset.seriesId);
+        };
+      });
+      _shortsObserver = new IntersectionObserver(entries => {
+        entries.forEach(entry => {
+          const video = entry.target.querySelector('video');
+          if (!video) return;
+          if (entry.isIntersecting && entry.intersectionRatio >= 0.6) {
+            if (!video.src) video.src = video.dataset.src;
+            video.muted = _shortsMuted;
+            video.play().catch(() => { video.muted = true; _shortsMuted = true; video.play().catch(() => {}); });
+          } else {
+            video.pause();
+            if (entry.intersectionRatio === 0 && video.src) {
+              const start = _shortStart(video, parseFloat(video.dataset.frac) || 0.2);
+              try { video.currentTime = start; } catch (e) {}
+            }
+          }
+        });
+      }, { root: feed, threshold: [0, 0.6] });
+      feed.querySelectorAll('.short-slide').forEach(slide => _shortsObserver.observe(slide));
+    }
+
     // Mostrar sección de búsqueda
     function goBrowseType(type) {
       showSearchSection();
@@ -8104,6 +8325,13 @@
       if (_newsSec) _newsSec.classList.remove('active');
       const myListSection = document.getElementById('myListSection');
       if (myListSection) myListSection.classList.remove('active');
+      const shortsSection = document.getElementById('shortsSection');
+      if (shortsSection && shortsSection.classList.contains('active')) {
+        shortsSection.classList.remove('active');
+        shortsSection.setAttribute('aria-hidden', 'true');
+        document.body.classList.remove('shorts-open');
+        _stopShorts();
+      }
       closeAllSettingsSubs();
     }
 
