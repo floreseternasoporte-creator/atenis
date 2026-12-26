@@ -6217,6 +6217,16 @@
           </div>
           <div class="setting-item">
             <div class="setting-info">
+              <div class="setting-name">Ahorro de datos</div>
+              <div class="setting-description">Menos precarga en Shorts y calidad menor cuando exista</div>
+            </div>
+            <label class="toggle-switch">
+              <input type="checkbox" id="dataSaverToggle">
+              <span class="toggle-slider"></span>
+            </label>
+          </div>
+          <div class="setting-item">
+            <div class="setting-info">
               <div class="setting-name">Solo WiFi</div>
               <div class="setting-description">Reproducir solo con WiFi</div>
             </div>
@@ -8151,7 +8161,12 @@
     }
     function _stopShorts() {
       if (_shortsObserver) { _shortsObserver.disconnect(); _shortsObserver = null; }
-      document.querySelectorAll('#shortsFeed video').forEach(v => { try { v.pause(); } catch (e) {} });
+      document.querySelectorAll('#shortsFeed video').forEach(v => {
+        try { v.pause(); v.removeAttribute('src'); v.load(); } catch (e) {}
+      });
+    }
+    function _shortsDataSaver() {
+      try { return !!(JSON.parse(localStorage.getItem(typeof _atenisMigrateKey === 'function' ? _atenisMigrateKey('atenis_settings') : 'atenis_settings') || '{}').dataSaver); } catch (e) { return false; }
     }
     function showShortsSection() {
       hideAllSections();
@@ -8172,6 +8187,10 @@
       const feed = document.getElementById('shortsFeed');
       if (!feed) return;
       _stopShorts();
+      if (typeof _wifiGateBlocks === 'function' && _wifiGateBlocks()) {
+        feed.innerHTML = '<div class="shorts-empty"><h3>Solo WiFi activado</h3><p>Conéctate a WiFi para ver Shorts, o desactívalo en Perfil.</p></div>';
+        return;
+      }
       const clips = _shortsClips();
       if (!clips.length) {
         feed.innerHTML = '<div class="shorts-empty"><h3>Todavía no hay Shorts</h3><p>Cuando haya películas o series disponibles, sus escenas saldrán aquí.</p></div>';
@@ -8186,7 +8205,7 @@
         const inList = isInMyList(series.id);
         const durSec = _durationSeconds(ep.duration || series.duration);
         const startSec = durSec > _SHORT_SECONDS + 40 ? Math.floor(Math.min(durSec - _SHORT_SECONDS - 1, Math.max(20, durSec * frac))) : 0;
-        const eager = i < 4;
+        const eager = i < (_shortsDataSaver() ? 1 : 2);
         return `<article class="short-slide" data-short-idx="${i}">
           ${safePosterUrl(_seriesPoster(series, true)) ? `<img class="short-bg" src="${escapeAttr(safePosterUrl(_seriesPoster(series, true)))}" alt="" ${eager ? '' : 'loading="lazy"'} onerror="this.remove()">` : ''}
           <video class="short-video" playsinline webkit-playsinline loop preload="${eager ? 'auto' : 'metadata'}"
@@ -8260,6 +8279,7 @@
           else if (navigator.clipboard) navigator.clipboard.writeText(url).then(() => showMiniToast('Enlace copiado')).catch(() => {});
         };
         slide.querySelector('.short-poster-wrap').onclick = (e) => {
+          window._detailReturnToShorts = true;
           _stopShorts();
           showSeriesDetail(e.currentTarget.dataset.seriesId);
         };
@@ -8285,7 +8305,7 @@
           if (entry.isIntersecting && entry.intersectionRatio >= 0.6) {
             _playShort(video);
             const next = entry.target.nextElementSibling?.querySelector('video');
-            if (next && !next.src) {
+            if (next && !next.src && !_shortsDataSaver()) {
               const start = parseInt(next.dataset.start, 10) || 0;
               next.preload = 'auto';
               next.src = next.dataset.src + (start ? '#t=' + start : '');
@@ -14433,6 +14453,10 @@
       }
 
       currentSeries = null;
+      if (window._detailReturnToShorts) {
+        window._detailReturnToShorts = false;
+        showShortsSection();
+      }
     }
 
     // Convierte enlaces compartidos de Dropbox a URLs directas para <video>.
