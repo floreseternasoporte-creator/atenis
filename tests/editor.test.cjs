@@ -12,8 +12,10 @@ function fn(name) {
   if (m[0].split('\n')[0].trim().endsWith('}')) return m[0].split('\n')[0];
   return m[0];
 }
-const ctx = vm.createContext({});
+const ctx = vm.createContext({ localStorage: { getItem: () => 'es' } });
 vm.runInContext([
+  '_partNumberOf', '_titleWithPart', '_appLang', '_seriesTitleWithPart',
+  '_seriesGenres', '_seriesYear',
   '_audioTrackKey', '_audioTrackLabelForKey', '_normalizeAudioTracks',
   '_buildDubbedAudioMap', '_audioContentType', '_validateAudioFile',
   '_isValidEditorYear', '_editorCompleteness', '_adminSeriesMissing',
@@ -80,6 +82,9 @@ test('catálogo admin: buscar sin acentos y filtrar incompletas', () => {
   assert.equal(ctx._adminSeriesMatches(mako, '', 'incomplete'), true);
   assert.ok(ctx._adminSeriesMissing(mako).includes('Sin logo'));
   assert.ok(ctx._adminSeriesMissing(mako).includes('Sin video'));
+  const anna3 = { spanishTitle: 'Annabelle', partNumber: 3, genre: 'Terror', year: '2019', type: 'movie' };
+  assert.equal(ctx._adminSeriesMatches(anna3, 'annabelle 3', 'all'), true);
+  assert.equal(ctx._adminSeriesMatches(anna3, 'parte 3', 'all'), true);
 });
 
 test('Administrar Series no se sale de la pantalla', () => {

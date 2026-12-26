@@ -27,10 +27,10 @@ const catalog = {
   anna3: { id: 'anna3', spanishTitle: 'Annabelle', partNumber: 3, type: 'movie', genre: 'Terror', year: '2019' },
 };
 function context() {
-  const ctx = vm.createContext({seriesDatabase:catalog, _isAllowedByParental: item => !item.blocked, _searchTypeFilter:'all', isSeriesAdmin: () => false});
+  const ctx = vm.createContext({localStorage:{getItem:()=>'es'}, seriesDatabase:catalog, _isAllowedByParental: item => !item.blocked, _searchTypeFilter:'all', isSeriesAdmin: () => false});
   const match = html.match(/    const _searchStopWords[\s\S]*?(?=    function searchGenreWords)/);
   assert.ok(match);
-  vm.runInContext(match[0]+['normalizeSearchText','searchWords','_partNumberOf','_titleWithPart','_seriesTitleWithPart','_partRoman','searchMetadata','searchGenreWords','searchOneEdit','searchContent','searchDisplayTitle','getBrowseItems','getBrowsePopularity','_isBlockedForViewer','isPublishedTitle','_searchTypeMatches'].map(fn).join('\n'), ctx);
+  vm.runInContext(match[0]+['normalizeSearchText','searchWords','_partNumberOf','_titleWithPart','_appLang','_seriesTitleWithPart','_seriesDescription','_seriesPoster','_seriesType','_seriesGenres','_seriesYear','_seriesRating','_seriesEpisodeCounts','_seriesMetaLine','_seriesStateLabel','_seriesAudioLangs','_seriesSubtitleLangs','_titleFontClass','_seriesCredits','_partRoman','searchMetadata','searchGenreWords','searchOneEdit','searchContent','searchDisplayTitle','getBrowseItems','getBrowsePopularity','_isBlockedForViewer','isPublishedTitle','_searchTypeMatches'].map(fn).join('\n'), ctx);
   return ctx;
 }
 const ids = (ctx, query) => Array.from(ctx.searchContent(query), item => item.id);
@@ -88,4 +88,18 @@ test('la parte se vincula al título y se busca por ella', () => {
   assert.equal(ids(ctx, 'annabelle iii')[0], 'anna3');
   assert.deepEqual(ids(ctx, 'parte 3'), ['anna3']);
   assert.equal(ids(ctx, 'annabelle')[0], 'anna1');
+});
+
+test('canónico: portada, meta y estado salen de un solo sitio', () => {
+  const ctx = context();
+  const item = { spanishTitle: 'X', titleEn: 'Y', posterEs: 'es.jpg', posterEn: 'en.jpg',
+    posterOriginal: 'orig.jpg', backdrop: 'wide.jpg', genre: 'Terror, Suspenso',
+    releaseDate: '2019-06-26', rating: '', clasificacion: 'R', duration: '1h 46min', type: 'movie' };
+  assert.equal(ctx._seriesPoster(item), 'es.jpg');
+  assert.equal(ctx._seriesPoster(item, true), 'wide.jpg');
+  assert.equal(ctx._seriesYear(item), '2019');
+  assert.equal(ctx._seriesRating(item), 'R');
+  assert.equal(ctx._seriesMetaLine(item, { rating: true }), '2019 · Terror · 1h 46min · R');
+  assert.equal(ctx._seriesStateLabel({ ...item, isLocked: true }), 'No disponible');
+  assert.equal(ctx._seriesCredits({ director: 'Atenis', cast: '' }).director, '');
 });

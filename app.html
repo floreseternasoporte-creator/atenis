@@ -3970,6 +3970,11 @@
       max-width: 100%;
     }
     /* ── Font style classes ─────────────────────────────────── */
+    .mf-elegant  { font-family: 'Playfair Display', serif; font-weight: 700; letter-spacing: 0.02em; }
+    .mf-drama    { font-family: 'Cinzel', serif; letter-spacing: 0.06em; text-transform: uppercase; }
+    .mf-modern   { font-family: 'Bebas Neue', cursive; letter-spacing: 0.08em; }
+    .mf-brush    { font-family: 'Dancing Script', cursive; letter-spacing: 0.01em; }
+    .mf-artistic { font-family: 'Pacifico', cursive; letter-spacing: 0.01em; }
     .mini-card-title-overlay.mf-elegant  { font-family: 'Playfair Display', serif; font-weight: 700; letter-spacing: 0.02em; }
     .mini-card-title-overlay.mf-drama    { font-family: 'Cinzel', serif; font-size: 12px; letter-spacing: 0.06em; text-transform: uppercase; }
     .mini-card-title-overlay.mf-modern   { font-family: 'Bebas Neue', cursive; font-size: 16px; letter-spacing: 0.08em; }
@@ -8215,8 +8220,150 @@
     }
     function _seriesTitleWithPart(series, fallback) {
       if (!series) return fallback || '';
-      const base = series.spanishTitle || series.titleEs || series.title || series.titleEn || fallback || '';
+      const lang = _appLang();
+      const base = lang === 'en'
+        ? (series.titleEn || series.title || series.spanishTitle || series.titleEs || fallback || '')
+        : (series.spanishTitle || series.titleEs || series.title || series.titleEn || fallback || '');
       return _titleWithPart(base, series);
+    }
+    // ── Ayudantes canónicos de ficha (2026-12-26) ────────────────────
+    // Igual que la parte: título, portada, datos y estado se deciden
+    // en UN sitio y todas las superficies lo usan. Nada de que Buscar
+    // lea un campo, Novedades otro y la ficha un tercero.
+    function _appLang() {
+      try { return localStorage.getItem('atenis_language') || 'es'; } catch (e) { return 'es'; }
+    }
+    function _seriesDescription(series) {
+      if (!series) return '';
+      return _appLang() === 'en'
+        ? (series.descriptionEn || series.descriptionEs || series.description || '')
+        : (series.descriptionEs || series.description || series.descriptionEn || '');
+    }
+    function _seriesPoster(series, wide) {
+      if (!series) return '';
+      const lang = _appLang();
+      const vertical = lang === 'en'
+        ? [series.posterEn, series.posterOriginal, series.poster, series.posterEs]
+        : [series.posterEs, series.posterOriginal, series.poster, series.posterEn];
+      const order = wide ? [series.backdrop, ...vertical] : [...vertical, series.backdrop];
+      return order.find(u => u && String(u).trim()) || '';
+    }
+    function _seriesType(series) {
+      const t = String((series && series.type) || '').toLowerCase();
+      if (t === 'movie' || t === 'shortfilm') return t;
+      return 'tv'; // tv, series, mini y legado cuentan como serie
+    }
+    function _seriesGenres(series) {
+      if (!series) return [];
+      const raw = [];
+      [series.genre, series.genres].forEach(v => {
+        if (Array.isArray(v)) raw.push(...v);
+        else if (v) raw.push(...String(v).split(','));
+      });
+      const seen = new Set(), out = [];
+      raw.forEach(g => {
+        const name = String(g || '').trim();
+        const key = name.toLowerCase();
+        if (name && !seen.has(key)) { seen.add(key); out.push(name); }
+      });
+      return out;
+    }
+    function _seriesYear(series) {
+      if (!series) return '';
+      if (series.year) return String(series.year);
+      const m = String(series.releaseDate || '').match(/^(\d{4})/);
+      return m ? m[1] : '';
+    }
+    function _seriesRating(series) {
+      return String((series && (series.rating || series.clasificacion || series.clasification)) || '').trim();
+    }
+    function _seriesEpisodeCounts(series) {
+      const eps = ((series && series.episodes) || []).filter(Boolean);
+      const withVideo = eps.filter(ep => ep.videoUrl);
+      const seasons = new Set(eps.map(ep => Math.max(1, parseInt(ep.season, 10) || 1)));
+      return { total: eps.length, withVideo: withVideo.length, seasons: eps.length ? seasons.size : 0 };
+    }
+    function _seriesMetaLine(series, opts) {
+      if (!series) return '';
+      const o = opts || {};
+      const counts = _seriesEpisodeCounts(series);
+      const parts = [];
+      if (o.year !== false && _seriesYear(series)) parts.push(_seriesYear(series));
+      if (o.type) parts.push(_seriesType(series) === 'movie' ? 'Película'
+        : _seriesType(series) === 'shortfilm' ? 'Cortometraje' : 'Serie');
+      if (o.genre !== false && _seriesGenres(series).length) parts.push(_seriesGenres(series)[0]);
+      if (o.duration !== false) {
+        if (_seriesType(series) !== 'tv' && series.duration) parts.push(String(series.duration));
+        else if (_seriesType(series) === 'tv' && counts.withVideo) {
+          parts.push(counts.seasons > 1
+            ? counts.seasons + ' temporadas'
+            : counts.withVideo + (counts.withVideo === 1 ? ' episodio' : ' episodios'));
+        }
+      }
+      if (o.rating && _seriesRating(series)) parts.push(_seriesRating(series));
+      return parts.filter(Boolean).join(' · ');
+    }
+    function _seriesStateLabel(series) {
+      if (!series) return '';
+      if (series.publishStatus === 'draft') return 'Borrador';
+      if (series.isLocked) return 'No disponible';
+      try {
+        if (series.releaseDate && typeof isMovieAvailable === 'function' && !isMovieAvailable(series)) {
+          return 'Estreno' + (typeof formatReleaseDate === 'function'
+            ? ' · ' + formatReleaseDate(series.releaseDate) : '');
+        }
+      } catch (e) {}
+      try {
+        if (typeof _isAllowedByParental === 'function' && !_isAllowedByParental(series)) return 'Control parental';
+      } catch (e) {}
+      try {
+        if (typeof _isAiring === 'function' && _isAiring(series)) return 'En emisión';
+      } catch (e) {}
+      return '';
+    }
+    function _seriesAudioLangs(series) {
+      const langs = new Set();
+      ((series && series.episodes) || []).forEach(ep => {
+        (Array.isArray(ep && ep.audioTracks) ? ep.audioTracks : []).forEach(t => {
+          if (t && t.url && t.label) langs.add(String(t.label).trim());
+        });
+      });
+      if (series && series.dubbedAudio && typeof series.dubbedAudio === 'object') {
+        Object.values(series.dubbedAudio).forEach(v => {
+          if (Array.isArray(v)) v.forEach(t => { if (t && t.url && t.label) langs.add(String(t.label).trim()); });
+          else if (v && typeof v === 'object') Object.keys(v).forEach(k => { if (v[k]) langs.add(k); });
+        });
+      }
+      return [...langs].filter(Boolean);
+    }
+    function _seriesSubtitleLangs(series) {
+      const names = { es: 'Español', en: 'Inglés', original: 'Original' };
+      const langs = new Set();
+      ((series && series.episodes) || []).forEach(ep => {
+        const subs = (ep && ep.subtitles) || {};
+        Object.keys(subs).forEach(k => { if (subs[k]) langs.add(names[k] || k); });
+      });
+      return [...langs];
+    }
+    function _titleFontClass(series) {
+      const font = String((series && series.titleFont) || '').toLowerCase();
+      return ['elegant', 'drama', 'modern', 'brush', 'artistic'].includes(font) ? 'mf-' + font : '';
+    }
+    function _applyTitleFont(el, series) {
+      if (!el) return;
+      el.classList.remove('mf-elegant', 'mf-drama', 'mf-modern', 'mf-brush', 'mf-artistic');
+      const cls = _titleFontClass(series);
+      if (cls) el.classList.add(cls);
+    }
+    function _seriesCredits(series) {
+      if (!series) return { cast: '', director: '' };
+      const clean = v => {
+        const text = Array.isArray(v)
+          ? v.map(x => (x && (x.name || x.title)) || x).filter(Boolean).join(', ')
+          : String(v || '').trim();
+        return /^atenis$/i.test(text) ? '' : text;
+      };
+      return { cast: clean(series.cast || series.actors), director: clean(series.director) };
     }
     function _partRoman(part) {
       return ['', 'i', 'ii', 'iii', 'iv', 'v', 'vi', 'vii', 'viii', 'ix', 'x'][part] || '';
@@ -8323,7 +8470,7 @@
       };
       if (!tokens.length) {
         return (items || getBrowseItems())
-          .filter(series => _intentTypeOk(series) && (!_intent.year || String(series.year || '') === _intent.year) &&
+          .filter(series => _intentTypeOk(series) && (!_intent.year || _seriesYear(series) === _intent.year) &&
             (!_intent.part || _partNumberOf(series) === _intent.part))
           .sort((a, b) => (_intentBoost(b) + (typeof _homeScore === 'function' ? _homeScore(b) : getBrowsePopularity(b))) -
             (_intentBoost(a) + (typeof _homeScore === 'function' ? _homeScore(a) : getBrowsePopularity(a))));
@@ -8331,7 +8478,7 @@
       const scored = [];
       (items || getBrowseItems()).forEach(series => {
         if (!_intentTypeOk(series)) return;
-        if (_intent.year && String(series.year || '') !== _intent.year) return;
+        if (_intent.year && _seriesYear(series) !== _intent.year) return;
         if (_intent.part && _partNumberOf(series) !== _intent.part) return;
         const _part = _partNumberOf(series);
         const _baseTitles = [
@@ -8345,10 +8492,10 @@
           : [t]).map(searchWords).filter(Boolean))];
         const titleWords = new Set(titles.join(' ').split(' '));
         const genres = new Set(searchGenreWords([series.genre, series.genres, series.tags, series.keywords]).split(' '));
-        const credits = new Set(searchWords(searchMetadata([series.cast, series.actors, series.director])).split(' '));
+        const credits = new Set(searchWords(searchMetadata([_seriesCredits(series).cast, _seriesCredits(series).director])).split(' '));
         const episodeTitles = (series.episodes || []).map(ep => ep && (ep.title || ep.name)).filter(Boolean);
         const description = new Set(searchWords(searchMetadata([
-          series.description, series.descriptionEs, series.descriptionEn, series.year, episodeTitles
+          series.description, series.descriptionEs, series.descriptionEn, _seriesYear(series), episodeTitles
         ])).split(' '));
         const titleJoined = titles.map(t => t.replace(/ /g, ''));
         const titlePhonetic = new Set([...titleWords].map(_searchPhonetic));
@@ -8409,7 +8556,7 @@
       const title = searchDisplayTitle(series);
       card.onclick = () => { _countSignal(series.id, 'searchDelta'); showSeriesDetail(series.id); };
       const img = document.createElement('img');
-      img.src = safePosterUrl(series.poster || series.posterEs || series.posterOriginal) || ATENIS_POSTER_PLACEHOLDER;
+      img.src = safePosterUrl(_seriesPoster(series)) || ATENIS_POSTER_PLACEHOLDER;
       img.alt = '';
       img.loading = 'lazy';
       img.onerror = () => handlePosterError(img);
@@ -8422,10 +8569,11 @@
       const label = document.createElement('span');
       label.className = 'search-result-title';
       label.textContent = title || 'Sin título';
+      _applyTitleFont(label, series);
       card.appendChild(label);
       const meta = document.createElement('span');
       meta.className = 'search-result-meta';
-      meta.textContent = series.isLocked ? 'No disponible' : (series.year || '');
+      meta.textContent = _seriesStateLabel(series) || _seriesMetaLine(series);
       if (meta.textContent) card.appendChild(meta);
       return card;
     }
@@ -9187,11 +9335,11 @@
         const title = _seriesTitleWithPart(series);
         const upcoming = series.releaseDate && !isMovieAvailable(series);
         row.innerHTML = `
-          <div class="history-item-poster"><img src="${escapeAttr(safePosterUrl(series.backdrop || series.poster) || ATENIS_POSTER_PLACEHOLDER)}" alt="${escapeAttr(title)}" loading="lazy" onerror="handlePosterError(this)"></div>
+          <div class="history-item-poster"><img src="${escapeAttr(safePosterUrl(_seriesPoster(series, true)) || ATENIS_POSTER_PLACEHOLDER)}" alt="${escapeAttr(title)}" loading="lazy" onerror="handlePosterError(this)"></div>
           <div class="history-item-content">
             <h3 class="history-item-title">${escapeHtml(title)}</h3>
-            <div class="history-item-time">${upcoming ? ('Disponible el ' + escapeHtml(formatReleaseDate(series.releaseDate))) : 'Ya disponible'}</div>
-            <p class="upcoming-description">${escapeHtml(series.descriptionEs || series.description || '')}</p>
+            <div class="history-item-time">${upcoming ? ('Disponible el ' + escapeHtml(formatReleaseDate(series.releaseDate))) : escapeHtml(_seriesMetaLine(series, { rating: true }))}</div>
+            <p class="upcoming-description">${escapeHtml(_seriesDescription(series))}</p>
           </div>`;
         row.querySelector('.history-item-poster').onclick = () => showSeriesDetail(series.id);
         row.querySelector('.history-item-content').onclick = () => showSeriesDetail(series.id);
@@ -9850,7 +9998,7 @@
       const content = document.getElementById('myListContent');
       const empty = document.getElementById('myListEmpty');
       if (!content || !empty) return;
-      const items = getMyListItems();
+      const items = getMyListItems().filter(({ series }) => _isAllowedByParental(series));
       content.innerHTML = '';
       empty.classList.toggle('hidden', items.length > 0);
       items.forEach(({ series, addedAt }) => {
@@ -9859,12 +10007,12 @@
         const _mlTitle = _seriesTitleWithPart(series);
         row.innerHTML = `
           <div class="history-item-poster">
-            <img src="${escapeAttr(safePosterUrl(series.poster) || ATENIS_POSTER_PLACEHOLDER)}" alt="${escapeAttr(_mlTitle)}" loading="lazy" onerror="handlePosterError(this)">
+            <img src="${escapeAttr(safePosterUrl(_seriesPoster(series)) || ATENIS_POSTER_PLACEHOLDER)}" alt="${escapeAttr(_mlTitle)}" loading="lazy" onerror="handlePosterError(this)">
           </div>
           <div class="history-item-content">
             <div class="history-item-title">${escapeHtml(_mlTitle)}</div>
-            <div class="history-item-meta">${escapeHtml(series.year || '')} • ${escapeHtml(getContentTypeLabel(series))} • ${escapeHtml((series.genre || '').split(',')[0])}</div>
-            <div class="history-item-time"><i class="fas fa-bookmark"></i> Agregado ${escapeHtml(getTimeAgo(new Date(addedAt || Date.now())))}${seriesDatabase[series.id] ? '' : ' · Ya no está en el catálogo'}</div>
+            <div class="history-item-meta">${escapeHtml(_seriesMetaLine(series, { type: true, rating: true }))}</div>
+            <div class="history-item-time"><i class="fas fa-bookmark"></i> Agregado ${escapeHtml(getTimeAgo(new Date(addedAt || Date.now())))}${_seriesStateLabel(series) ? ' · ' + escapeHtml(_seriesStateLabel(series)) : ''}${seriesDatabase[series.id] ? '' : ' · Ya no está en el catálogo'}</div>
           </div>
           <button class="my-list-remove-btn" aria-label="Quitar de Mi Lista">
             <i class="fas fa-trash"></i>
@@ -9897,7 +10045,7 @@
         let rendered = 0;
         history.forEach(item => {
           const series = seriesDatabase[item.seriesId];
-          if (!series) return;
+          if (!series || !_isAllowedByParental(series)) return;
           rendered++;
           const historyItem = createHistoryItem(item, series);
           historyContent.appendChild(historyItem);
@@ -9924,14 +10072,14 @@
       const _hTitle = _seriesTitleWithPart(series);
       item.innerHTML = `
         <div class="history-item-poster">
-          <img src="${escapeAttr(safePosterUrl(series.poster) || ATENIS_POSTER_PLACEHOLDER)}" alt="${escapeAttr(_hTitle)}" loading="lazy" onerror="handlePosterError(this)">
+          <img src="${escapeAttr(safePosterUrl(_seriesPoster(series)) || ATENIS_POSTER_PLACEHOLDER)}" alt="${escapeAttr(_hTitle)}" loading="lazy" onerror="handlePosterError(this)">
           <div class="history-progress-overlay">
             <div class="history-progress-bar" style="width: ${Math.round(Math.min(100, Math.max(0, progress)))}%"></div>
           </div>
         </div>
         <div class="history-item-content">
           <div class="history-item-title">${escapeHtml(_hTitle)}</div>
-          <div class="history-item-meta">${escapeHtml(series.year || '')} • ${escapeHtml(getContentTypeLabel(series))}</div>
+          <div class="history-item-meta">${escapeHtml(_seriesMetaLine(series, { type: true, rating: true }))}</div>
           <div class="history-item-time">
             <i class="fas fa-clock"></i> ${escapeHtml(timeAgo)} • ${Math.round(progress)}% visto
           </div>
@@ -10388,7 +10536,7 @@
         card.onkeydown = (e) => { if (e.target === card && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); resumeSeriesFromHistory(series.id); } };
         const _epsCount = (series.episodes || []).length;
         const _epLabel = _epsCount > 1 ? ('EP ' + (target.epIdx + 1)) : '';
-        const _poster = safePosterUrl(series.backdrop || series.poster) || ATENIS_POSTER_PLACEHOLDER;
+        const _poster = safePosterUrl(_seriesPoster(series, true)) || ATENIS_POSTER_PLACEHOLDER;
         card.innerHTML = `
           <img src="${escapeAttr(_poster)}" alt="${escapeAttr(contTitle)}" loading="lazy" onerror="handlePosterError(this)">
           <div class="continue-play-btn"><i class="fas fa-play" style="margin-left:2px;"></i></div>
@@ -10912,6 +11060,16 @@
       applyMiniTranslations();
       if (typeof renderCatalogSections === 'function') renderCatalogSections();
       if (typeof buildFeaturedHero === 'function') buildFeaturedHero();
+      // Título, sinopsis y portada cambian de idioma en todas las
+      // secciones abiertas, no solo en el inicio.
+      try {
+        if (document.getElementById('searchSection')?.classList.contains('active')) renderBrowseCatalog();
+        if (document.getElementById('newsSection')?.classList.contains('active')) renderNews();
+        if (document.getElementById('calendarSection')?.classList.contains('active')) renderUpcomingReleases();
+        if (document.getElementById('myListSection')?.classList.contains('active')) renderMyListSection();
+        if (document.getElementById('historySection')?.classList.contains('active')) loadHistoryContent();
+        if (typeof buildContinueWatchingSection === 'function') buildContinueWatchingSection();
+      } catch (e) {}
 
       showSettingsMessage(language === 'es' ? 'Idioma: Español' : 'Language: English');
     }
@@ -10953,19 +11111,20 @@
         }
 
         const doApply = () => {
-          const _heroBg = safePosterUrl(item.backdrop || item.poster);
+          const _heroBg = safePosterUrl(_seriesPoster(item, true));
           bg.style.backgroundImage = _heroBg ? `url("${encodeURI(_heroBg)}")` : 'none';
           bg.style.backgroundColor = '#131921'; // Ronda 15 C4: fondo marino si el póster está roto
           const _heroLogo = normalizeMediaUrl(item.logo || '');
           const _heroLogoEl = document.getElementById('featuredHeroLogo');
           const _heroTitleEl = document.getElementById('featuredHeroTitle');
           _heroTitleEl.textContent = _titleWithPart(getLocalizedMiniTitle(item), item);
+          _applyTitleFont(_heroTitleEl, item);
           const _heroPartEl = document.getElementById('featuredHeroPartNum');
           const _heroPart = _partNumberOf(item);
           if (_heroPartEl) { _heroPartEl.textContent = _heroPart ? String(_heroPart) : ''; _heroPartEl.style.display = (_heroLogo && _heroPart) ? '' : 'none'; }
           if (_heroLogoEl) { _heroLogoEl.onerror = () => { _heroLogoEl.style.display = 'none'; if (_heroPartEl) _heroPartEl.style.display = 'none'; _heroTitleEl.style.display = ''; }; _heroLogoEl.src = _heroLogo; _heroLogoEl.alt = _titleWithPart(getLocalizedMiniTitle(item), item); _heroLogoEl.style.display = _heroLogo ? '' : 'none'; }
           _heroTitleEl.style.display = _heroLogo ? 'none' : '';
-          const _heroMeta = [item.year, (item.genre || '').split(',')[0].trim(), item.rating].filter(Boolean).join('  ·  ');
+          const _heroMeta = _seriesStateLabel(item) || _seriesMetaLine(item, { rating: true });
           document.getElementById('featuredHeroDesc').textContent  = _heroMeta;
           document.getElementById('featuredHeroBadges').innerHTML  = '';
 
@@ -11041,9 +11200,14 @@
       function buildFeaturedHero() {
         const _heroPool = Object.values(seriesDatabase)
           .filter(s => _isCatalogVisible(s) && _isAllowedByParental(s));
-        heroItems = (typeof _diversify === 'function')
-          ? _diversify(_heroPool, s => _homeScore(s), 8, 16)
-          : _heroPool.sort((a, b) => _homeScore(b) - _homeScore(a)).slice(0, 8);
+        const _featured = _heroPool.filter(s => s.isFeatured)
+          .sort((a, b) => _homeScore(b) - _homeScore(a)).slice(0, 8);
+        const _featuredIds = new Set(_featured.map(s => s.id));
+        const _rest = _heroPool.filter(s => !_featuredIds.has(s.id));
+        heroItems = [..._featured,
+          ...((typeof _diversify === 'function')
+            ? _diversify(_rest, s => _homeScore(s), Math.max(0, 8 - _featured.length), 16)
+            : _rest.sort((a, b) => _homeScore(b) - _homeScore(a)).slice(0, Math.max(0, 8 - _featured.length)))];
         if (!heroItems.length) {
           document.getElementById('featuredHero').style.display = 'none';
           return;
@@ -11367,6 +11531,7 @@
         txt.className = 'card-part-num';
         txt.style.cssText = 'font-size:13px;line-height:1.15;';
         txt.textContent = _seriesTitleWithPart(series);
+        _applyTitleFont(txt, series);
         if (txt.textContent) wrap.appendChild(txt);
       };
       const logoUrl = safePosterUrl(normalizeMediaUrl(series.logo || ''));
@@ -11453,8 +11618,7 @@
       return q;
     }
     function _algoGenres(series) {
-      return String((series && (series.genre || series.genres)) || '')
-        .split(',').map(g => g.trim().toLowerCase()).filter(Boolean);
+      return _seriesGenres(series).map(g => g.toLowerCase());
     }
     function _rankSignals(x) {
       return (Number(x.views) || 0) + (Number(x.searchCount) || 0) * 0.6 +
@@ -11498,9 +11662,10 @@
       if (series.releaseDate && !isMovieAvailable(series)) return 'Estreno';
       const eps = (series.episodes || []).filter(ep => ep && ep.videoUrl);
       const epAge = ep => {
-        if (!ep.releaseDate) return Infinity;
-        const d = _parseReleaseDate(ep.releaseDate);
-        return d && d.getTime() <= now ? (now - d.getTime()) / day : Infinity;
+        const d = ep.releaseDate ? _parseReleaseDate(ep.releaseDate) : null;
+        if (d) return d.getTime() <= now ? (now - d.getTime()) / day : Infinity;
+        const added = Number(new Date(ep.addedAt || series.updatedAt || series.createdAt || 0)) || 0;
+        return added ? Math.max(0, (now - added) / day) : Infinity;
       };
       const newestEpAge = eps.reduce((m, ep) => Math.min(m, epAge(ep)), Infinity);
       const maxSeason = eps.reduce((m, ep) => Math.max(m, parseInt(ep.season, 10) || 1), 1);
@@ -11514,6 +11679,7 @@
       if (_isAiring(series)) return 'En emisión';
       if (ageDays <= 14) return 'Recién agregado';
       if (series.type === 'tv' && maxSeason > 1 && updated && (now - updated) <= 21 * day) return 'Nueva temporada';
+      if (series.isTrending) return 'En tendencias';
       if (_autoTrendingIds().has(series.id) && (ageDays <= 60 || _top10Ids().has(series.id))) return 'En tendencias';
       return '';
     }
@@ -11560,7 +11726,7 @@
         (Number.isFinite(newestEpAge) ? 6 * Math.exp(-newestEpAge / 7) : 0) +
         (_isAiring(series) ? 4 : 0) +
         _algoQuality(series) + complete * 0.4 +
-        (series.isTrending ? 2 : 0) + (series.isFeatured ? 1.5 : 0);
+        (series.isTrending ? 12 : 0) + (series.isFeatured ? 8 : 0);
     }
     let _autoTrendingCache = null;
     function _autoTrendingIds() {
@@ -11755,7 +11921,7 @@
       const stop = new Set('de la el los las un una unos unas en y o con para por del al su se es que como mas más the of and in to a an'.split(' '));
       const raw = [
         series && series.description, series && series.descriptionEs, series && series.descriptionEn,
-        series && series.cast, series && series.actors, series && series.director,
+        series && _seriesCredits(series).cast, series && _seriesCredits(series).director,
         series && series.tags, series && series.keywords
       ].map(v => {
         if (Array.isArray(v)) return v.map(x => (x && (x.name || x.title)) || x).join(' ');
@@ -11780,9 +11946,9 @@
       Object.entries(ta).forEach(([w, c]) => { na += c * c; if (tb[w]) dot += c * tb[w]; });
       Object.values(tb).forEach(c => { nb += c * c; });
       if (na && nb) score += (dot / Math.sqrt(na * nb)) * 34;
-      const ya = parseInt(a.year, 10), yb = parseInt(b.year, 10);
+      const ya = parseInt(_seriesYear(a), 10), yb = parseInt(_seriesYear(b), 10);
       if (ya && yb) score += Math.max(0, 6 - Math.abs(ya - yb) / 4);
-      if (a.rating && b.rating && a.rating === b.rating) score += 3;
+      if (_seriesRating(a) && _seriesRating(a) === _seriesRating(b)) score += 3;
       if (_algoSameFranchise(a, b)) {
         score += 30;
         const pa = _partNumberOf(a), pb = _partNumberOf(b);
@@ -11826,7 +11992,7 @@
       const displayTitle = _seriesTitleWithPart(series);
       card.innerHTML = `
         <div class="card-poster-wrap">
-          <img src="${escapeAttr(safePosterUrl(series.poster) || ATENIS_POSTER_PLACEHOLDER)}" alt="${escapeAttr(displayTitle)}" loading="lazy" onerror="handlePosterError(this)">
+          <img src="${escapeAttr(safePosterUrl(_seriesPoster(series)) || ATENIS_POSTER_PLACEHOLDER)}" alt="${escapeAttr(displayTitle)}" loading="lazy" onerror="handlePosterError(this)">
         </div>
       `;
       appendTitleLogo(card.querySelector('.card-poster-wrap'), series);
@@ -11928,7 +12094,7 @@
         const tile = document.createElement('button');
         tile.type = 'button';
         tile.className = 'collection-tile';
-        const poster = safePosterUrl(c.best && (c.best.backdrop || c.best.poster));
+        const poster = safePosterUrl(c.best && _seriesPoster(c.best, true));
         tile.style.backgroundImage = poster ? `url("${poster.replace(/"/g, '')}")` : 'linear-gradient(135deg,#232F3E,#131921)';
         tile.setAttribute('aria-label', 'Colección ' + c.name);
         tile.innerHTML = `<span class="collection-tile-name">${escapeHtml(c.name)}</span>`;
@@ -11997,10 +12163,10 @@
         const badgeClass = _cardLabel(series) ? 'new-ep' : 'original';
         item.innerHTML = `
           <div class="tn-rank">${i + 1}</div>
-          <div class="tn-poster"><img src="${escapeAttr(safePosterUrl(series.poster) || ATENIS_POSTER_PLACEHOLDER)}" alt="${escapeAttr(displayTitle || '')}" loading="lazy" onerror="handlePosterError(this)"></div>
+          <div class="tn-poster"><img src="${escapeAttr(safePosterUrl(_seriesPoster(series)) || ATENIS_POSTER_PLACEHOLDER)}" alt="${escapeAttr(displayTitle || '')}" loading="lazy" onerror="handlePosterError(this)"></div>
           <div class="tn-info">
             <div class="tn-title">${escapeHtml(displayTitle || '')}</div>
-            <div class="tn-genre">${escapeHtml(series.genre || '')}</div>
+            <div class="tn-genre">${escapeHtml(_seriesMetaLine(series, { year: false, duration: false }))}</div>
             <div class="tn-badge ${badgeClass}">${escapeHtml(badgeLabel)}</div>
           </div>
         `;
@@ -12040,10 +12206,10 @@
         const s2 = seriesDatabase[h.seriesId];
         if (!s2) return;
         if (!_seedTitle) _seedTitle = _seriesTitleWithPart(s2);
-        String(s2.genre || '').split(',').forEach(g => { const k = g.trim().toLowerCase(); if (k) _genreScore[k] = (_genreScore[k] || 0) + 2; });
+        _seriesGenres(s2).forEach(g => { const k = g.toLowerCase(); _genreScore[k] = (_genreScore[k] || 0) + 2; });
       });
       getMyListItems().forEach(({ series }) => {
-        String(series.genre || '').split(',').forEach(g => { const k = g.trim().toLowerCase(); if (k) _genreScore[k] = (_genreScore[k] || 0) + 1; });
+        _seriesGenres(series).forEach(g => { const k = g.toLowerCase(); _genreScore[k] = (_genreScore[k] || 0) + 1; });
       });
       const _busy = new Set(_hist.filter(h => (Number(h.progress) || 0) >= 3).map(h => h.seriesId));
       // Géneros vecinos: si viste Romance, lo cercano es Drama, nunca
@@ -12058,13 +12224,11 @@
         'animación': ['familiar', 'fantasía'], animacion: ['familiar', 'fantasia']
       };
       const _seedSeries = _hist.map(h => seriesDatabase[h.seriesId]).find(Boolean);
-      const _seedGenres = _seedSeries
-        ? String(_seedSeries.genre || '').split(',').map(g => g.trim().toLowerCase()).filter(Boolean)
-        : [];
+      const _seedGenres = _seedSeries ? _seriesGenres(_seedSeries).map(g => g.toLowerCase()) : [];
       const _scored = Object.values(seriesDatabase)
         .filter(s2 => s2 && s2.id && _isCatalogVisible(s2) && !_busy.has(s2.id) && _isAllowedByParental(s2))
         .map(s2 => {
-          const genres = String(s2.genre || '').split(',').map(g => g.trim().toLowerCase()).filter(Boolean);
+          const genres = _seriesGenres(s2).map(g => g.toLowerCase());
           let sc = _homeScore(s2) * 0.15;
           let exact = 0;
           genres.forEach(g => {
@@ -12083,7 +12247,7 @@
       // «Porque viste X» solo si lo recomendado comparte género con X;
       // si no hay nada parecido en el catálogo, el título no miente.
       const _seedRelated = _scored.some(x =>
-        String(x.s2.genre || '').split(',').map(g => g.trim().toLowerCase())
+        _seriesGenres(x.s2).map(g => g.toLowerCase())
           .some(g => _seedGenres.includes(g) || _seedGenres.some(sg => (_relatedGenres[sg] || []).includes(g))));
       const _ft = document.getElementById('flavorsTitle');
       if (_ft) _ft.textContent = (_seedTitle && _seedRelated) ? ('Porque viste ' + _seedTitle) : 'Quizás te guste';
@@ -12138,12 +12302,12 @@
       }
 
       if (sectionConfig.types) {
-        const pool = items.filter(series => sectionConfig.types.includes(series.type));
+        const pool = items.filter(series => sectionConfig.types.includes(_seriesType(series)));
         return _diversify(pool, s => _homeScore(s), pool.length, 14);
       }
 
       if (sectionConfig.genre) {
-        const pool = items.filter(series => (series.genre || '').toLowerCase().includes(sectionConfig.genre.toLowerCase()));
+        const pool = items.filter(series => _seriesGenres(series).some(g => g.toLowerCase() === sectionConfig.genre.toLowerCase()));
         return _diversify(pool, s => _homeScore(s), pool.length, 10);
       }
 
@@ -12420,13 +12584,13 @@
         const _upTitle = _seriesTitleWithPart(series);
         calendarItem.innerHTML = `
           <div class="history-item-poster">
-            <img src="${escapeAttr(safePosterUrl(series.backdrop || series.poster) || ATENIS_POSTER_PLACEHOLDER)}" alt="${escapeAttr(_upTitle)}" loading="lazy" onerror="handlePosterError(this)">
-            ${series.rating ? `<div class="upcoming-rating">Clasificación: ${escapeHtml(series.rating)}</div>` : ''}
+            <img src="${escapeAttr(safePosterUrl(_seriesPoster(series, true)) || ATENIS_POSTER_PLACEHOLDER)}" alt="${escapeAttr(_upTitle)}" loading="lazy" onerror="handlePosterError(this)">
+            ${_seriesRating(series) ? `<div class="upcoming-rating">Clasificación: ${escapeHtml(_seriesRating(series))}</div>` : ''}
           </div>
           <div class="history-item-content">
             <h3 class="history-item-title">${escapeHtml(_upTitle)}</h3>
             <div class="history-item-time">${_sched ? ('Episodio ' + (_sched.idx + 1) + ' · ') : ''}Disponible el ${escapeHtml(releaseDate)}</div>
-            <p class="upcoming-description">${escapeHtml(series.descriptionEs || series.description || '')}</p>
+            <p class="upcoming-description">${escapeHtml(_seriesDescription(series))}</p>
             <button class="upcoming-notify-btn ${alreadyNotified ? 'notified' : ''}">
               <i class="fas ${alreadyNotified ? 'fa-check' : 'fa-bell'}"></i>
               <span>${alreadyNotified ? 'Aviso puesto' : 'Avísame'}</span>
@@ -12711,7 +12875,7 @@
       } catch (e) {}
 
       const hero = document.getElementById('detailHero');
-      const _detailBg = safePosterUrl(series.backdrop || series.poster);
+      const _detailBg = safePosterUrl(_seriesPoster(series, true));
       if (hero) hero.style.backgroundImage = _detailBg ? `url("${encodeURI(_detailBg)}")` : 'linear-gradient(135deg, #232F3E 0%, #131921 100%)';
       if (hero) hero.style.backgroundColor = '#131921'; // Ronda 15 C4: fondo marino si el póster está roto
       // Ronda 21: avance silencioso en el detalle si el título trae tráiler.
@@ -12726,7 +12890,7 @@
         topBadge.style.display = rank ? '' : 'none';
       }
       const titleEl = document.getElementById('detailTitle');
-      if (titleEl) titleEl.textContent = _titleWithPart(series.spanishTitle || series.title || '', series);
+      if (titleEl) { titleEl.textContent = _seriesTitleWithPart(series); _applyTitleFont(titleEl, series); }
       const logoEl = document.getElementById('detailLogo');
       const partEl = document.getElementById('detailPartNum');
       const _logoUrl = normalizeMediaUrl(series.logo || '');
@@ -12742,14 +12906,14 @@
 
       const metaParts = [];
       // Ronda 16: sin clasificación real no se inventa TV-MA; todo escapado.
-      if (series.rating) metaParts.push(`<span class="rating-badge">${escapeHtml(series.rating)}</span>`);
-      if (series.year) metaParts.push(`<span>${escapeHtml(series.year)}</span>`);
-      if ((series.type === 'movie' || series.type === 'shortfilm') && series.duration) metaParts.push(`<span>${escapeHtml(series.duration)}</span>`);
+      if (_seriesRating(series)) metaParts.push(`<span class="rating-badge">${escapeHtml(_seriesRating(series))}</span>`);
+      if (_seriesYear(series)) metaParts.push(`<span>${escapeHtml(_seriesYear(series))}</span>`);
+      if (_seriesType(series) !== 'tv' && series.duration) metaParts.push(`<span>${escapeHtml(series.duration)}</span>`);
       if (series.releaseDate && !isMovieAvailable(series)) metaParts.push(`<span>Disponible el ${escapeHtml(formatReleaseDate(series.releaseDate))}</span>`);
       else { const _sched = nextScheduledEpisode(series); if (_sched) metaParts.push(`<span>Nuevo episodio el ${escapeHtml(formatReleaseDate(_sched.ep.releaseDate))}</span>`); }
-      if (series.type === 'tv') {
+      if (_seriesType(series) === 'tv') {
         const seasons = getDetailSeasons(series);
-        const totalEps = seasons.reduce((a, s) => a + s.episodes.length, 0);
+        const totalEps = _seriesEpisodeCounts(series).withVideo;
         // Ronda 15 C7: sin episodios, no mostrar "0 Temporadas · 0 episodios".
         if (totalEps === 0) {
           metaParts.push(`<span>Sin episodios</span>`);
@@ -12759,12 +12923,12 @@
         }
       }
       if (_partNum >= 2) metaParts.push(`<span class="rating-badge">Parte ${_partNum}</span>`);
-      if (series.genre) metaParts.push(`<span>${escapeHtml(series.genre)}</span>`);
+      if (_seriesGenres(series).length) metaParts.push(`<span>${escapeHtml(_seriesGenres(series).join(', '))}</span>`);
       if (_isAiring(series)) metaParts.push('<span class="rating-badge">En emisión</span>');
       const metaEl = document.getElementById('detailMeta');
       if (metaEl) metaEl.innerHTML = metaParts.join('');
 
-      const desc = series.descriptionEs || series.description || '';
+      const desc = _seriesDescription(series);
       const synEl = document.getElementById('detailSynopsis');
       if (synEl) synEl.textContent = desc || t('no_desc');
 
@@ -13030,16 +13194,24 @@
         if (!v) return;
         rows.push([label, v]);
       };
-      add('Año', series.year);
-      if (series.type === 'movie' || series.type === 'shortfilm') add('Duración', series.duration);
-      if (series.type === 'tv') {
-        const seasons = getDetailSeasons(series);
-        const totalEps = seasons.reduce((a, s) => a + s.episodes.length, 0);
-        add('Episodios', seasons.length + (seasons.length === 1 ? ' temporada' : ' temporadas') + ' · ' + totalEps + ' episodios');
+      add('Año', _seriesYear(series));
+      if (_partNumberOf(series) >= 2) add('Parte', _partNumberOf(series));
+      if (_seriesType(series) !== 'tv') add('Duración', series.duration);
+      if (_seriesType(series) === 'tv') {
+        const counts = _seriesEpisodeCounts(series);
+        add('Episodios', counts.seasons + (counts.seasons === 1 ? ' temporada' : ' temporadas') +
+          ' · ' + counts.withVideo + (counts.withVideo === 1 ? ' episodio' : ' episodios') +
+          (counts.total > counts.withVideo ? ' · ' + (counts.total - counts.withVideo) + ' por estrenar' : ''));
       }
-      add('Género', series.genre);
-      add('Clasificación', series.rating);
+      add('Género', _seriesGenres(series).join(', '));
+      add('Clasificación', _seriesRating(series));
       add('Idioma original', series.originalLang);
+      add('Audio', _seriesAudioLangs(series).join(', '));
+      add('Subtítulos', _seriesSubtitleLangs(series).join(', '));
+      if (series.trailer) add('Tráiler', 'Disponible');
+      const credits = _seriesCredits(series);
+      add('Reparto', credits.cast);
+      add('Dirección', credits.director);
       add('Tipo', getDetailTypeLabel(series));
       rowsEl.innerHTML = '';
       if (!rows.length) { wrap.style.display = 'none'; return; }
@@ -13087,13 +13259,14 @@
         card.onclick = () => { if (_detailSeriesId) _detailStack.push(_detailSeriesId); showSeriesDetail(item.id); };
         card.onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); card.onclick(); } };
         const img = document.createElement('img');
-        img.src = safePosterUrl(item.poster) || ATENIS_POSTER_PLACEHOLDER;
+        img.src = safePosterUrl(_seriesPoster(item)) || ATENIS_POSTER_PLACEHOLDER;
         img.alt = _seriesTitleWithPart(item);
         img.loading = 'lazy';
         img.onerror = () => handlePosterError(img);
         const t = document.createElement('div');
         t.className = 'detail-similar-card-title';
         t.textContent = _seriesTitleWithPart(item);
+        _applyTitleFont(t, item);
         card.append(img, t);
         appendTitleLogo(card, item);
         grid.appendChild(card);
@@ -13316,7 +13489,7 @@
         if (hItem && (hItem.episodeIdx || 0) === flatIdx && hItem.progress > 0) {
           progHtml = `<div class="detail-ep-progress"><div style="width:${Math.round(hItem.progress)}%"></div></div>`;
         }
-        const thumb = escapeAttr(safePosterUrl(ep.thumbnail || series.poster));
+        const thumb = escapeAttr(safePosterUrl(ep.thumbnail || _seriesPoster(series, true)));
         const _hFlat = hItem ? (Number(hItem.episodeIdx) || 0) : -1;
         const _seen = hItem && (flatIdx < _hFlat || (flatIdx === _hFlat && (Number(hItem.progress) || 0) >= 95));
         const _dur = ep.duration ? (typeof ep.duration === 'number' ? _fmtTime(ep.duration) : String(ep.duration)) : '';
@@ -14545,18 +14718,12 @@
 
     // Localized poster (DramaBox auto-detect algorithm)
     function getLocalizedMiniPoster(mini) {
-      const lang = currentLanguage || localStorage.getItem('atenis_language') || 'es';
-      if (lang === 'en' && mini.posterEn) return mini.posterEn;
-      if (lang === 'es' && mini.posterEs) return mini.posterEs;
-      return mini.posterOriginal || mini.poster || '';
+      return _seriesPoster(mini);
     }
 
     // Localized description
     function getLocalizedMiniDesc(mini) {
-      const lang = currentLanguage || localStorage.getItem('atenis_language') || 'es';
-      if (lang === 'en' && mini.descriptionEn) return mini.descriptionEn;
-      if (lang === 'es' && mini.descriptionEs) return mini.descriptionEs;
-      return mini.description || t('no_desc');
+      return _seriesDescription(mini) || t('no_desc');
     }
 
     // Admin check helper
@@ -15091,6 +15258,12 @@ ${_audioTracksSectionHtml('edit', i, ep.audioTracks)}
         if (document.getElementById('meditSubEs').checked)   availSubs.push('es');
         if (document.getElementById('meditSubEn').checked)   availSubs.push('en');
         if (document.getElementById('meditSubOrig').checked) availSubs.push('original');
+        // La casilla sola no promete subtítulos: manda el archivo real.
+        const _realSubs = new Set();
+        _miniEditEpisodes.forEach(ep => Object.keys((ep && ep.subtitles) || {})
+          .forEach(k => { if (ep.subtitles[k]) _realSubs.add(k); }));
+        const _availSubsReal = availSubs.filter(k => _realSubs.has(k));
+        _realSubs.forEach(k => { if (!_availSubsReal.includes(k)) _availSubsReal.push(k); });
 
         // Sync episode titles from DOM before saving
         _miniEditEpisodes.forEach((ep, i) => {
@@ -15147,7 +15320,7 @@ ${_audioTracksSectionHtml('edit', i, ep.audioTracks)}
           year:           document.getElementById('meditYear').value,
           rating:         document.getElementById('meditRating').value,
           originalLang:   document.getElementById('meditOrigLang').value.trim(),
-          availableSubs:  availSubs,
+          availableSubs:  _availSubsReal,
           poster:         posterOrig,
           posterOriginal: posterOrig,
           posterEs,
@@ -15498,7 +15671,8 @@ ${_audioTracksSectionHtml('edit', i, ep.audioTracks)}
       const q = String(query || '').trim().toLowerCase()
         .normalize('NFD').replace(/[\u0300-\u036f]/g, '');
       if (!q) return true;
-      const hay = [item.title, item.titleEs, item.titleEn, item.spanishTitle, item.genre, item.year]
+      const hay = [item.title, item.titleEs, item.titleEn, item.spanishTitle, _seriesTitleWithPart(item),
+        _partNumberOf(item) ? 'parte ' + _partNumberOf(item) : '', _seriesGenres(item).join(' '), _seriesYear(item)]
         .filter(Boolean).join(' ').toLowerCase()
         .normalize('NFD').replace(/[\u0300-\u036f]/g, '');
       return q.split(/\s+/).every(word => hay.includes(word));
@@ -15698,7 +15872,8 @@ ${_audioTracksSectionHtml('edit', i, ep.audioTracks)}
           trailer: _fieldValue('meditTrailer'),
           video: _miniEditEpisodes.some(ep => ep && ep.videoUrl),
           status: _fieldValue('meditPublishStatus') || 'published',
-          locked: !!(document.getElementById('meditLocked') || {}).checked
+          locked: !!(document.getElementById('meditLocked') || {}).checked,
+          part: _fieldValue('meditPart')
         };
       }
       return {
@@ -15715,7 +15890,8 @@ ${_audioTracksSectionHtml('edit', i, ep.audioTracks)}
         trailer: _fieldValue('miniTrailerInput'),
         video: (miniUploadData.episodes || []).some(ep => ep && ep.videoUrl),
         status: _fieldValue('miniPublishStatus') || 'published',
-        locked: !!(document.getElementById('miniLocked') || {}).checked
+        locked: !!(document.getElementById('miniLocked') || {}).checked,
+        part: _fieldValue('miniPartInput')
       };
     }
 
@@ -15739,12 +15915,14 @@ ${_audioTracksSectionHtml('edit', i, ep.audioTracks)}
       const warn = document.getElementById(which === 'edit' ? 'meditDuplicateWarn' : 'miniDuplicateWarn');
       if (!warn) return;
       const title = _editorState(which).title;
+      const part = _editorState(which).part;
       const norm = value => String(value || '').trim().toLowerCase()
         .normalize('NFD').replace(/[\u0300-\u036f]/g, '');
       const wanted = norm(title);
       let found = null;
       if (wanted && typeof seriesDatabase === 'object') {
         found = Object.values(seriesDatabase).find(item => item && item.id !== _miniEditId &&
+          _partNumberOf(item) === (parseInt(part, 10) || 0) &&
           [item.title, item.titleEs, item.titleEn, item.spanishTitle].some(v => norm(v) === wanted));
       }
       warn.classList.toggle('hidden', !found);
@@ -16023,7 +16201,7 @@ ${_audioTracksSectionHtml('edit', i, ep.audioTracks)}
           titleEs: (old.titleEs || old.spanishTitle || old.title || 'Sin título') + ' (copia)',
           spanishTitle: (old.spanishTitle || old.titleEs || old.title || 'Sin título') + ' (copia)',
           titleEn: (old.titleEn || old.title || 'Untitled') + ' (copy)',
-          episodes: [], seasons: [], dubbedAudio: {},
+          episodes: [], seasons: [], dubbedAudio: {}, partNumber: '',
           publishStatus: 'draft', isFeatured: false, isTrending: false, isLocked: false,
           createdAt: Date.now(), updatedAt: Date.now() };
         await database.ref('catalog/' + id).set(copy);
@@ -17504,7 +17682,7 @@ ${_audioTracksSectionHtml('new', idx, [])}
           description:    descEs,
           descriptionEs:  descEs,
           descriptionEn:  descEn || descEs,
-          director:       'Atenis',
+          director:       '',
           cast:           '',
           isFeatured:     !!(document.getElementById('miniFeatured') && document.getElementById('miniFeatured').checked),
           isTrending:     !!(document.getElementById('miniTrending') && document.getElementById('miniTrending').checked),
@@ -19250,7 +19428,7 @@ ${_audioTracksSectionHtml('new', idx, [])}
         row.className = 'admin-series-row';
 
         const poster = document.createElement('img');
-        poster.src = series.poster || series.posterOriginal || ATENIS_POSTER_PLACEHOLDER;
+        poster.src = _seriesPoster(series) || ATENIS_POSTER_PLACEHOLDER;
         poster.onerror = () => { poster.onerror = null; poster.src = ATENIS_POSTER_PLACEHOLDER; };
         poster.alt = '';
         poster.className = 'admin-series-poster';
@@ -19262,13 +19440,13 @@ ${_audioTracksSectionHtml('new', idx, [])}
         title.textContent = _titleWithPart(series.spanishTitle || series.titleEs || series.title || 'Sin título', series);
         const meta = document.createElement('div');
         meta.className = 'admin-series-meta';
-        const episodeCount = Array.isArray(series.episodes) ? series.episodes.length : 0;
+        const episodeCount = _seriesEpisodeCounts(series).withVideo;
         const audioCount = (series.episodes || []).reduce((sum, ep) =>
           sum + _normalizeAudioTracks(ep).length, 0);
         const typeMark = (series.type === 'movie' || series.type === 'shortfilm')
           ? (series.duration || getContentTypeLabel(series))
           : `${episodeCount} episodio${episodeCount === 1 ? '' : 's'}`;
-        meta.textContent = `${series.year || '—'} · ${series.genre || 'Sin género'} · ${typeMark}` +
+        meta.textContent = `${_seriesYear(series) || '—'} · ${_seriesGenres(series).join(', ') || 'Sin género'} · ${typeMark}` +
           (audioCount ? ` · ${audioCount} pista${audioCount === 1 ? '' : 's'} de audio` : '');
         info.append(title, meta);
 
@@ -19438,7 +19616,7 @@ ${_audioTracksSectionHtml('new', idx, [])}
       if (!series || !series.id) return;
       const url = getSeriesShareUrl(series.id);
       const title = _seriesTitleWithPart(series, 'Atenis');
-      const desc = series.descriptionEs || series.description || '';
+      const desc = _seriesDescription(series);
       const text = desc ? desc.slice(0, 120) : title;
       if (navigator.share) {
         navigator.share({ title: title, text: text, url: url }).catch(function() {});

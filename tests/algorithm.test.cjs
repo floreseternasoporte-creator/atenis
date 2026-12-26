@@ -30,7 +30,7 @@ function context(catalog, history = []) {
     _isAiring: () => false,
     normalizeSearchText: v => String(v || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, ''),
   });
-  const names = ['_algoRatingPrior', '_algoBayesianRating', '_algoQuality', '_algoGenres',
+  const names = ['_appLang','_seriesGenres','_seriesYear','_seriesRating','_seriesCredits','_algoRatingPrior', '_algoBayesianRating', '_algoQuality', '_algoGenres',
     '_rankSignals', '_rankScore', '_autoScore', '_tasteProfile', '_algoExploreBoost',
     '_homeScore', '_algoPairSimilarity', '_diversify', '_algoContentTokens',
     '_algoBaseTitle', '_similarScore', '_continueScore', '_partNumberOf',
