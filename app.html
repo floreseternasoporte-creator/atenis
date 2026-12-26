@@ -1926,7 +1926,8 @@
     .short-info { position: absolute; left: 16px; right: 108px; bottom: calc(118px + env(safe-area-inset-bottom)); z-index: 3; color: #fff; }
     .short-title { font-size: 25px; font-weight: 800; line-height: 1.15; margin: 0 0 8px; text-shadow: 0 2px 12px rgba(0,0,0,.65); }
     .short-meta { font-size: 13px; font-weight: 600; color: rgba(255,255,255,.92); margin-bottom: 8px; }
-    .short-desc { font-size: 14px; line-height: 1.4; color: rgba(255,255,255,.92); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+    .short-desc { font-size: 14px; line-height: 1.4; color: rgba(255,255,255,.92); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; cursor: pointer; }
+    .short-desc.expanded { -webkit-line-clamp: unset; }
     .short-progress { position: absolute; left: 16px; right: 108px; bottom: calc(102px + env(safe-area-inset-bottom)); z-index: 3; display: flex; align-items: center; gap: 10px; color: rgba(255,255,255,.85); font-size: 12px; font-weight: 600; }
     .short-progress-track { flex: 1; height: 3px; border-radius: 99px; background: rgba(255,255,255,.32); overflow: hidden; }
     .short-progress-fill { height: 100%; width: 0%; background: #fff; border-radius: 99px; }
@@ -7885,7 +7886,7 @@
         window.location.href = 'login.html';
       }).catch((error) => {
         console.error('Error cerrando sesión:', error);
-        alert('No se pudo cerrar sesión. Inténtalo de nuevo.');
+        _atenisNotice('No se pudo cerrar sesión. Inténtalo de nuevo.');
       });
     }
 
@@ -8248,6 +8249,8 @@
           if (fill) fill.style.width = Math.max(0, Math.min(100, elapsed / _SHORT_SECONDS * 100)) + '%';
           if (remaining) remaining.textContent = '0:' + String(Math.max(0, Math.ceil(_SHORT_SECONDS - elapsed))).padStart(2, '0');
         });
+        const descEl = slide.querySelector('.short-desc');
+        if (descEl) descEl.onclick = () => descEl.classList.toggle('expanded');
         video.addEventListener('click', () => {
           if (video.paused) { video.play().catch(() => {}); state.classList.remove('show'); }
           else { video.pause(); state.classList.add('show'); }
@@ -9553,9 +9556,31 @@
       showHistorySection();
     }
 
+    // Confirmación propia de Atenis, sin diálogos nativos del navegador
+    function _atenisConfirm(message, okLabel) {
+      return new Promise(resolve => {
+        const overlay = document.createElement('div');
+        overlay.style.cssText = 'position:fixed;inset:0;z-index:6000;background:rgba(11,18,32,.55);display:flex;align-items:flex-end;justify-content:center;';
+        overlay.innerHTML = `<div style="background:#fff;width:100%;max-width:520px;border-radius:22px 22px 0 0;padding:24px 20px calc(20px + env(safe-area-inset-bottom));box-sizing:border-box;">
+          <p style="margin:0 0 20px;font-size:16px;line-height:1.5;color:#101828;white-space:pre-line;">${escapeHtml(message)}</p>
+          <button type="button" data-ok style="width:100%;padding:15px;border:none;border-radius:999px;background:#101828;color:#fff;font-size:16px;font-weight:700;cursor:pointer;">${escapeHtml(okLabel || 'Aceptar')}</button>
+          <button type="button" data-cancel style="width:100%;padding:14px;border:none;background:none;color:#101828;font-size:16px;font-weight:600;cursor:pointer;">Cancelar</button>
+        </div>`;
+        const done = v => { overlay.remove(); resolve(v); };
+        overlay.querySelector('[data-ok]').onclick = () => done(true);
+        overlay.querySelector('[data-cancel]').onclick = () => done(false);
+        overlay.addEventListener('click', e => { if (e.target === overlay) done(false); });
+        document.body.appendChild(overlay);
+      });
+    }
+    function _atenisNotice(message) {
+      if (typeof showMiniToast === 'function') showMiniToast(message);
+      else _atenisConfirm(message, 'Aceptar');
+    }
+
     // Cambiar plan de suscripción
-    function changePlan() {
-      if (confirm('¿Deseas cambiar tu plan de suscripción? Serás redirigido a la página de suscripciones.')) {
+    async function changePlan() {
+      if (await _atenisConfirm('¿Deseas cambiar tu plan de suscripción? Serás redirigido a la página de suscripciones.', 'Cambiar plan')) {
         // Guardar flag para indicar que es un cambio de plan
         localStorage.setItem('atenis_changing_plan', 'true');
         window.location.href = 'subscription.html';
@@ -9567,13 +9592,13 @@
     // del sistema: sin pasarela). Conserva trialUsed y el resto del objeto.
     async function cancelSubscription() {
       if (!currentFirebaseUser || !database) return;
-      if (!confirm('¿Cancelar tu suscripción? Podrás elegir un plan nuevo cuando quieras.')) return;
+      if (!(await _atenisConfirm('¿Cancelar tu suscripción? Podrás elegir un plan nuevo cuando quieras.', 'Cancelar suscripción'))) return;
       try {
         const ref = database.ref('users/' + currentFirebaseUser.uid + '/subscription');
         const snap = await ref.once('value');
         const current = snap.val() || {};
         if (!current || !current.plan) {
-          alert('No tienes una suscripción activa.');
+          _atenisNotice('No tienes una suscripción activa.');
           return;
         }
         // R86: un plan pagado se cancela al final del período vía Stripe;
@@ -9587,10 +9612,10 @@
               body: '{}'
             });
             if (!res.ok) throw new Error('cancel ' + res.status);
-            alert('Tu plan se cancelará al final del período ya pagado.');
+            _atenisNotice('Tu plan se cancelará al final del período ya pagado.');
           } catch (e) {
             await ref.update({ ...current, cancelAtPeriodEnd: true });
-            alert('Tu cancelación quedó registrada y se aplicará al final del período ya pagado.');
+            _atenisNotice('Tu cancelación quedó registrada y se aplicará al final del período ya pagado.');
           }
           return;
         }
@@ -9599,18 +9624,18 @@
         window.location.href = 'subscription.html';
       } catch (e) {
         console.error('Error cancelando suscripción:', e);
-        alert('No se pudo cancelar la suscripción. Inténtalo de nuevo.');
+        _atenisNotice('No se pudo cancelar la suscripción. Inténtalo de nuevo.');
       }
     }
 
     async function deactivateAccount() {
       if (!currentFirebaseUser) return;
 
-      const confirmation = confirm('¿Estás seguro de que quieres desactivar tu cuenta?\n\nTu cuenta será desactivada temporalmente y no podrás acceder hasta que la reactives.');
+      const confirmation = await _atenisConfirm('¿Estás seguro de que quieres desactivar tu cuenta?\n\nTu cuenta será desactivada temporalmente y no podrás acceder hasta que la reactives.', 'Desactivar');
       
       if (!confirmation) return;
 
-      const finalConfirmation = confirm('¿Estás COMPLETAMENTE seguro? Esta acción desactivará tu cuenta inmediatamente.');
+      const finalConfirmation = await _atenisConfirm('¿Estás COMPLETAMENTE seguro? Esta acción desactivará tu cuenta inmediatamente.', 'Sí, desactivar');
       
       if (!finalConfirmation) return;
 
@@ -9623,13 +9648,13 @@
         });
 
         // Mostrar mensaje de confirmación
-        alert('Tu cuenta ha sido desactivada. Para reactivarla, contacta con soporte.');
+        _atenisNotice('Tu cuenta ha sido desactivada. Para reactivarla, contacta con soporte.');
 
         // Cerrar sesión
         logoutFirebase();
       } catch (error) {
         console.error('Error desactivando cuenta:', error);
-        alert('Error al desactivar la cuenta. Por favor, inténtalo de nuevo.');
+        _atenisNotice('Error al desactivar la cuenta. Por favor, inténtalo de nuevo.');
       }
     }
 
@@ -10447,7 +10472,7 @@
     // (users/{uid}/watchProgress). Si Firebase falla, el local ya quedó
     // limpio y la UI no se rompe.
     async function clearHistory() {
-      if (!confirm('¿Estás seguro de que quieres eliminar todo el historial?')) return;
+      if (!(await _atenisConfirm('¿Estás seguro de que quieres eliminar todo el historial?', 'Eliminar historial'))) return;
       // Ronda 15 (A3): cancelar la subida pendiente ANTES de borrar, para
       // que el debounce no resucite el historial a los 10 s.
       _cancelWatchProgressSync();
@@ -15302,11 +15327,11 @@ ${_audioTracksSectionHtml('edit', i, ep.audioTracks)}
       if (container) setTimeout(() => { container.scrollTop = container.scrollHeight; }, 80);
     }
 
-    function removeMiniEditEpisode(idx) {
+    async function removeMiniEditEpisode(idx) {
       _syncMiniEditEpisodesFromDom();
       const ep = _miniEditEpisodes[idx];
       if (ep && (ep.videoUrl || (ep.audioTracks || []).length) &&
-          !confirm('¿Quitar este episodio? Su video y sus pistas de audio saldrán de la ficha al guardar.')) return;
+          !(await _atenisConfirm('¿Quitar este episodio? Su video y sus pistas de audio saldrán de la ficha al guardar.', 'Quitar episodio'))) return;
       _miniEditEpisodes.splice(idx, 1);
       // Ronda 11: no renumerar ids (los desbloqueos pagados usan el id).
       renderMiniEditEpisodes();
@@ -15509,9 +15534,9 @@ ${_audioTracksSectionHtml('edit', i, ep.audioTracks)}
       _meditSnapshot = _meditFormSnapshot();
     }
 
-    function closeSeriesEdit(force) {
+    async function closeSeriesEdit(force) {
       if (!force && _miniEditId && _meditSnapshot && _meditFormSnapshot() !== _meditSnapshot) {
-        if (!confirm('Tienes cambios sin guardar. ¿Salir sin guardarlos?')) return;
+        if (!(await _atenisConfirm('Tienes cambios sin guardar. ¿Salir sin guardarlos?', 'Salir sin guardar'))) return;
       }
       document.getElementById('miniEditModal').classList.remove('active');
       _miniEditId = null;
@@ -15525,7 +15550,7 @@ ${_audioTracksSectionHtml('edit', i, ep.audioTracks)}
       if (_miniEditCoverUploading[type]) return;
       const _imgError = _validateImageFile(file, 10);
       if (_imgError) {
-        alert(_imgError + '.');
+        _atenisNotice(_imgError + '.');
         input.value = '';
         return;
       }
@@ -15594,7 +15619,7 @@ ${_audioTracksSectionHtml('edit', i, ep.audioTracks)}
         // Ronda 11: una subida fallida en edición bloquea guardar (como al publicar).
         const failedEditEps = _miniEditEpisodes.filter(ep => ep && ep.uploadError);
         if (failedEditEps.length) {
-          alert('No se puede guardar: ' + failedEditEps.length + ' episodio(s) fallaron al subir. Vuelve a subirlos e inténtalo de nuevo.');
+          _atenisNotice('No se puede guardar: ' + failedEditEps.length + ' episodio(s) fallaron al subir. Vuelve a subirlos e inténtalo de nuevo.');
           return;
         }
         // Ronda 76: guardar ya no cancela la subida; el episodio queda
@@ -15603,30 +15628,30 @@ ${_audioTracksSectionHtml('edit', i, ep.audioTracks)}
         // Ronda 15 C5: no guardar mientras la portada o el backdrop se están subiendo.
         const uploadingEditCovers = Object.keys(_miniEditCoverUploading).filter(k => _miniEditCoverUploading[k]);
         if (uploadingEditCovers.length) {
-          alert('Espera a que terminen de subir las imágenes antes de guardar.');
+          _atenisNotice('Espera a que terminen de subir las imágenes antes de guardar.');
           return;
         }
         if (_trailerUploading) {
-          alert('Espera a que termine de subir el tráiler antes de guardar.');
+          _atenisNotice('Espera a que termine de subir el tráiler antes de guardar.');
           return;
         }
         if (_logoUploading) {
-          alert('Espera a que termine de subir el logo antes de guardar.');
+          _atenisNotice('Espera a que termine de subir el logo antes de guardar.');
           return;
         }
         if (!_fieldValue('meditTitle')) {
-          alert('Escribe el título principal antes de guardar.');
+          _atenisNotice('Escribe el título principal antes de guardar.');
           document.getElementById('meditTitle')?.focus();
           return;
         }
         if (_fieldValue('meditYear') && !_isValidEditorYear(_fieldValue('meditYear'))) {
-          alert('El año debe ser de 4 dígitos, por ejemplo 2013.');
+          _atenisNotice('El año debe ser de 4 dígitos, por ejemplo 2013.');
           document.getElementById('meditYear')?.focus();
           return;
         }
         for (let i = 0; i < _miniEditEpisodes.length; i++) {
           const audioCheck = _collectAudioTracks('edit', i);
-          if (audioCheck.error) { alert(audioCheck.error); return; }
+          if (audioCheck.error) { _atenisNotice(audioCheck.error); return; }
         }
         const snap = await database.ref(_miniEditNode + '/' + seriesId).once('value');
         const old = snap.val() || {};
@@ -15736,7 +15761,7 @@ ${_audioTracksSectionHtml('edit', i, ep.audioTracks)}
         const freshSnap = await database.ref(_miniEditNode + '/' + seriesId).once('value');
         if (!freshSnap.exists()) {
           delete seriesDatabase[seriesId];
-          alert('Este título ya no existe (otro administrador lo eliminó).');
+          _atenisNotice('Este título ya no existe (otro administrador lo eliminó).');
           return;
         }
         await database.ref(_miniEditNode + '/' + seriesId).update(updates);
@@ -15748,7 +15773,7 @@ ${_audioTracksSectionHtml('edit', i, ep.audioTracks)}
         showSettingsMessage(uploadingEditEps.length ? 'Guardado. La subida sigue en curso.' : t('save_changes') + ' ✓');
       } catch (err) {
         console.error('Error saving edit:', err);
-        alert('Error: ' + err.message);
+        _atenisNotice('Error: ' + err.message);
       } finally {
         if (btn) { btn.disabled = false; btn.textContent = t('save_changes'); }
       }
@@ -15758,7 +15783,7 @@ ${_audioTracksSectionHtml('edit', i, ep.audioTracks)}
       if (!isSeriesAdmin()) return;
       if (!_miniEditId) return;
       const seriesId = _miniEditId;
-      const confirmed = confirm(t('delete_confirm'));
+      const confirmed = await _atenisConfirm(t('delete_confirm'), 'Eliminar');
       if (!confirmed) return;
 
       try {
@@ -15773,7 +15798,7 @@ ${_audioTracksSectionHtml('edit', i, ep.audioTracks)}
         loadAdminSeries();
         showSettingsMessage('Ficha eliminada ✓');
       } catch (err) {
-        alert('Error: ' + err.message);
+        _atenisNotice('Error: ' + err.message);
       }
     }
 
@@ -16139,11 +16164,11 @@ ${_audioTracksSectionHtml('edit', i, ep.audioTracks)}
       _refreshEditorChrome(scope === 'edit' ? 'edit' : 'new');
     }
 
-    function removeAudioTrackRow(btn, scope, epIdx) {
+    async function removeAudioTrackRow(btn, scope, epIdx) {
       const row = btn.closest('[data-audio-row]');
       if (!row) return;
       const hasUrl = !!(row.querySelector('.at-url') || {}).value;
-      if (hasUrl && !confirm('¿Quitar esta pista de audio del episodio?')) return;
+      if (hasUrl && !(await _atenisConfirm('¿Quitar esta pista de audio del episodio?', 'Quitar pista'))) return;
       row.remove();
       _refreshEditorChrome(scope === 'edit' ? 'edit' : 'new');
     }
@@ -16584,11 +16609,11 @@ ${_audioTracksSectionHtml('edit', i, ep.audioTracks)}
 
     async function duplicateSeriesEdit() {
       if (!isSeriesAdmin() || !_miniEditId) return;
-      if (!confirm('¿Duplicar esta ficha como borrador? Se copian portadas, logo y textos, sin los videos.')) return;
+      if (!(await _atenisConfirm('¿Duplicar esta ficha como borrador? Se copian portadas, logo y textos, sin los videos.', 'Duplicar'))) return;
       try {
         const snap = await database.ref(_miniEditNode + '/' + _miniEditId).once('value');
         const old = snap.val();
-        if (!old) { alert('Esta ficha ya no existe.'); return; }
+        if (!old) { _atenisNotice('Esta ficha ya no existe.'); return; }
         const id = 'serie-' + Date.now() + '-' + Math.random().toString(36).slice(2, 7);
         const copy = { ...old, id,
           title: (old.title || 'Sin título') + ' (copia)',
@@ -16604,7 +16629,7 @@ ${_audioTracksSectionHtml('edit', i, ep.audioTracks)}
         loadAdminSeries();
         showSettingsMessage('Ficha duplicada como borrador.');
       } catch (err) {
-        alert('No se pudo duplicar: ' + err.message);
+        _atenisNotice('No se pudo duplicar: ' + err.message);
       }
     }
 
@@ -16848,19 +16873,19 @@ ${_audioTracksSectionHtml('edit', i, ep.audioTracks)}
       updateEditorPreview();
     }
 
-    function closeSeriesUpload(force) {
+    async function closeSeriesUpload(force) {
       const uploadingNow = (miniUploadData.episodes || []).some(e => e && e.uploading) ||
         !!document.querySelector('#miniUploadModal [data-audio-row][data-uploading="1"]');
       if (!force && !uploadingNow) {
         const state = _editorState('new');
         const dirty = state.title || state.cover || state.desc || state.logo || state.trailer ||
           (miniUploadData.episodes || []).some(e => e && e.videoUrl);
-        if (dirty && !confirm('Esta ficha todavía no se guardó. ¿Salir y perder lo escrito?')) return;
+        if (dirty && !(await _atenisConfirm('Esta ficha todavía no se guardó. ¿Salir y perder lo escrito?', 'Salir'))) return;
       }
       if (uploadingNow) {
         const titleEl = document.getElementById('miniTitleInput');
         if (!titleEl || !titleEl.value.trim()) {
-          alert('Escribe un título antes de salir para que la película se guarde como borrador mientras sube.');
+          _atenisNotice('Escribe un título antes de salir para que la película se guarde como borrador mientras sube.');
           goToMiniStep(2);
           return;
         }
@@ -16896,7 +16921,7 @@ ${_audioTracksSectionHtml('edit', i, ep.audioTracks)}
       if (_miniCoverUploading[coverType]) return;
       const _imgError = _validateImageFile(file, 10);
       if (_imgError) {
-        alert(_imgError + '.');
+        _atenisNotice(_imgError + '.');
         input.value = '';
         return;
       }
@@ -17121,11 +17146,11 @@ ${_audioTracksSectionHtml('new', idx, [])}
       return 'WEB' + 'VTT\n\n' + (cues || []).map((cue, i) => `${i + 1}\n${fmt(toSeconds(cue.start))} --> ${fmt(toSeconds(cue.end))}\n${cue.text || ''}\n`).join('\n');
     }
 
-    function removeMiniEpisode(idx) {
+    async function removeMiniEpisode(idx) {
       const ep = miniUploadData.episodes.find(e => e.id === idx);
       const audioCheck = _collectAudioTracks('new', idx);
       if ((ep && ep.videoUrl) || audioCheck.tracks.length) {
-        if (!confirm('¿Quitar este episodio? Su video y sus pistas de audio saldrán de la ficha.')) return;
+        if (!(await _atenisConfirm('¿Quitar este episodio? Su video y sus pistas de audio saldrán de la ficha.', 'Quitar episodio'))) return;
       }
       const row = document.getElementById('miniEpRow' + idx);
       if (row) row.remove();
@@ -17582,7 +17607,7 @@ ${_audioTracksSectionHtml('new', idx, [])}
       const session = _loadUploadSessions().find(x => x.id === sessionId);
       if (!session) return;
       if (!_sameUploadFile(file, session)) {
-        alert('Ese archivo no es el mismo video de la subida pausada. Elige el video original para continuar donde iba.');
+        _atenisNotice('Ese archivo no es el mismo video de la subida pausada. Elige el video original para continuar donde iba.');
         return;
       }
       // Aceptar la identidad nueva que le dio el teléfono y seguir ya.
@@ -17921,7 +17946,7 @@ ${_audioTracksSectionHtml('new', idx, [])}
       if (!isSeriesAdmin()) return;
       const title = document.getElementById('miniTitleInput').value.trim();
       if (!title) {
-        alert(currentLanguage === 'en' ? 'Please enter the series title.' : 'Por favor escribe el título.');
+        _atenisNotice(currentLanguage === 'en' ? 'Please enter the series title.' : 'Por favor escribe el título.');
         goToMiniStep(2);
         return;
       }
@@ -17932,14 +17957,14 @@ ${_audioTracksSectionHtml('new', idx, [])}
       // fecha. Borrador únicamente si no hay video ni tráiler (o si lo eliges).
       const wantDraft = !!asDraft || statusSel === 'draft' || (!hasEpisodes && !hasTrailer);
       if (!wantDraft && !miniUploadData.coverUrlOrig && !miniUploadData.coverUrl) {
-        alert(currentLanguage === 'en' ? 'Please upload the original poster first.' : 'Por favor sube la portada original primero.');
+        _atenisNotice(currentLanguage === 'en' ? 'Please upload the original poster first.' : 'Por favor sube la portada original primero.');
         goToMiniStep(1);
         return;
       }
 
       const failedEps = miniUploadData.episodes.filter(e => e.uploadError);
       if (failedEps.length && !wantDraft) {
-        alert('No se puede publicar: los episodios ' + failedEps.map(e => e.id).join(', ') + ' fallaron al subir. Vuelve a subirlos e inténtalo de nuevo.');
+        _atenisNotice('No se puede publicar: los episodios ' + failedEps.map(e => e.id).join(', ') + ' fallaron al subir. Vuelve a subirlos e inténtalo de nuevo.');
         return;
       }
       // Ronda 76: publicar espera a la subida; guardar borrador no la
@@ -17947,39 +17972,39 @@ ${_audioTracksSectionHtml('new', idx, [])}
       // archivo sigue subiendo hasta completar el borrador solo.
       const uploadingEps = miniUploadData.episodes.filter(e => e.uploading);
       if (uploadingEps.length && !wantDraft) {
-        alert('Espera a que terminen de subir los episodios antes de publicar.');
+        _atenisNotice('Espera a que terminen de subir los episodios antes de publicar.');
         return;
       }
       // Ronda 15 C5: no publicar mientras la portada o el backdrop se están subiendo.
       const uploadingCovers = Object.keys(_miniCoverUploading).filter(k => _miniCoverUploading[k]);
       if (uploadingCovers.length) {
-        if (!opts.silent) alert('Espera a que terminen de subir las imágenes antes de guardar.');
+        if (!opts.silent) _atenisNotice('Espera a que terminen de subir las imágenes antes de guardar.');
         return;
       }
       if (_trailerUploading) {
-        if (!opts.silent) alert('Espera a que termine de subir el tráiler antes de guardar.');
+        if (!opts.silent) _atenisNotice('Espera a que termine de subir el tráiler antes de guardar.');
         return;
       }
       if (_logoUploading) {
-        if (!opts.silent) alert('Espera a que termine de subir el logo antes de guardar.');
+        if (!opts.silent) _atenisNotice('Espera a que termine de subir el logo antes de guardar.');
         return;
       }
       if (_fieldValue('miniYearInput') && !_isValidEditorYear(_fieldValue('miniYearInput'))) {
-        if (!opts.silent) alert('El año debe ser de 4 dígitos, por ejemplo 2013.');
+        if (!opts.silent) _atenisNotice('El año debe ser de 4 dígitos, por ejemplo 2013.');
         goToMiniStep(2);
         return;
       }
       for (const ep of miniUploadData.episodes) {
         const audioCheck = _collectAudioTracks('new', ep.id);
         if (audioCheck.error && !opts.silent) {
-          if (!opts.silent) alert(audioCheck.error);
+          if (!opts.silent) _atenisNotice(audioCheck.error);
           goToMiniStep(3);
           return;
         }
       }
       const pausedEps = miniUploadData.episodes.filter(e => e.uploadSessionId && !e.videoUrl && !e.uploading);
       if (pausedEps.length && !wantDraft) {
-        alert('Hay una subida pausada. Continúala o guarda como borrador.');
+        _atenisNotice('Hay una subida pausada. Continúala o guarda como borrador.');
         return;
       }
 
@@ -18110,7 +18135,7 @@ ${_audioTracksSectionHtml('new', idx, [])}
             : (!hasEpisodes ? 'Publicado con su tráiler. El video se podrá ver en su fecha de estreno.' : t('publish_success'))));
       } catch (err) {
         console.error('Error guardando la serie:', err);
-        alert('Error al publicar: ' + err.message);
+        _atenisNotice('Error al publicar: ' + err.message);
       } finally {
         saveSeries._saving = false;
         if (publishBtn) {
