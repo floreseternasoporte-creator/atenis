@@ -4661,3 +4661,15 @@ body.shorts-open .bottom-nav button.active {
 .short-action { border-radius: 50% !important; }
 .short-poster { border-radius: 50% !important; }
 .profile-choice-avatar { border-radius: 18px !important; }
+
+/* R150: el logo nunca queda tapado por la cinta de etiqueta, en
+   ninguna superficie (Buscar, Sugerencias, Top 10, Mi Lista…) */
+.search-poster-wrap:has(.card-ribbon) .card-logo-wrap,
+.detail-similar-card:has(.card-ribbon) .card-logo-wrap,
+.tn-poster:has(.card-ribbon) .card-logo-wrap,
+.browse-poster-card:has(.card-ribbon) .card-logo-wrap,
+.card-poster-wrap:has(.card-ribbon) .card-logo-wrap {
+  bottom: 38px !important; left: 0 !important; right: 0 !important;
+  max-width: 100% !important; justify-content: center !important; padding: 0 10px !important;
+  z-index: 5 !important;
+}
