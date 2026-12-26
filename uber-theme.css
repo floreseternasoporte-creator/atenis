@@ -4706,3 +4706,12 @@ body.detail-open #calendarSection,
 body.detail-open #newsSection,
 body.detail-open #myListSection,
 body.detail-open .top-bar { visibility: hidden !important; }
+
+/* R153: todas las secciones fijas agarran la pantalla completa,
+   sin franja arriba ni contenido tapado por la barra al final */
+.search-section, .settings-section, .history-section,
+.calendar-section, .news-section, #myListSection, .profile-selector {
+  top: calc(-1 * env(safe-area-inset-top, 0px)) !important;
+  height: calc(100dvh + env(safe-area-inset-top, 0px)) !important;
+}
+.detail-body { padding-bottom: calc(40px + env(safe-area-inset-bottom, 0px)) !important; }
