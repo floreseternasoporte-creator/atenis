@@ -4715,3 +4715,12 @@ body.detail-open .top-bar { visibility: hidden !important; }
   height: calc(100dvh + env(safe-area-inset-top, 0px)) !important;
 }
 .detail-body { padding-bottom: calc(40px + env(safe-area-inset-bottom, 0px)) !important; }
+
+/* R154: funciones devueltas, nada escondido por CSS viejo:
+   botones e insignias del hero, tipo y nota en la ficha, iconos en Perfil */
+.featured-hero-actions { display: flex !important; gap: 10px !important; justify-content: center !important; margin-top: 14px !important; }
+.featured-hero-badges { display: flex !important; gap: 8px !important; justify-content: center !important; flex-wrap: wrap !important; }
+.detail-type-badge { display: inline-flex !important; }
+.detail-rating { display: block !important; }
+.settings-nav-icon { display: inline-flex !important; }
+.settings-nav-heading { display: block !important; }

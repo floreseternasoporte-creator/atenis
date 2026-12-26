@@ -5698,7 +5698,7 @@
     }
 
   </style>
-  <link rel="stylesheet" href="uber-theme.css?v=106">
+  <link rel="stylesheet" href="uber-theme.css?v=107">
 </head>
 <body>
   <div id="google_translate_element" style="display: none;"></div>
@@ -9347,7 +9347,7 @@
         b.innerHTML = `<span class="profile-choice-avatar" style="background:${_avatarColor}">${_PROFILE_FACE_SVG}${_lock}</span><span class="profile-choice-name">${escapeHtml(p.name)}</span>`;
         b.onclick = () => chooseProfile(p.id);
         wrap.appendChild(b);
-        if (_profileSelectorEditing && _planFeatures().profilePin) {
+        if (_planFeatures().profilePin) {
           const pinBtn = document.createElement('button');
           pinBtn.type = 'button';
           pinBtn.className = 'profile-pin-btn';
