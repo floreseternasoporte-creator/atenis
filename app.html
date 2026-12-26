@@ -1915,6 +1915,7 @@
     .shorts-feed::-webkit-scrollbar { display: none; }
     .short-slide { position: relative; height: 100dvh; scroll-snap-align: start; scroll-snap-stop: always; overflow: hidden; background: #000; }
     .short-video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+    .short-bg { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
     .short-shade { position: absolute; inset: 0; pointer-events: none; background: linear-gradient(to bottom, rgba(0,0,0,.42) 0%, transparent 22%, transparent 52%, rgba(0,0,0,.88) 100%); }
     .short-rating { position: absolute; top: calc(14px + env(safe-area-inset-top)); right: 16px; z-index: 3; background: rgba(0,0,0,.55); color: #fff; font-size: 12px; font-weight: 700; padding: 4px 8px; border-radius: 5px; }
     .short-actions { position: absolute; right: 16px; bottom: calc(238px + env(safe-area-inset-bottom)); z-index: 3; display: flex; flex-direction: column; gap: 18px; }
@@ -7986,6 +7987,7 @@
       document.addEventListener('scroll', (e) => {
         const nav = document.querySelector('.bottom-nav');
         if (!nav) return;
+        if (document.body.classList.contains('shorts-open')) { nav.classList.remove('bottom-nav--hidden'); return; }
         const t = e.target === document ? document.scrollingElement : e.target;
         if (!t || typeof t.scrollTop !== 'number') return;
         const top = t.scrollTop;
@@ -8058,6 +8060,7 @@
       };
 
       const handleScroll = target => {
+        if (document.body.classList.contains('shorts-open')) { showBottomNav(); return; }
         const currentTop = getScrollTop(target);
         const previousTop = lastPositions.get(target) || 0;
         const delta = currentTop - previousTop;
@@ -8095,7 +8098,7 @@
     // Escenas reales de lo disponible: cada clip reproduce un tramo
     // del video del título, recortado a vertical (cover), en bucle.
     let _shortsObserver = null;
-    let _shortsMuted = true;
+    let _shortsMuted = false;
     const _SHORT_SECONDS = 30;
     function _shortsClips() {
       const titles = Object.values(seriesDatabase || {})
@@ -8133,6 +8136,14 @@
       }
       return out.slice(0, 36);
     }
+    function _durationSeconds(v) {
+      const t = String(v || '').toLowerCase();
+      const h = t.match(/(\d+)\s*h/);
+      const m = t.match(/(\d+)\s*m/);
+      if (h || m) return (h ? +h[1] * 3600 : 0) + (m ? +m[1] * 60 : 0);
+      const n = parseInt(t, 10);
+      return Number.isFinite(n) && n > 0 ? n * 60 : 0;
+    }
     function _shortStart(video, frac) {
       const d = video.duration;
       if (!Number.isFinite(d) || d <= _SHORT_SECONDS + 5) return 0;
@@ -8154,6 +8165,8 @@
       section.setAttribute('aria-hidden', 'false');
       try { _setThemeColor('#000000'); } catch (e) {}
       renderShorts();
+      const first = document.querySelector('#shortsFeed .short-slide video');
+      if (first) { first.muted = _shortsMuted; first.play().catch(() => { first.muted = true; first.play().catch(() => {}); }); }
     }
     function renderShorts() {
       const feed = document.getElementById('shortsFeed');
@@ -8171,10 +8184,14 @@
         const poster = safePosterUrl(_seriesPoster(series));
         const logo = normalizeMediaUrl(series.logo || '');
         const inList = isInMyList(series.id);
+        const durSec = _durationSeconds(ep.duration || series.duration);
+        const startSec = durSec > _SHORT_SECONDS + 40 ? Math.floor(Math.min(durSec - _SHORT_SECONDS - 1, Math.max(20, durSec * frac))) : 0;
+        const eager = i < 4;
         return `<article class="short-slide" data-short-idx="${i}">
-          <video class="short-video" playsinline webkit-playsinline muted loop preload="none"
-                 poster="${escapeAttr(safePosterUrl(_seriesPoster(series, true)))}"
-                 data-src="${escapeAttr(ep.videoUrl)}" data-frac="${frac}"></video>
+          ${safePosterUrl(_seriesPoster(series, true)) ? `<img class="short-bg" src="${escapeAttr(safePosterUrl(_seriesPoster(series, true)))}" alt="" ${eager ? '' : 'loading="lazy"'} onerror="this.remove()">` : ''}
+          <video class="short-video" playsinline webkit-playsinline loop preload="${eager ? 'auto' : 'metadata'}"
+                 ${eager ? `src="${escapeAttr(ep.videoUrl)}${startSec ? '#t=' + startSec : ''}"` : ''}
+                 data-src="${escapeAttr(ep.videoUrl)}" data-frac="${frac}" data-start="${startSec}"></video>
           <div class="short-shade"></div>
           ${_seriesRating(series) ? `<div class="short-rating">${escapeHtml(_seriesRating(series))}</div>` : ''}
           <div class="short-play-state"><span><svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7Z"/></svg></span></div>
@@ -8202,7 +8219,8 @@
         const remaining = slide.querySelector('.short-remaining');
         const state = slide.querySelector('.short-play-state');
         video.addEventListener('loadedmetadata', () => {
-          video.currentTime = _shortStart(video, parseFloat(video.dataset.frac) || 0.2);
+          const start = _shortStart(video, parseFloat(video.dataset.frac) || 0.2);
+          if (Math.abs(video.currentTime - start) > 2) video.currentTime = start;
         });
         video.addEventListener('timeupdate', () => {
           const start = _shortStart(video, parseFloat(video.dataset.frac) || 0.2);
@@ -8246,14 +8264,32 @@
           showSeriesDetail(e.currentTarget.dataset.seriesId);
         };
       });
+      const _playShort = (video) => {
+        if (!video.src) {
+          const start = parseInt(video.dataset.start, 10) || 0;
+          video.src = video.dataset.src + (start ? '#t=' + start : '');
+        }
+        video.muted = _shortsMuted;
+        video.play().catch(() => {
+          if (!_shortsMuted) { video.muted = true; video.play().catch(() => {}); }
+        });
+      };
+      feed.addEventListener('pointerdown', () => {
+        if (_shortsMuted) return;
+        feed.querySelectorAll('video').forEach(v => { if (!v.paused) v.muted = false; });
+      }, { passive: true });
       _shortsObserver = new IntersectionObserver(entries => {
         entries.forEach(entry => {
           const video = entry.target.querySelector('video');
           if (!video) return;
           if (entry.isIntersecting && entry.intersectionRatio >= 0.6) {
-            if (!video.src) video.src = video.dataset.src;
-            video.muted = _shortsMuted;
-            video.play().catch(() => { video.muted = true; _shortsMuted = true; video.play().catch(() => {}); });
+            _playShort(video);
+            const next = entry.target.nextElementSibling?.querySelector('video');
+            if (next && !next.src) {
+              const start = parseInt(next.dataset.start, 10) || 0;
+              next.preload = 'auto';
+              next.src = next.dataset.src + (start ? '#t=' + start : '');
+            }
           } else {
             video.pause();
             if (entry.intersectionRatio === 0 && video.src) {
