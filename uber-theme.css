@@ -4673,3 +4673,19 @@ body.shorts-open .bottom-nav button.active {
   max-width: 100% !important; justify-content: center !important; padding: 0 10px !important;
   z-index: 5 !important;
 }
+
+/* R151: Shorts con el espaciado de la referencia de Netflix:
+   texto con aire, nada pegado a los iconos ni al póster */
+.short-actions { right: 14px !important; bottom: calc(252px + env(safe-area-inset-bottom)) !important; gap: 16px !important; }
+.short-action { width: 52px !important; height: 52px !important; }
+.short-action svg { width: 25px !important; height: 25px !important; }
+.short-info { left: 16px !important; right: 118px !important; bottom: calc(132px + env(safe-area-inset-bottom)) !important; }
+.short-title { font-size: 21px !important; font-weight: 700 !important; line-height: 1.2 !important; margin: 0 0 10px !important; }
+.short-meta { font-size: 13px !important; margin-bottom: 10px !important; }
+.short-desc { font-size: 14px !important; line-height: 1.45 !important; }
+.short-progress { left: 16px !important; right: 118px !important; bottom: calc(112px + env(safe-area-inset-bottom)) !important; gap: 12px !important; }
+.short-poster-wrap { right: 14px !important; bottom: calc(108px + env(safe-area-inset-bottom)) !important; width: 84px !important; gap: 2px !important; }
+.short-poster { width: 80px !important; height: 80px !important; }
+.short-logo { max-width: 84px !important; max-height: 34px !important; margin-top: -6px !important; }
+body.shorts-open .bottom-nav { width: min(84%, 368px) !important; padding: 6px !important; }
+body.shorts-open .bottom-nav button { padding: 7px 0 6px !important; gap: 4px !important; }

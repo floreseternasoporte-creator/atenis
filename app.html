@@ -5697,7 +5697,7 @@
     }
 
   </style>
-  <link rel="stylesheet" href="uber-theme.css?v=103">
+  <link rel="stylesheet" href="uber-theme.css?v=104">
 </head>
 <body>
   <div id="google_translate_element" style="display: none;"></div>
@@ -8121,7 +8121,7 @@
         if (_seriesType(series) === 'tv') {
           eps.slice(0, 4).forEach((ep, i) => clips.push({ series, ep, frac: [0.16, 0.42, 0.68, 0.3][i % 4] }));
         } else if (eps.length) {
-          [0.14, 0.42, 0.7].forEach(frac => clips.push({ series, ep: eps[0], frac }));
+          [0.24, 0.5, 0.74].forEach(frac => clips.push({ series, ep: eps[0], frac }));
         }
       });
       // Orden del día: mezcla estable para que no salgan seguidos
@@ -8157,7 +8157,7 @@
     function _shortStart(video, frac) {
       const d = video.duration;
       if (!Number.isFinite(d) || d <= _SHORT_SECONDS + 5) return 0;
-      return Math.min(d - _SHORT_SECONDS - 1, Math.max(20, d * frac));
+      return Math.min(d - _SHORT_SECONDS - 1, Math.max(90, d * frac));
     }
     function _stopShorts() {
       if (_shortsObserver) { _shortsObserver.disconnect(); _shortsObserver = null; }
@@ -8204,7 +8204,7 @@
         const logo = normalizeMediaUrl(series.logo || '');
         const inList = isInMyList(series.id);
         const durSec = _durationSeconds(ep.duration || series.duration);
-        const startSec = durSec > _SHORT_SECONDS + 40 ? Math.floor(Math.min(durSec - _SHORT_SECONDS - 1, Math.max(20, durSec * frac))) : 0;
+        const startSec = durSec > _SHORT_SECONDS + 40 ? Math.floor(Math.min(durSec - _SHORT_SECONDS - 1, Math.max(90, durSec * frac))) : 0;
         const eager = i < (_shortsDataSaver() ? 1 : 2);
         return `<article class="short-slide" data-short-idx="${i}">
           ${safePosterUrl(_seriesPoster(series, true)) ? `<img class="short-bg" src="${escapeAttr(safePosterUrl(_seriesPoster(series, true)))}" alt="" ${eager ? '' : 'loading="lazy"'} onerror="this.remove()">` : ''}
