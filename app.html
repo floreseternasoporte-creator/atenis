@@ -14845,6 +14845,52 @@
         : `${String(minutes).padStart(1, '0')}:${String(secs).padStart(2, '0')}`;
     }
 
+    // Enlazar un video ya subido directo a Amazon S3: se pega su URL
+    // de CloudFront y queda como video del episodio sin subirlo de nuevo.
+    function _validateLinkedVideoUrl(value) {
+      const url = String(value || '').trim();
+      if (!url) return '';
+      let parsed;
+      try { parsed = new URL(url); } catch (e) { return ''; }
+      if (parsed.protocol !== 'https:') return '';
+      if (!/\.(mp4|mov|m4v|webm)$/i.test(parsed.pathname)) return '';
+      return url;
+    }
+    function linkMiniEditEpVideo(idx) {
+      const input = document.getElementById('meditEpUrl_' + idx);
+      const label = document.getElementById('meditEpLabel_' + idx);
+      const url = _validateLinkedVideoUrl(input && input.value);
+      if (!url) {
+        if (label) label.textContent = 'Pega la URL de CloudFront del video (termina en .mp4)';
+        return;
+      }
+      const ep = _miniEditEpisodes[idx];
+      if (!ep) return;
+      ep.videoUrl = url;
+      ep.uploadError = false; ep.uploading = false; ep.uploadPaused = false;
+      ep.uploadSessionId = ''; ep.uploadStatus = '';
+      renderMiniEditEpisodes();
+      _renderEditorChecklist('edit');
+      showSettingsMessage('Video enlazado desde Amazon. Guarda la ficha para publicarlo.');
+    }
+    function linkMiniEpVideo(idx) {
+      const input = document.getElementById('miniEpUrl' + idx);
+      const status = document.getElementById('miniEpStatus' + idx);
+      const url = _validateLinkedVideoUrl(input && input.value);
+      if (!url) {
+        if (status) { status.style.display = ''; status.textContent = 'Pega la URL de CloudFront del video (termina en .mp4)'; }
+        return;
+      }
+      const ep = miniUploadData.episodes.find(e => e.id === idx);
+      if (!ep) return;
+      ep.videoUrl = url;
+      const area = document.getElementById('miniEpVideoArea' + idx);
+      if (area) area.innerHTML = '<i class="fas fa-check-circle"></i> Video enlazado desde Amazon';
+      if (status) { status.style.display = ''; status.textContent = 'Listo. Al publicar, la ficha usará ese archivo.'; }
+      _refreshEpisodeSummary('new');
+      _renderEditorChecklist('new');
+    }
+
     function renderMiniEditEpisodes() {
       const list = document.getElementById('meditEpisodesList');
       if (!list) return;
@@ -14884,6 +14930,12 @@
             </div>
             <input type="file" id="meditEpFile_${i}" accept="video/*" style="display:none;"
                    onchange="handleMiniEditEpVideo(this,${i})">
+            <div style="display:flex;gap:8px;margin-top:8px;">
+              <input class="mini-ep-release-input" id="meditEpUrl_${i}" type="url" inputmode="url"
+                     placeholder="O pega la URL de CloudFront si ya lo subiste a Amazon"
+                     value="${hasVideo ? escapeAttr(ep.videoUrl) : ''}" style="flex:1;min-width:0;">
+              <button type="button" class="at-upload-btn" onclick="linkMiniEditEpVideo(${i})">Enlazar</button>
+            </div>
             <div class="mini-upload-prog hidden" id="meditEpProg_${i}">
               <div class="mini-upload-prog-fill" id="meditEpProgFill_${i}"></div>
             </div>
@@ -16639,6 +16691,11 @@ ${_audioTracksSectionHtml('edit', i, ep.audioTracks)}
                accept="video/mp4,video/quicktime,video/x-msvideo,video/x-matroska,video/*"
                style="display:none;"
                onchange="handleMiniEpisodeVideo(this, ${idx})">
+        <div style="display:flex;gap:8px;margin-top:8px;">
+          <input class="mini-ep-release-input" id="miniEpUrl${idx}" type="url" inputmode="url"
+                 placeholder="O pega la URL de CloudFront si ya lo subiste a Amazon" style="flex:1;min-width:0;">
+          <button type="button" class="at-upload-btn" onclick="linkMiniEpVideo(${idx})">Enlazar</button>
+        </div>
         <p class="mini-ep-video-status" id="miniEpStatus${idx}" style="font-size:12px;margin:4px 0 0;color:#aaa;display:none;"></p>
         <div class="mini-ep-video-prog" style="display:none;" id="miniEpProg${idx}">
           <div class="mini-ep-video-prog-fill" id="miniEpProgFill${idx}"></div>
