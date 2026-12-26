@@ -4689,3 +4689,20 @@ body.shorts-open .bottom-nav button.active {
 .short-logo { max-width: 84px !important; max-height: 34px !important; margin-top: -6px !important; }
 body.shorts-open .bottom-nav { width: min(84%, 368px) !important; padding: 6px !important; }
 body.shorts-open .bottom-nav button { padding: 7px 0 6px !important; gap: 4px !important; }
+
+/* R152: la ficha agarra la pantalla completa de verdad: se extiende
+   bajo la barra de estado y nada del inicio se asoma por arriba */
+.detail-view {
+  top: calc(-1 * env(safe-area-inset-top, 0px)) !important;
+  height: calc(100dvh + env(safe-area-inset-top, 0px)) !important;
+  z-index: 4500 !important;
+}
+.detail-hero { min-height: calc(52vh + env(safe-area-inset-top, 0px)) !important; }
+body.detail-open #homeSection,
+body.detail-open #searchSection,
+body.detail-open #settingsSection,
+body.detail-open #historySection,
+body.detail-open #calendarSection,
+body.detail-open #newsSection,
+body.detail-open #myListSection,
+body.detail-open .top-bar { visibility: hidden !important; }
