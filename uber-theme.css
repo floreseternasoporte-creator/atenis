@@ -4576,8 +4576,8 @@ body.detail-open .skiptranslate, body.detail-open .goog-te-banner-frame { displa
 }
 .admin-upload-hint { font-size: 11px !important; color: #98A2B3 !important; margin-top: 6px !important; line-height: 1.35 !important; overflow-wrap: anywhere !important; }
 
-/* R149: barra inferior de 5 destinos (Inicio · Shorts · Buscar ·
-   Mi Lista · Perfil). La regla vieja de 4 columnas dejaba Perfil
+/* R149: barra inferior de 4 destinos (Inicio · Shorts · Buscar ·
+   Perfil; Mi Lista vive en Perfil). La regla vieja de 4 columnas dejaba Perfil
    en una segunda fila y la barra blanca tapaba Shorts. Esta capa
    va al final y manda sobre todas las anteriores. */
 .bottom-nav {
@@ -4588,7 +4588,7 @@ body.detail-open .skiptranslate, body.detail-open .goog-te-banner-frame { displa
   width: min(94%, 440px) !important;
   min-height: 0 !important;
   display: grid !important;
-  grid-template-columns: repeat(5, 1fr) !important;
+  grid-template-columns: repeat(4, 1fr) !important;
   gap: 2px !important;
   padding: 8px 6px !important;
   background: #FFFFFF !important;
