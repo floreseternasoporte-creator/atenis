@@ -22,12 +22,15 @@ const catalog = {
   draft: { id: 'draft', title: 'La casa de papel', publishStatus: 'draft' },
   restricted: { id: 'restricted', title: 'La casa de papel', blocked: true },
   lockedTitle: { id: 'lockedTitle', title: 'La casa de papel', isLocked: true },
+  anna1: { id: 'anna1', spanishTitle: 'Annabelle', partNumber: '', type: 'movie', genre: 'Terror', year: '2014' },
+  anna2: { id: 'anna2', spanishTitle: 'Annabelle', partNumber: 2, type: 'movie', genre: 'Terror', year: '2017' },
+  anna3: { id: 'anna3', spanishTitle: 'Annabelle', partNumber: 3, type: 'movie', genre: 'Terror', year: '2019' },
 };
 function context() {
   const ctx = vm.createContext({seriesDatabase:catalog, _isAllowedByParental: item => !item.blocked, _searchTypeFilter:'all', isSeriesAdmin: () => false});
   const match = html.match(/    const _searchStopWords[\s\S]*?(?=    function searchGenreWords)/);
   assert.ok(match);
-  vm.runInContext(match[0]+['normalizeSearchText','searchWords','searchMetadata','searchGenreWords','searchOneEdit','searchContent','searchDisplayTitle','getBrowseItems','getBrowsePopularity','_isBlockedForViewer','isPublishedTitle','_searchTypeMatches'].map(fn).join('\n'), ctx);
+  vm.runInContext(match[0]+['normalizeSearchText','searchWords','_partNumberOf','_titleWithPart','_seriesTitleWithPart','_partRoman','searchMetadata','searchGenreWords','searchOneEdit','searchContent','searchDisplayTitle','getBrowseItems','getBrowsePopularity','_isBlockedForViewer','isPublishedTitle','_searchTypeMatches'].map(fn).join('\n'), ctx);
   return ctx;
 }
 const ids = (ctx, query) => Array.from(ctx.searchContent(query), item => item.id);
@@ -56,14 +59,14 @@ test('admite prefijos y un error razonable sin corregir números o devolver ruid
 });
 test('excluye borradores y control parental; el bloqueado se ve y se bloquea en el detalle', () => {
   const ctx = context();
-  assert.deepEqual(Array.from(ctx.getBrowseItems(), item => item.id), ['paper','doc','train','cosmos','classic','lockedTitle']);
+  assert.deepEqual(Array.from(ctx.getBrowseItems(), item => item.id), ['paper','doc','train','cosmos','classic','lockedTitle','anna1','anna2','anna3']);
   assert.deepEqual(ids(ctx, 'la casa de papel'), ['paper','lockedTitle','doc']);
 });
 test('intención: tipo, año y popularidad se entienden como filtro', () => {
   const ctx = context();
-  assert.deepEqual(ids(ctx, 'películas de terror'), ['train']);
+  assert.deepEqual(ids(ctx, 'películas de terror').sort(), ['anna1','anna2','anna3','train']);
   assert.deepEqual(ids(ctx, 'casa papel 2017'), ['paper']);
-  assert.deepEqual(ids(ctx, 'terror 2017'), []);
+  assert.deepEqual(ids(ctx, 'terror 2017'), ['anna2']);
   assert.ok(!ids(ctx, 'series').includes('train'));
   assert.ok(ids(ctx, 'series').includes('paper'));
 });
@@ -72,5 +75,17 @@ test('el filtro Series incluye series y miniseries sin incluir películas', () =
   ctx._searchTypeFilter = 'tv';
   assert.deepEqual(Array.from(ctx.getBrowseItems().filter(ctx._searchTypeMatches), item => item.id), ['paper','doc','cosmos','classic','lockedTitle']);
   ctx._searchTypeFilter = 'movie';
-  assert.deepEqual(Array.from(ctx.getBrowseItems().filter(ctx._searchTypeMatches), item => item.id), ['train']);
+  assert.deepEqual(Array.from(ctx.getBrowseItems().filter(ctx._searchTypeMatches), item => item.id), ['train','anna1','anna2','anna3']);
+});
+
+test('la parte se vincula al título y se busca por ella', () => {
+  const ctx = context();
+  assert.equal(ctx.searchDisplayTitle(catalog.anna3), 'Annabelle 3');
+  assert.equal(ctx.searchDisplayTitle(catalog.anna1), 'Annabelle');
+  assert.equal(ids(ctx, 'annabelle 3')[0], 'anna3');
+  assert.equal(ids(ctx, 'annabelle parte 2')[0], 'anna2');
+  assert.equal(ids(ctx, 'annabelle parte dos')[0], 'anna2');
+  assert.equal(ids(ctx, 'annabelle iii')[0], 'anna3');
+  assert.deepEqual(ids(ctx, 'parte 3'), ['anna3']);
+  assert.equal(ids(ctx, 'annabelle')[0], 'anna1');
 });

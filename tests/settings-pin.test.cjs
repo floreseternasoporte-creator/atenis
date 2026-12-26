@@ -17,7 +17,7 @@ function env(fns, data) {
 }
 test('al volver de un PIN de perfil, la protección parental recupera su título y acción',()=>{
   let config;
-  const c=env(['openPinModal'],{_pinPending:null,_pinModalSet:(...args)=>{config=args;}});
+  const c=env(['_partNumberOf','_titleWithPart','_seriesTitleWithPart','openPinModal'],{_pinPending:null,_pinModalSet:(...args)=>{config=args;}});
   c.openPinModal({id:'m',title:'Una película'},()=>{});
   assert.deepEqual(config,['Control parental','Introduce el PIN parental para abrir «Una película».','Desbloquear']);
   assert.equal(c._pinPending.profileMode,undefined);

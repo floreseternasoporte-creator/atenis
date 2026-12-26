@@ -8198,6 +8198,29 @@
     function searchWords(value) {
       return normalizeSearchText(value).replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
     }
+    // Parte de saga vinculada al título en TODA la plataforma: un solo
+    // ayudante decide cómo se escribe («Annabelle 3») y todas las
+    // superficies lo usan: Buscar, Novedades, Próximamente, Mi Lista,
+    // Historial, Continuar viendo, detalle, reproductor, avisos…
+    function _partNumberOf(series) {
+      const n = parseInt(series && series.partNumber, 10);
+      return Number.isFinite(n) && n >= 1 && n <= 99 ? n : 0;
+    }
+    function _titleWithPart(title, series) {
+      const base = String(title || '').trim();
+      const part = _partNumberOf(series);
+      if (!part || !base) return base;
+      if (new RegExp('(^|\\s)(parte\\s+|part\\s+)?' + part + '$', 'i').test(base)) return base;
+      return base + ' ' + part;
+    }
+    function _seriesTitleWithPart(series, fallback) {
+      if (!series) return fallback || '';
+      const base = series.spanishTitle || series.titleEs || series.title || series.titleEn || fallback || '';
+      return _titleWithPart(base, series);
+    }
+    function _partRoman(part) {
+      return ['', 'i', 'ii', 'iii', 'iv', 'v', 'vi', 'vii', 'viii', 'ix', 'x'][part] || '';
+    }
     function searchMetadata(value) {
       if (Array.isArray(value)) return value.map(searchMetadata).filter(Boolean).join(' ');
       if (value && typeof value === 'object') {
@@ -8258,12 +8281,21 @@
       // Intención de búsqueda: «películas de terror», «series nuevas»,
       // «lo más popular», «terror 2024» se entienden como filtros y
       // orden, no como palabras del título.
-      const _intent = { types: new Set(), year: '', fresh: false, popular: false };
+      const _intent = { types: new Set(), year: '', fresh: false, popular: false, part: 0 };
       const _typeWords = { pelicula: 'movie', peliculas: 'movie', film: 'movie', serie: 'tv', series: 'tv', cortometraje: 'shortfilm', corto: 'shortfilm', cortos: 'shortfilm' };
       const _freshWords = new Set(['nuevo', 'nueva', 'nuevos', 'nuevas', 'reciente', 'recientes', 'estreno', 'estrenos']);
       const _popularWords = new Set(['top', 'popular', 'populares', 'tendencia', 'tendencias', 'mejor', 'mejores']);
       const _rawTokens = [...new Set((meaningful.length ? meaningful : allTokens)
         .map(tok => _searchNumbers[tok] || tok))];
+      // «parte 2» / «part dos» / «parte iii» es la parte de la saga,
+      // no palabras del título: se filtra por partNumber.
+      const _romanParts = { i: 1, ii: 2, iii: 3, iv: 4, v: 5, vi: 6, vii: 7, viii: 8, ix: 9, x: 10 };
+      for (let i = 0; i + 1 < _rawTokens.length; i++) {
+        if (_rawTokens[i] === 'parte' || _rawTokens[i] === 'part') {
+          const n = parseInt(_rawTokens[i + 1], 10) || _romanParts[_rawTokens[i + 1]] || 0;
+          if (n) { _intent.part = n; _rawTokens.splice(i, 2); break; }
+        }
+      }
       const tokens = _rawTokens.filter(tok => {
         if (_typeWords[tok]) { _intent.types.add(_typeWords[tok]); return false; }
         if (_freshWords.has(tok)) { _intent.fresh = true; return false; }
@@ -8291,7 +8323,8 @@
       };
       if (!tokens.length) {
         return (items || getBrowseItems())
-          .filter(series => _intentTypeOk(series) && (!_intent.year || String(series.year || '') === _intent.year))
+          .filter(series => _intentTypeOk(series) && (!_intent.year || String(series.year || '') === _intent.year) &&
+            (!_intent.part || _partNumberOf(series) === _intent.part))
           .sort((a, b) => (_intentBoost(b) + (typeof _homeScore === 'function' ? _homeScore(b) : getBrowsePopularity(b))) -
             (_intentBoost(a) + (typeof _homeScore === 'function' ? _homeScore(a) : getBrowsePopularity(a))));
       }
@@ -8299,10 +8332,17 @@
       (items || getBrowseItems()).forEach(series => {
         if (!_intentTypeOk(series)) return;
         if (_intent.year && String(series.year || '') !== _intent.year) return;
-        const titles = [...new Set([
+        if (_intent.part && _partNumberOf(series) !== _intent.part) return;
+        const _part = _partNumberOf(series);
+        const _baseTitles = [
           series.title, series.titleEs, series.spanishTitle, series.titleEn, series.originalTitle,
           searchMetadata(series.alternateTitle), ...(Array.isArray(series.searchAliases) ? series.searchAliases : [series.searchAliases])
-        ].map(searchWords).filter(Boolean))];
+        ].filter(Boolean);
+        // La parte también se busca: «Annabelle 3», «Annabelle parte 3»
+        // y «Annabelle iii» encuentran la misma ficha.
+        const titles = [...new Set(_baseTitles.flatMap(t => _part
+          ? [t, t + ' ' + _part, t + ' parte ' + _part, t + ' part ' + _part, t + ' ' + _partRoman(_part)]
+          : [t]).map(searchWords).filter(Boolean))];
         const titleWords = new Set(titles.join(' ').split(' '));
         const genres = new Set(searchGenreWords([series.genre, series.genres, series.tags, series.keywords]).split(' '));
         const credits = new Set(searchWords(searchMetadata([series.cast, series.actors, series.director])).split(' '));
@@ -8360,7 +8400,7 @@
       return scored.map(x => x.series);
     }
     function searchDisplayTitle(item) {
-      return item.spanishTitle || item.titleEs || item.title || item.titleEn || '';
+      return _seriesTitleWithPart(item);
     }
     function searchResultCard(series) {
       const card = document.createElement('button');
@@ -8376,6 +8416,7 @@
       const wrap = document.createElement('span');
       wrap.className = 'search-poster-wrap';
       wrap.appendChild(img);
+      if (typeof appendTitleLogo === 'function') appendTitleLogo(wrap, series);
       _appendCardLabels(wrap, series);
       card.appendChild(wrap);
       const label = document.createElement('span');
@@ -9143,7 +9184,7 @@
       items.forEach(series => {
         const row = document.createElement('div');
         row.className = 'history-item upcoming-card';
-        const title = series.spanishTitle || series.title || '';
+        const title = _seriesTitleWithPart(series);
         const upcoming = series.releaseDate && !isMovieAvailable(series);
         row.innerHTML = `
           <div class="history-item-poster"><img src="${escapeAttr(safePosterUrl(series.backdrop || series.poster) || ATENIS_POSTER_PLACEHOLDER)}" alt="${escapeAttr(title)}" loading="lazy" onerror="handlePosterError(this)"></div>
@@ -9370,7 +9411,7 @@
     let _pinModalTrigger = null;
     function openPinModal(series, onUnlocked) {
       _pinPending = { series, onUnlocked };
-      const title = series.spanishTitle || series.title || 'Este título';
+      const title = _seriesTitleWithPart(series, 'Este título');
       _pinModalSet('Control parental', 'Introduce el PIN parental para abrir «' + title + '».', 'Desbloquear');
     }
 
@@ -9595,7 +9636,7 @@
         if (!playable) return;
         _announcedReleases.add(seriesId);
         setReleaseNotified(seriesId, false);
-        const title = series.spanishTitle || series.title || 'Un título';
+        const title = _seriesTitleWithPart(series, 'Un título');
         showSettingsMessage('Ya está disponible: ' + title);
         try {
           if ('Notification' in window && Notification.permission === 'granted') {
@@ -9815,7 +9856,7 @@
       items.forEach(({ series, addedAt }) => {
         const row = document.createElement('div');
         row.className = 'history-item my-list-item';
-        const _mlTitle = series.spanishTitle || series.title || '';
+        const _mlTitle = _seriesTitleWithPart(series);
         row.innerHTML = `
           <div class="history-item-poster">
             <img src="${escapeAttr(safePosterUrl(series.poster) || ATENIS_POSTER_PLACEHOLDER)}" alt="${escapeAttr(_mlTitle)}" loading="lazy" onerror="handlePosterError(this)">
@@ -9880,7 +9921,7 @@
       const watchedDate = new Date(historyData.watchedAt);
       const timeAgo = getTimeAgo(watchedDate);
       
-      const _hTitle = series.spanishTitle || series.title || '';
+      const _hTitle = _seriesTitleWithPart(series);
       item.innerHTML = `
         <div class="history-item-poster">
           <img src="${escapeAttr(safePosterUrl(series.poster) || ATENIS_POSTER_PLACEHOLDER)}" alt="${escapeAttr(_hTitle)}" loading="lazy" onerror="handlePosterError(this)">
@@ -10341,7 +10382,7 @@
         card.className = 'continue-item';
         card.setAttribute('role', 'button');
         card.setAttribute('tabindex', '0');
-        const contTitle = series.spanishTitle || series.title || '';
+        const contTitle = _seriesTitleWithPart(series);
         card.setAttribute('aria-label', 'Continuar viendo ' + contTitle);
         card.onclick = () => resumeSeriesFromHistory(series.id);
         card.onkeydown = (e) => { if (e.target === card && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); resumeSeriesFromHistory(series.id); } };
@@ -10779,7 +10820,7 @@
         if (!item) return;
         sessionStorage.setItem('atenis_continue_reminder', '1');
         const series = seriesDatabase[item.seriesId];
-        showSettingsMessage('Continúa donde lo dejaste: ' + (series.spanishTitle || series.title || ''));
+        showSettingsMessage('Continúa donde lo dejaste: ' + _seriesTitleWithPart(series));
       } catch (e) {}
     }
     function handleRemindersNotif(checked) {
@@ -10922,7 +10963,7 @@
           const _heroPartEl = document.getElementById('featuredHeroPartNum');
           const _heroPart = _partNumberOf(item);
           if (_heroPartEl) { _heroPartEl.textContent = _heroPart ? String(_heroPart) : ''; _heroPartEl.style.display = (_heroLogo && _heroPart) ? '' : 'none'; }
-          if (_heroLogoEl) { _heroLogoEl.onerror = () => { _heroLogoEl.style.display = 'none'; if (_heroPartEl) _heroPartEl.style.display = 'none'; _heroTitleEl.style.display = ''; }; _heroLogoEl.src = _heroLogo; _heroLogoEl.alt = getLocalizedMiniTitle(item); _heroLogoEl.style.display = _heroLogo ? '' : 'none'; }
+          if (_heroLogoEl) { _heroLogoEl.onerror = () => { _heroLogoEl.style.display = 'none'; if (_heroPartEl) _heroPartEl.style.display = 'none'; _heroTitleEl.style.display = ''; }; _heroLogoEl.src = _heroLogo; _heroLogoEl.alt = _titleWithPart(getLocalizedMiniTitle(item), item); _heroLogoEl.style.display = _heroLogo ? '' : 'none'; }
           _heroTitleEl.style.display = _heroLogo ? 'none' : '';
           const _heroMeta = [item.year, (item.genre || '').split(',')[0].trim(), item.rating].filter(Boolean).join('  ·  ');
           document.getElementById('featuredHeroDesc').textContent  = _heroMeta;
@@ -11313,35 +11354,38 @@
       return Number.isFinite(createdAt) && Date.now() - createdAt <= 1000 * 60 * 60 * 24 * 30;
     }
 
-    function _partNumberOf(series) {
-      const n = parseInt(series && series.partNumber, 10);
-      return Number.isFinite(n) && n >= 1 && n <= 99 ? n : 0;
-    }
-    function _titleWithPart(title, series) {
-      const base = String(title || '').trim();
-      const part = _partNumberOf(series);
-      if (!part || !base) return base;
-      if (new RegExp('(^|\\s)' + part + '$').test(base)) return base;
-      return base + ' ' + part;
-    }
     function appendTitleLogo(parent, series) {
-      const logoUrl = safePosterUrl(normalizeMediaUrl((series && series.logo) || ''));
-      if (!logoUrl || !parent) return;
+      if (!parent || !series) return;
       const wrap = document.createElement('span');
       wrap.className = 'card-logo-wrap';
-      const logo = document.createElement('img');
-      logo.className = 'card-title-logo';
-      logo.src = logoUrl;
-      logo.alt = '';
-      logo.loading = 'lazy';
-      logo.onerror = () => wrap.remove();
-      wrap.appendChild(logo);
       const part = _partNumberOf(series);
-      if (part) {
-        const num = document.createElement('span');
-        num.className = 'card-part-num';
-        num.textContent = String(part);
-        wrap.appendChild(num);
+      // Sin logo (o si el logo no carga) la tarjeta no se queda muda:
+      // el nombre con su parte va en texto sobre la portada.
+      const showTextTitle = () => {
+        wrap.innerHTML = '';
+        const txt = document.createElement('span');
+        txt.className = 'card-part-num';
+        txt.style.cssText = 'font-size:13px;line-height:1.15;';
+        txt.textContent = _seriesTitleWithPart(series);
+        if (txt.textContent) wrap.appendChild(txt);
+      };
+      const logoUrl = safePosterUrl(normalizeMediaUrl(series.logo || ''));
+      if (!logoUrl) {
+        showTextTitle();
+      } else {
+        const logo = document.createElement('img');
+        logo.className = 'card-title-logo';
+        logo.src = logoUrl;
+        logo.alt = '';
+        logo.loading = 'lazy';
+        logo.onerror = showTextTitle;
+        wrap.appendChild(logo);
+        if (part) {
+          const num = document.createElement('span');
+          num.className = 'card-part-num';
+          num.textContent = String(part);
+          wrap.appendChild(num);
+        }
       }
       parent.appendChild(wrap);
     }
@@ -11776,10 +11820,10 @@
       card.className = opts.flavor ? 'flavor-card' : (opts.newRelease ? 'nr-card' : 'carousel-item');
       card.setAttribute('role', 'button');
       card.setAttribute('tabindex', '0');
-      card.setAttribute('aria-label', series.spanishTitle || series.title || '');
+      card.setAttribute('aria-label', _seriesTitleWithPart(series));
       card.onclick = () => showSeriesDetail(series.id);
       card.onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); showSeriesDetail(series.id); } };
-      const displayTitle = series.spanishTitle || series.title || '';
+      const displayTitle = _seriesTitleWithPart(series);
       card.innerHTML = `
         <div class="card-poster-wrap">
           <img src="${escapeAttr(safePosterUrl(series.poster) || ATENIS_POSTER_PLACEHOLDER)}" alt="${escapeAttr(displayTitle)}" loading="lazy" onerror="handlePosterError(this)">
@@ -11995,7 +12039,7 @@
       _hist.forEach(h => {
         const s2 = seriesDatabase[h.seriesId];
         if (!s2) return;
-        if (!_seedTitle) _seedTitle = s2.spanishTitle || s2.title || '';
+        if (!_seedTitle) _seedTitle = _seriesTitleWithPart(s2);
         String(s2.genre || '').split(',').forEach(g => { const k = g.trim().toLowerCase(); if (k) _genreScore[k] = (_genreScore[k] || 0) + 2; });
       });
       getMyListItems().forEach(({ series }) => {
@@ -12140,7 +12184,7 @@
       return { slot: slots[0], offset: 0, next: slots[1] || slots[0] };
     }
     function _liveTitle(slot) {
-      const base = slot.series.spanishTitle || slot.series.title || '';
+      const base = _seriesTitleWithPart(slot.series);
       const epT = slot.ep && (slot.ep.title || slot.ep.name);
       return slot.series.type === 'tv' && epT ? base + ' · ' + epT : base;
     }
@@ -12373,7 +12417,7 @@
         const calendarItem = document.createElement('div');
         const alreadyNotified = isReleaseNotified(series.id);
         calendarItem.className = 'history-item upcoming-card';
-        const _upTitle = series.spanishTitle || series.title || '';
+        const _upTitle = _seriesTitleWithPart(series);
         calendarItem.innerHTML = `
           <div class="history-item-poster">
             <img src="${escapeAttr(safePosterUrl(series.backdrop || series.poster) || ATENIS_POSTER_PLACEHOLDER)}" alt="${escapeAttr(_upTitle)}" loading="lazy" onerror="handlePosterError(this)">
@@ -12455,7 +12499,7 @@
         }
       }
 
-      const title = seriesDatabase[seriesId]?.title || 'este estreno';
+      const title = _seriesTitleWithPart(seriesDatabase[seriesId], 'este estreno');
       showLiveNotification(on ? `Te avisaremos cuando ${title} esté disponible.` : `Ya no te avisaremos de ${title}.`);
     }
 
@@ -12691,7 +12735,7 @@
       if (logoEl) {
         logoEl.onerror = () => { logoEl.style.display = 'none'; if (partEl) partEl.style.display = 'none'; if (titleEl) titleEl.style.display = ''; };
         logoEl.src = _logoUrl;
-        logoEl.alt = series.spanishTitle || series.title || '';
+        logoEl.alt = _seriesTitleWithPart(series);
         logoEl.style.display = _logoUrl ? '' : 'none';
       }
       if (titleEl) titleEl.style.display = _logoUrl ? 'none' : '';
@@ -12714,6 +12758,7 @@
           metaParts.push(`<span>${seasons.length} ${seasonWord} · ${totalEps} ${t('detail_episodes').toLowerCase()}</span>`);
         }
       }
+      if (_partNum >= 2) metaParts.push(`<span class="rating-badge">Parte ${_partNum}</span>`);
       if (series.genre) metaParts.push(`<span>${escapeHtml(series.genre)}</span>`);
       if (_isAiring(series)) metaParts.push('<span class="rating-badge">En emisión</span>');
       const metaEl = document.getElementById('detailMeta');
@@ -12961,7 +13006,7 @@
       if (_epsBtnT) _epsBtnT.style.display = 'none';
       const _nextBtnT = document.getElementById('playerNextBtn');
       if (_nextBtnT) _nextBtnT.style.display = 'none';
-      document.getElementById('miniPlayerTitle').textContent = 'Tráiler · ' + (series.spanishTitle || series.title || '');
+      document.getElementById('miniPlayerTitle').textContent = 'Tráiler · ' + _seriesTitleWithPart(series);
       document.getElementById('miniPlayerGenreTag').textContent = series.genre || '';
       updateMiniSaveButton();
       _resetMiniMediaTracks(vid);
@@ -13022,24 +13067,33 @@
       const all = Object.values(seriesDatabase).filter(s => s && s.id && s.id !== series.id && !isDemoItem(s) && _isCatalogVisible(s) && _isAllowedByParental(s));
       const _simScores = new Map(all.map(s => [s.id, _similarScore(series, s)]));
       const _candidates = all.filter(s => _simScores.get(s.id) > 6);
-      const picks = _diversify(_candidates, s => _simScores.get(s.id), 6, 12);
+      // Las demás partes de la saga van primero y en orden (1, 2, 3):
+      // abrir la parte 3 muestra la 1 y la 2 vinculadas, sin que la
+      // diversidad las esconda.
+      const _sagaParts = all
+        .filter(s => typeof _algoSameFranchise === 'function' && _algoSameFranchise(series, s))
+        .sort((a, b) => (_partNumberOf(a) || 1) - (_partNumberOf(b) || 1));
+      const _sagaIds = new Set(_sagaParts.map(s => s.id));
+      const picks = [..._sagaParts,
+        ..._diversify(_candidates.filter(s => !_sagaIds.has(s.id)),
+          s => _simScores.get(s.id), Math.max(0, 6 - _sagaParts.length), 12)];
       if (!picks.length) { wrap.style.display = 'none'; return; }
       picks.forEach(item => {
         const card = document.createElement('div');
         card.className = 'detail-similar-card';
         card.setAttribute('role', 'button');
         card.setAttribute('tabindex', '0');
-        card.setAttribute('aria-label', item.spanishTitle || item.title || '');
+        card.setAttribute('aria-label', _seriesTitleWithPart(item));
         card.onclick = () => { if (_detailSeriesId) _detailStack.push(_detailSeriesId); showSeriesDetail(item.id); };
         card.onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); card.onclick(); } };
         const img = document.createElement('img');
         img.src = safePosterUrl(item.poster) || ATENIS_POSTER_PLACEHOLDER;
-        img.alt = item.spanishTitle || item.title || '';
+        img.alt = _seriesTitleWithPart(item);
         img.loading = 'lazy';
         img.onerror = () => handlePosterError(img);
         const t = document.createElement('div');
         t.className = 'detail-similar-card-title';
-        t.textContent = item.spanishTitle || item.title || '';
+        t.textContent = _seriesTitleWithPart(item);
         card.append(img, t);
         appendTitleLogo(card, item);
         grid.appendChild(card);
@@ -14230,7 +14284,7 @@
         items = items.filter(item => !item.isLocked && item.isPremium !== true);
       }
 
-      const titleOf = item => String(item.spanishTitle || item.title || '').toLocaleLowerCase('es');
+      const titleOf = item => _seriesTitleWithPart(item).toLocaleLowerCase('es');
       if (browseState.sort === 'az') {
         items.sort((a, b) => titleOf(a).localeCompare(titleOf(b), 'es'));
       } else if (browseState.sort === 'popular' || browseState.status === 'popular') {
@@ -14482,9 +14536,11 @@
     // Localized title (DramaBox auto-detect algorithm)
     function getLocalizedMiniTitle(mini) {
       const lang = currentLanguage || localStorage.getItem('atenis_language') || 'es';
-      if (lang === 'en' && mini.titleEn) return mini.titleEn;
-      if (lang === 'es' && mini.titleEs) return mini.titleEs;
-      return mini.spanishTitle || mini.title || '';
+      let base = '';
+      if (lang === 'en' && mini.titleEn) base = mini.titleEn;
+      else if (lang === 'es' && mini.titleEs) base = mini.titleEs;
+      else base = mini.spanishTitle || mini.title || '';
+      return _titleWithPart(base, mini);
     }
 
     // Localized poster (DramaBox auto-detect algorithm)
@@ -19381,7 +19437,7 @@ ${_audioTracksSectionHtml('new', idx, [])}
       const series = currentSeries || (_detailSeriesId && seriesDatabase[_detailSeriesId]);
       if (!series || !series.id) return;
       const url = getSeriesShareUrl(series.id);
-      const title = series.spanishTitle || series.title || 'Atenis';
+      const title = _seriesTitleWithPart(series, 'Atenis');
       const desc = series.descriptionEs || series.description || '';
       const text = desc ? desc.slice(0, 120) : title;
       if (navigator.share) {
