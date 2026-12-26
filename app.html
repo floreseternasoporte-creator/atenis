@@ -4309,15 +4309,31 @@
     }
     .detail-hero-video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity 0.6s ease; }
     .collections-scroll { display: flex; gap: 12px; overflow-x: auto; padding: 4px 20px 10px; -webkit-overflow-scrolling: touch; scrollbar-width: none; }
-    .profile-selector { position: fixed; inset: 0; z-index: 3000; background: var(--am-page, #ffffff); display: none; flex-direction: column; align-items: center; justify-content: center; padding: 24px; }
+    /* Selector de perfiles a pantalla completa, como Netflix:
+       fondo inmersivo del destacado y perfiles abajo en cuadrícula. */
+    .profile-selector { position: fixed; inset: 0; z-index: 3000; background: #0B1220; display: none; flex-direction: column; overflow-y: auto; }
     .profile-selector.active { display: flex; }
-    .profile-selector-title { font-size: 26px; font-weight: 800; color: var(--am-ink, #0f1111); margin: 0 0 28px; text-align: center; }
-    .profile-selector-grid { display: flex; flex-wrap: wrap; gap: 22px; justify-content: center; max-width: 520px; }
-    .profile-choice { background: none; border: none; cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 10px; width: 96px; }
-    .profile-choice-avatar { width: 84px; height: 84px; border-radius: 12px; display: flex; align-items: center; justify-content: center; font-size: 30px; font-weight: 800; color: #fff; background: #232f3e; }
-    .profile-choice.active .profile-choice-avatar { outline: 3px solid #ff9900; outline-offset: 3px; }
-    .profile-choice-name { font-size: 14px; font-weight: 600; color: var(--am-ink, #0f1111); text-align: center; word-break: break-word; }
-    .profile-choice-add .profile-choice-avatar { background: rgba(25,25,25,.08); color: var(--am-ink, #0f1111); font-size: 34px; font-weight: 400; }
+    .profile-selector-bg { position: absolute; inset: 0; background-size: cover; background-position: center top; }
+    .profile-selector-shade { position: absolute; inset: 0; background: linear-gradient(to bottom, rgba(11,18,32,.25) 0%, rgba(11,18,32,.05) 34%, rgba(11,18,32,.72) 62%, #0B1220 88%); }
+    .profile-selector-inner { position: relative; z-index: 1; flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; width: 100%; max-width: 520px; margin: 0 auto; padding: calc(20px + env(safe-area-inset-top)) 28px calc(26px + env(safe-area-inset-bottom)); box-sizing: border-box; }
+    .profile-selector-brand { position: absolute; top: calc(16px + env(safe-area-inset-top)); left: 20px; height: 30px; width: auto; filter: invert(1); }
+    .profile-selector-featured { display: flex; flex-direction: column; align-items: center; gap: 10px; margin-bottom: 34px; text-align: center; }
+    .profile-selector-featured img { max-width: 240px; max-height: 92px; object-fit: contain; filter: drop-shadow(0 4px 18px rgba(0,0,0,.55)); }
+    .profile-selector-featured-title { font-size: 30px; font-weight: 800; color: #fff; text-shadow: 0 2px 14px rgba(0,0,0,.7); }
+    .profile-selector-featured-meta { font-size: 14px; font-weight: 600; color: rgba(255,255,255,.88); text-shadow: 0 1px 8px rgba(0,0,0,.7); }
+    .profile-selector-title { font-size: 15px; font-weight: 500; color: rgba(255,255,255,.72); margin: 0 0 18px; text-align: center; }
+    .profile-selector-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 26px 22px; width: 100%; }
+    .profile-choice-wrap { display: flex; flex-direction: column; align-items: center; gap: 4px; min-width: 0; }
+    .profile-choice { background: none; border: none; cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 10px; width: 100%; padding: 0; -webkit-tap-highlight-color: transparent; }
+    .profile-choice-avatar { position: relative; width: 100%; aspect-ratio: 1; border-radius: 18px; display: flex; align-items: center; justify-content: center; color: #fff; background: #232f3e; box-shadow: 0 10px 26px rgba(0,0,0,.35); }
+    .profile-choice-avatar svg.face { width: 62%; height: 62%; }
+    .profile-choice:active .profile-choice-avatar { transform: scale(.96); }
+    .profile-choice-name { font-size: 15px; font-weight: 600; color: #fff; text-align: center; word-break: break-word; max-width: 100%; }
+    .profile-choice-add .profile-choice-avatar, .profile-choice-edit .profile-choice-avatar { background: rgba(255,255,255,.16); color: #fff; font-size: 40px; font-weight: 300; box-shadow: none; }
+    .profile-choice-edit .profile-choice-avatar svg { width: 34%; height: 34%; }
+    .profile-selector.editing .profile-choice-edit .profile-choice-avatar { background: #1D6FF2; }
+    .profile-pin-btn { border: 0; background: transparent; color: rgba(255,255,255,.85); font-size: 12px; font-weight: 600; cursor: pointer; padding: 4px 8px; }
+    .profile-selector .profile-add-form { position: relative; z-index: 1; width: calc(100% - 40px); max-width: 440px; margin: 0 auto calc(22px + env(safe-area-inset-bottom)); background: #fff; border-radius: 18px; padding: 18px; box-sizing: border-box; }
     .collections-scroll::-webkit-scrollbar { display: none; }
     .collection-tile { flex: 0 0 150px; height: 86px; border: none; border-radius: 10px; position: relative; overflow: hidden; cursor: pointer; background-size: cover; background-position: center; padding: 0; text-align: left; }
     .collection-tile::after { content: ''; position: absolute; inset: 0; background: linear-gradient(to top, rgba(15,17,17,.78), rgba(15,17,17,.08) 65%); }
@@ -5962,8 +5978,14 @@
 
   <!-- Selector de perfiles estilo Disney+/Netflix -->
   <div id="profileSelector" class="profile-selector" aria-hidden="true">
-    <h2 class="profile-selector-title">¿Quién está viendo?</h2>
-    <div class="profile-selector-grid" id="profileSelectorGrid"></div>
+    <div class="profile-selector-bg" id="profileSelectorBg"></div>
+    <div class="profile-selector-shade"></div>
+    <div class="profile-selector-inner">
+      <img class="profile-selector-brand" src="atenis-logo.png" alt="Atenis">
+      <div class="profile-selector-featured" id="profileSelectorFeatured"></div>
+      <h2 class="profile-selector-title">Elige tu perfil</h2>
+      <div class="profile-selector-grid" id="profileSelectorGrid"></div>
+    </div>
     <div id="profileAddForm" class="profile-add-form" style="display:none;">
       <input id="profileAddName" type="text" maxlength="40" placeholder="Nombre del perfil" autocomplete="off">
       <input id="profileAddPassword" type="password" placeholder="Tu contraseña de la cuenta" autocomplete="current-password" style="display:none;">
@@ -9007,9 +9029,31 @@
       if (navEl) navEl.textContent = p.name;
     }
 
+    let _profileSelectorEditing = false;
+    const _PROFILE_FACE_SVG = '<svg class="face" viewBox="0 0 100 100" fill="none" aria-hidden="true"><circle cx="30" cy="38" r="6" fill="#fff"/><circle cx="70" cy="38" r="6" fill="#fff"/><path d="M28 64c8 9 36 9 44 0" stroke="#fff" stroke-width="6" stroke-linecap="round"/></svg>';
+    function _paintProfileSelectorBackdrop() {
+      const bg = document.getElementById('profileSelectorBg');
+      const featured = document.getElementById('profileSelectorFeatured');
+      if (!bg || !featured) return;
+      let best = null;
+      try {
+        best = Object.values(seriesDatabase || {})
+          .filter(x => x && x.id && _isCatalogVisible(x) && _isAllowedByParental(x))
+          .sort((a, b) => _homeScore(b) - _homeScore(a))[0] || null;
+      } catch (e) {}
+      const art = best ? safePosterUrl(_seriesPoster(best, true)) : '';
+      bg.style.backgroundImage = art ? `url("${encodeURI(art)}")` : 'none';
+      if (!best) { featured.innerHTML = ''; return; }
+      const logo = normalizeMediaUrl(best.logo || '');
+      featured.innerHTML = (logo
+        ? `<img src="${escapeAttr(logo)}" alt="${escapeAttr(_seriesTitleWithPart(best))}" onerror="this.outerHTML='<div class=\'profile-selector-featured-title\'>${escapeAttr(_seriesTitleWithPart(best))}</div>'">`
+        : `<div class="profile-selector-featured-title">${escapeHtml(_seriesTitleWithPart(best))}</div>`) +
+        `<div class="profile-selector-featured-meta">${escapeHtml(_seriesStateLabel(best) || _seriesMetaLine(best, { rating: true }))}</div>`;
+    }
     function renderProfileSelector() {
       const grid = document.getElementById('profileSelectorGrid');
       if (!grid) return;
+      _paintProfileSelectorBackdrop();
       grid.innerHTML = '';
       _allowedProfiles().forEach(p => {
         const wrap = document.createElement('div');
@@ -9019,10 +9063,10 @@
         b.className = 'profile-choice' + (p.id === _activeProfileId ? ' active' : '');
         const _avatarColor = /^#[0-9a-fA-F]{6}$/.test(p.color || '') ? p.color : '#232f3e';
         const _lock = (_planFeatures().profilePin && _profilePinRec(p)) ? `<span class="profile-lock-badge" aria-label="Perfil con PIN">${_LOCK_SVG}</span>` : '';
-        b.innerHTML = `<span class="profile-choice-avatar" style="background:${_avatarColor}">${escapeHtml(String(p.name || '?').trim().charAt(0).toUpperCase() || '?')}${_lock}</span><span class="profile-choice-name">${escapeHtml(p.name)}</span>`;
+        b.innerHTML = `<span class="profile-choice-avatar" style="background:${_avatarColor}">${_PROFILE_FACE_SVG}${_lock}</span><span class="profile-choice-name">${escapeHtml(p.name)}</span>`;
         b.onclick = () => chooseProfile(p.id);
         wrap.appendChild(b);
-        if (_planFeatures().profilePin) {
+        if (_profileSelectorEditing && _planFeatures().profilePin) {
           const pinBtn = document.createElement('button');
           pinBtn.type = 'button';
           pinBtn.className = 'profile-pin-btn';
@@ -9035,21 +9079,34 @@
       const add = document.createElement('button');
       add.type = 'button';
       add.className = 'profile-choice profile-choice-add';
-      add.innerHTML = `<span class="profile-choice-avatar">+</span><span class="profile-choice-name">Añadir perfil</span>`;
+      add.innerHTML = `<span class="profile-choice-avatar">+</span><span class="profile-choice-name">Agregar</span>`;
       add.onclick = addExtraProfile;
       grid.appendChild(add);
+      const edit = document.createElement('button');
+      edit.type = 'button';
+      edit.className = 'profile-choice profile-choice-edit';
+      edit.innerHTML = `<span class="profile-choice-avatar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M17 3a2.8 2.8 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/></svg></span><span class="profile-choice-name">Editar</span>`;
+      edit.onclick = () => {
+        _profileSelectorEditing = !_profileSelectorEditing;
+        document.getElementById('profileSelector')?.classList.toggle('editing', _profileSelectorEditing);
+        renderProfileSelector();
+      };
+      grid.appendChild(edit);
     }
 
     function showProfileSelector(force) {
-      if (!force && _allowedProfiles().length < 2) return;
       renderProfileSelector();
       const el = document.getElementById('profileSelector');
       if (el) { el.classList.add('active'); el.setAttribute('aria-hidden', 'false'); }
+      try { _setThemeColor('#0B1220'); } catch (e) {}
     }
 
     function hideProfileSelector() {
       const el = document.getElementById('profileSelector');
-      if (el) { el.classList.remove('active'); el.setAttribute('aria-hidden', 'true'); }
+      if (el) { el.classList.remove('active', 'editing'); el.setAttribute('aria-hidden', 'true'); }
+      _profileSelectorEditing = false;
+      cancelAddProfile();
+      try { _setThemeColor('#ffffff'); } catch (e) {}
     }
 
     function chooseProfile(id) {
@@ -12477,6 +12534,9 @@
     });
 
     function renderCatalogSections() {
+      try {
+        if (document.getElementById('profileSelector')?.classList.contains('active')) _paintProfileSelectorBackdrop();
+      } catch (e) {}
       const sectionIds = { animeCarousel: 'animeSection', terrorCarousel: 'terrorSection', moviesCarousel: 'moviesSection', tvCarousel: 'tvSection' };
       const _savedScroll = {};
       contentSections.forEach(sectionConfig => {
