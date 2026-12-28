@@ -4728,3 +4728,7 @@ body.detail-open .top-bar { visibility: hidden !important; }
 /* R155: en el selector de perfiles no va la barra inferior */
 body:has(#profileSelector.active) .bottom-nav { display: none !important; }
 #profileSelector { z-index: 3500 !important; }
+
+/* R156: como estaba, sin botones en el hero ni calificar en la ficha */
+.featured-hero-actions, .featured-hero-badges { display: none !important; }
+.detail-type-badge, .detail-rating { display: none !important; }
